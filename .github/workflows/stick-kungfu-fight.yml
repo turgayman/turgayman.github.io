@@ -1,0 +1,114 @@
+# Stick Kung Fu Fight: builds the Godot project in stick-kungfu-fight/.
+# - Android (debug APK), Windows and Linux builds are uploaded as run artifacts.
+# - The Web build is committed to stick-kungfu-fight/play/, so GitHub Pages serves it at
+#   https://turgayman.github.io/stick-kungfu-fight/play/ once it is on the site's branch.
+# iOS needs a Mac with Xcode and an Apple developer account, so it is not built here.
+name: Stick Kung Fu Fight build
+
+on:
+  push:
+    paths:
+      - "stick-kungfu-fight/**"
+      - "!stick-kungfu-fight/play/**"
+      - ".github/workflows/stick-kungfu-fight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stick-kungfu-fight-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.5.1"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: stick-kungfu-fight
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download Godot and export templates
+        run: |
+          V="${GODOT_VERSION}-stable"
+          BASE="https://github.com/godotengine/godot/releases/download/${V}"
+          cd "$RUNNER_TEMP"
+          wget -q "${BASE}/Godot_v${V}_linux.x86_64.zip"
+          wget -q "${BASE}/Godot_v${V}_export_templates.tpz"
+          unzip -q "Godot_v${V}_linux.x86_64.zip"
+          mv "Godot_v${V}_linux.x86_64" godot
+          chmod +x godot
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+          TPL="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TPL"
+          unzip -q "Godot_v${V}_export_templates.tpz"
+          mv templates/* "$TPL/"
+
+      - name: Configure Android export
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+            -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -noprompt
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          # Create editor settings, then point them at the runner's Android SDK and JDK.
+          "$GODOT" --headless --quit || true
+          MM="$(echo "$GODOT_VERSION" | cut -d. -f1-2)"
+          CFG="$HOME/.config/godot"
+          mkdir -p "$CFG"
+          for f in "$CFG/editor_settings-4.tres" "$CFG/editor_settings-${MM}.tres"; do
+            if [ ! -f "$f" ]; then
+              printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$f"
+            fi
+            echo "export/android/android_sdk_path = \"${ANDROID_SDK_ROOT:-$ANDROID_HOME}\"" >> "$f"
+            echo "export/android/java_sdk_path = \"${JAVA_HOME}\"" >> "$f"
+          done
+
+      - name: Import project
+        run: '"$GODOT" --headless --import || "$GODOT" --headless --editor --quit || true'
+
+      - name: Export
+        run: |
+          mkdir -p build/android build/web build/windows build/linux
+          "$GODOT" --headless --export-release "Web" build/web/index.html
+          "$GODOT" --headless --export-release "Windows Desktop" build/windows/StickKungFuFight.exe
+          "$GODOT" --headless --export-release "Linux" build/linux/StickKungFuFight.x86_64
+          "$GODOT" --headless --export-debug "Android" build/android/StickKungFuFight.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: stick-kungfu-fight/build/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: stick-kungfu-fight/build/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: stick-kungfu-fight/build/linux
+
+      - name: Publish web build to play/
+        run: |
+          find play -mindepth 1 ! -name .gdignore -delete
+          cp -r build/web/. play/
+          touch play/.gdignore
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add play
+          if git diff --cached --quiet; then
+            echo "Web build unchanged."
+          else
+            git commit -m "Update Stick Kung Fu Fight web build [skip ci]"
+            git push
+          fi
