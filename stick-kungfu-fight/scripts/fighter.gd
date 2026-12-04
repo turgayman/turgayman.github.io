@@ -6,49 +6,50 @@ signal died(fighter)
 signal damaged(fighter)
 
 const Poses = preload("res://scripts/poses.gd")
+const Style = preload("res://scripts/style.gd")
 
 enum S { IDLE, WALK, JUMP, CROUCH, BLOCK, ATTACK, HURT, LAUNCHED, DOWN, GETUP, DASH, DEAD, VICTORY, INTRO }
 
 ## Attack table. Boxes are relative to the feet, facing right, before scaling.
 ## w / h = wind-up / hit pose. chain = which attack follows on punch / kick.
 const ATTACKS = {
-	"jab": {"w": "jab_w", "h": "jab_h", "startup": 0.05, "active": 0.06, "recovery": 0.13,
+	"jab": {"limb": "hand_f", "w": "jab_w", "h": "jab_h", "startup": 0.05, "active": 0.06, "recovery": 0.13,
 		"dmg": 5.0, "kb": Vector2(70, 0), "stun": 0.32, "box": Rect2(4, -42, 21, 12), "lunge": 50.0,
 		"chain": {"punch": "cross", "kick": "kick"}},
-	"cross": {"w": "cross_w", "h": "cross_h", "startup": 0.07, "active": 0.07, "recovery": 0.16,
+	"cross": {"limb": "hand_b", "w": "cross_w", "h": "cross_h", "startup": 0.07, "active": 0.07, "recovery": 0.16,
 		"dmg": 7.0, "kb": Vector2(90, 0), "stun": 0.36, "box": Rect2(4, -42, 24, 12), "lunge": 70.0,
 		"chain": {"punch": "uppercut", "kick": "round"}},
-	"uppercut": {"w": "upper_w", "h": "upper_h", "startup": 0.09, "active": 0.1, "recovery": 0.26,
+	"uppercut": {"limb": "hand_f", "w": "upper_w", "h": "upper_h", "startup": 0.09, "active": 0.1, "recovery": 0.26,
 		"dmg": 10.0, "kb": Vector2(70, -300), "launch": true, "box": Rect2(2, -60, 18, 40), "lunge": 40.0,
 		"chain": {}},
-	"kick": {"w": "kick_w", "h": "kick_h", "startup": 0.08, "active": 0.08, "recovery": 0.16,
+	"kick": {"limb": "foot_f", "w": "kick_w", "h": "kick_h", "startup": 0.08, "active": 0.08, "recovery": 0.16,
 		"dmg": 7.0, "kb": Vector2(100, 0), "stun": 0.34, "box": Rect2(6, -34, 22, 14), "lunge": 40.0,
 		"chain": {"kick": "round", "punch": "cross"}},
-	"round": {"w": "round_w", "h": "round_h", "startup": 0.1, "active": 0.09, "recovery": 0.28,
+	"round": {"limb": "foot_f", "w": "round_w", "h": "round_h", "startup": 0.1, "active": 0.09, "recovery": 0.28,
 		"dmg": 11.0, "kb": Vector2(260, -140), "launch": true, "box": Rect2(6, -46, 24, 18), "lunge": 50.0,
 		"chain": {}},
-	"sweep": {"w": "crouch", "h": "sweep_h", "startup": 0.08, "active": 0.1, "recovery": 0.28,
+	"sweep": {"limb": "foot_f", "w": "crouch", "h": "sweep_h", "startup": 0.08, "active": 0.1, "recovery": 0.28,
 		"dmg": 8.0, "kb": Vector2(50, -150), "launch": true, "low": true, "box": Rect2(2, -10, 26, 10),
 		"lunge": 30.0, "chain": {}},
-	"airkick": {"w": "jump", "h": "air_h", "startup": 0.06, "active": 0.4, "recovery": 0.1,
+	"airkick": {"limb": "foot_f", "w": "jump", "h": "air_h", "startup": 0.06, "active": 0.4, "recovery": 0.1,
 		"dmg": 9.0, "kb": Vector2(150, -80), "stun": 0.36, "air": true, "box": Rect2(4, -26, 22, 16),
 		"chain": {}},
-	"airpunch": {"w": "jump", "h": "airp_h", "startup": 0.04, "active": 0.12, "recovery": 0.12,
+	"airpunch": {"limb": "hand_f", "w": "jump", "h": "airp_h", "startup": 0.04, "active": 0.12, "recovery": 0.12,
 		"dmg": 6.0, "kb": Vector2(80, -40), "stun": 0.3, "air": true, "box": Rect2(4, -44, 20, 12),
 		"chain": {}},
-	"palm": {"w": "palm_w", "h": "palm_h", "startup": 0.12, "active": 0.14, "recovery": 0.3,
+	"palm": {"limb": "hand_f", "w": "palm_w", "h": "palm_h", "startup": 0.12, "active": 0.14, "recovery": 0.3,
 		"dmg": 14.0, "kb": Vector2(320, -120), "launch": true, "box": Rect2(4, -40, 24, 16), "lunge": 260.0,
 		"chain": {}},
 	"chi": {"w": "palm_w", "h": "palm_h", "startup": 0.16, "active": 0.06, "recovery": 0.3,
 		"dmg": 12.0, "kb": Vector2(200, -110), "launch": true, "projectile": true, "cost": 35.0,
 		"box": Rect2(0, 0, 0, 0), "chain": {}},
-	"hundred": {"w": "palm_w", "h": "jab_h", "alt": "cross_h", "startup": 0.15, "active": 0.9,
+	"hundred": {"limb": "hand_f", "w": "palm_w", "h": "jab_h", "alt": "cross_h", "startup": 0.15, "active": 0.9,
 		"recovery": 0.05, "multi": 0.075, "dmg": 2.5, "kb": Vector2(20, 0), "stun": 0.28,
 		"box": Rect2(2, -46, 28, 22), "cost": 100.0, "invuln": 0.45, "finisher": "hundred_end",
 		"chain": {}},
-	"hundred_end": {"w": "upper_w", "h": "upper_h", "startup": 0.03, "active": 0.1, "recovery": 0.35,
+	"hundred_end": {"limb": "hand_f", "w": "upper_w", "h": "upper_h", "startup": 0.03, "active": 0.1, "recovery": 0.35,
 		"dmg": 12.0, "kb": Vector2(180, -320), "launch": true, "box": Rect2(0, -62, 26, 46), "chain": {}},
-	"heavy": {"w": "heavy_w", "h": "heavy_h", "startup": 0.32, "active": 0.1, "recovery": 0.4,
+	"heavy": {"limb": "hand_b", "w": "heavy_w", "h": "heavy_h", "startup": 0.32, "active": 0.1, "recovery": 0.4,
 		"dmg": 16.0, "kb": Vector2(240, -140), "launch": true, "box": Rect2(4, -44, 28, 16), "lunge": 90.0,
 		"chain": {}},
 	"burst": {"w": "burst_w", "h": "burst_h", "startup": 0.18, "active": 0.12, "recovery": 0.3,
@@ -71,6 +72,13 @@ var damage_mult := 1.0
 var knockback_resist := 0.0
 var turn_with_move := true
 var show_aura := false
+## Art style of the current stage: "ink", "neon" or "pixel"
+var style := "pixel"
+var ink_color := Color(0.25, 0.24, 0.26)
+var neon_color := Color(0.8, 0.6, 1.0)
+var ghosts: Array = []
+var ghost_t := 0.0
+var limb_trail: Array = []
 
 var state: int = S.IDLE
 var state_time := 0.0
@@ -108,6 +116,12 @@ func _ready() -> void:
 	cs.position = Vector2(0.0, -20.0 * body_scale)
 	add_child(cs)
 	pose = Poses.get_pose("idle")
+	if level != null:
+		style = level.style
+	if style == "neon":
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = m
 
 
 func _physics_process(delta: float) -> void:
@@ -126,6 +140,7 @@ func _physics_process(delta: float) -> void:
 	_update_state(delta)
 	move_and_slide()
 	_update_pose(delta)
+	_update_trails(delta)
 	queue_redraw()
 
 
@@ -600,15 +615,115 @@ func _update_pose(delta: float) -> void:
 	pose = Poses.blend(pose, target, clampf(delta * spd, 0.0, 1.0))
 
 
+func _update_trails(delta: float) -> void:
+	var fast := state == S.DASH or (state == S.LAUNCHED and velocity.length() > 150.0) \
+		or (state == S.ATTACK and attack_phase == 1)
+	ghost_t -= delta
+	if fast and ghost_t <= 0.0:
+		ghost_t = 0.035
+		ghosts.push_front({"p": global_position, "pose": pose, "f": facing, "a": 1.0})
+		if ghosts.size() > 6:
+			ghosts.pop_back()
+	for g in ghosts:
+		g["a"] = float(g["a"]) - delta * 4.5
+	while ghosts.size() > 0 and float(ghosts[ghosts.size() - 1]["a"]) <= 0.0:
+		ghosts.pop_back()
+	if state == S.ATTACK and attack_phase == 1 and attack.has("limb"):
+		var limb: String = attack["limb"]
+		if attack.has("alt") and multi_count % 2 == 1:
+			limb = "hand_b"
+		var lp: Vector2 = global_position + (pose[limb] as Vector2) * Vector2(facing * body_scale, body_scale)
+		limb_trail.push_front({"p": lp, "a": 1.0})
+		if limb_trail.size() > 9:
+			limb_trail.pop_back()
+	for q in limb_trail:
+		q["a"] = float(q["a"]) - delta * 7.0
+	while limb_trail.size() > 0 and float(limb_trail[limb_trail.size() - 1]["a"]) <= 0.0:
+		limb_trail.pop_back()
+
+
+func body_color() -> Color:
+	match style:
+		"ink":
+			return ink_color
+		"neon":
+			return neon_color
+	return color
+
+
 func _draw() -> void:
-	var col := color
+	var col := body_color()
+	var accent := band_color
 	if flash > 0.0:
-		col = Color(1.0, 0.35, 0.3) if (color.r > 0.8 and color.g > 0.8) else Color(1, 1, 1)
+		match style:
+			"ink":
+				col = Color(0.8, 0.1, 0.06)
+			_:
+				col = Color(1, 1, 1)
+	var alpha := 1.0
 	if invuln > 0.0 and not dead and state != S.DOWN and state != S.ATTACK and fmod(invuln, 0.12) < 0.06:
-		col.a = 0.35
-	if is_on_floor() and not (dead and state_time > 0.15) and state != S.DOWN:
-		draw_rect(Rect2(-9.0 * body_scale, -1.0, 18.0 * body_scale, 2.0), Color(0, 0, 0, 0.35))
+		alpha = 0.35
+	var sc := body_scale
+	# shadow
+	if is_on_floor() and state != S.DOWN and not (dead and state_time > 0.15):
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.22))
+		match style:
+			"ink":
+				draw_circle(Vector2.ZERO, 12.0 * sc, Color(0.1, 0.08, 0.06, 0.22 * alpha))
+			"neon":
+				draw_circle(Vector2.ZERO, 14.0 * sc, Color(col, 0.18 * alpha))
+			_:
+				draw_circle(Vector2.ZERO, 11.0 * sc, Color(0, 0, 0, 0.35 * alpha))
+		draw_set_transform(Vector2.ZERO)
+	# neon floor reflection
+	if style == "neon" and level != null:
+		var dy: float = float(level.ground_y) - global_position.y
+		if dy >= -1.0 and dy < 70.0:
+			draw_set_transform(Vector2(0.0, 2.0 * dy), 0.0, Vector2(1.0, -1.0))
+			Style.draw_fighter(self, pose, facing, sc, style, col, accent, anim_t, 0.22 * alpha, true)
+			draw_set_transform(Vector2.ZERO)
+	# afterimages
+	var gcol := col
+	match style:
+		"ink":
+			gcol = Color(0.3, 0.27, 0.25)
+		"neon":
+			gcol = accent if accent.a > 0.0 else col
+	for g in ghosts:
+		var off: Vector2 = (g["p"] as Vector2) - global_position
+		draw_set_transform(off)
+		Style.draw_fighter(self, g["pose"], float(g["f"]), sc, style, gcol, accent, anim_t, float(g["a"]) * 0.55 * alpha, true)
+	draw_set_transform(Vector2.ZERO)
+	# energy aura
 	if show_aura and energy >= 100.0 and not dead:
-		var glow := 0.25 + 0.15 * sin(anim_t * 10.0)
-		draw_circle(Vector2(0, -24.0 * body_scale), 20.0 * body_scale, Color(0.3, 0.8, 1.0, glow * 0.4))
-	Poses.draw_stickman(self, pose, facing, body_scale, col, 2.0 * body_scale, band_color, anim_t)
+		var pulse := 0.5 + 0.5 * sin(anim_t * 10.0)
+		match style:
+			"ink":
+				for k in 5:
+					var a2 := anim_t * 3.0 + float(k) * TAU / 5.0
+					var pp := Vector2(cos(a2) * 14.0, -24.0 + sin(a2) * 20.0) * sc
+					Style.brush(self, pp, pp + Vector2(cos(a2 + 1.4), sin(a2 + 1.4)) * 7.0 * sc, 2.4 * sc, 0.3, Color(0.75, 0.1, 0.06, 0.6))
+			"neon":
+				draw_circle(Vector2(0, -24.0 * sc), 22.0 * sc, Color(col, 0.06 + 0.05 * pulse))
+				draw_arc(Vector2(0, -24.0 * sc), 20.0 * sc + pulse * 3.0, 0.0, TAU, 32, Color(col, 0.5), 1.2)
+			_:
+				for k in 8:
+					var a3 := anim_t * 4.0 + float(k) * TAU / 8.0
+					draw_rect(Rect2(Vector2(cos(a3) * 16.0, -24.0 + sin(a3) * 22.0) * sc, Vector2(2.5, 2.5)), Color(1.0, 0.9, 0.3, 0.9))
+	# striking limb trail
+	if limb_trail.size() >= 2:
+		var pts := PackedVector2Array()
+		for q in limb_trail:
+			pts.append((q["p"] as Vector2) - global_position)
+		var a0: float = float(limb_trail[0]["a"])
+		match style:
+			"ink":
+				Style.ribbon(self, pts, 4.0 * sc, 0.4, Color(0.08, 0.07, 0.07, 0.55 * a0))
+			"neon":
+				var tc := accent if accent.a > 0.0 else col
+				draw_polyline(pts, Color(tc, 0.18 * a0), 7.0 * sc, true)
+				draw_polyline(pts, Color(tc, 0.8 * a0), 2.0 * sc, true)
+				draw_polyline(pts, Color(1, 1, 1, 0.9 * a0), 0.8 * sc, true)
+			_:
+				draw_polyline(pts, Color(1, 1, 1, 0.75 * a0), 3.0 * sc)
+	Style.draw_fighter(self, pose, facing, sc, style, col, accent, anim_t, alpha, false)

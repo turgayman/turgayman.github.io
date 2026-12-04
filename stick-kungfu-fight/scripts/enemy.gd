@@ -33,6 +33,8 @@ func setup(cfg: Dictionary) -> void:
 	move_speed = float(cfg.get("speed", 60.0))
 	color = cfg.get("color", Color(0.6, 0.6, 0.6))
 	band_color = cfg.get("band", Color(0, 0, 0, 0))
+	ink_color = color.darkened(0.62)
+	neon_color = cfg.get("neon", color)
 	moves = cfg.get("moves", [["jab"]])
 	specials = cfg.get("specials", [])
 	aggression = float(cfg.get("aggr", 0.4))

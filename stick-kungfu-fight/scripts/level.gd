@@ -8,7 +8,9 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const ProjectileScript = preload("res://scripts/projectile.gd")
 const FXScript = preload("res://scripts/fx.gd")
 const LevelData = preload("res://scripts/level_data.gd")
-const BackgroundScript = preload("res://scripts/background.gd")
+const StageArtScript = preload("res://scripts/stage_art.gd")
+const ParticlesScript = preload("res://scripts/particles.gd")
+const PostScript = preload("res://scripts/post.gd")
 const HUDScript = preload("res://scripts/hud.gd")
 const TouchScript = preload("res://scripts/touch_controls.gd")
 
@@ -17,12 +19,24 @@ var stage := 1
 var start_at_boss := false
 var god_mode := false
 var data: Dictionary = {}
+var style := "pixel"
+const BASE_ZOOM := 1.35
+const INK_COL := Color(0.08, 0.07, 0.07)
 var ground_y := 200.0
 var length := 1500.0
 
 var world: Node2D
 var camera: Camera2D
-var background = null
+var art_back = null
+var art_front = null
+var art_ground = null
+var fx = null
+var fx_add = null
+var post = null
+var zoom_kick := 0.0
+var zoom_extra := 0.0
+var weather_t := 0.0
+var lightning_cd := 4.0
 var hud = null
 var touch = null
 var player = null
@@ -56,6 +70,7 @@ func _ready() -> void:
 	data = LevelData.get_stage(stage)
 	length = float(data["length"])
 	waves = data["waves"]
+	style = str(data.get("style", "pixel"))
 	Engine.time_scale = 1.0
 	rng.randomize()
 	_build_world()
@@ -79,29 +94,57 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
+## Half of the visible world width (at the base zoom).
 func _half_w() -> float:
-	return get_viewport_rect().size.x * 0.5
+	return get_viewport_rect().size.x * 0.5 / BASE_ZOOM
 
 
 func _cam_y() -> float:
-	return ground_y - 100.0
+	return ground_y - 97.0 / BASE_ZOOM
 
 
 # ------------------------------------------------------------ building
 
 func _build_world() -> void:
+	var deco := str((data["theme"] as Dictionary)["deco"])
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
 	add_child(bg_layer)
-	background = BackgroundScript.new()
-	background.theme_data = data["theme"]
-	background.level = self
-	bg_layer.add_child(background)
+	art_back = StageArtScript.new()
+	art_back.mode = "back"
+	art_back.deco = deco
+	art_back.level = self
+	bg_layer.add_child(art_back)
 
 	world = Node2D.new()
 	add_child(world)
+	art_ground = StageArtScript.new()
+	art_ground.mode = "ground"
+	art_ground.deco = deco
+	art_ground.level = self
+	world.add_child(art_ground)
+
+	fx = ParticlesScript.new()
+	world.add_child(fx)
+	fx_add = ParticlesScript.new()
+	fx_add.additive = true
+	world.add_child(fx_add)
+
+	var fg_layer := CanvasLayer.new()
+	fg_layer.layer = 3
+	add_child(fg_layer)
+	art_front = StageArtScript.new()
+	art_front.mode = "front"
+	art_front.deco = deco
+	art_front.level = self
+	fg_layer.add_child(art_front)
+
+	post = PostScript.new()
+	post.style = style
+	add_child(post)
 
 	camera = Camera2D.new()
+	camera.zoom = Vector2(BASE_ZOOM, BASE_ZOOM)
 	add_child(camera)
 	camera.make_current()
 
@@ -145,34 +188,6 @@ func _build_ui() -> void:
 	touch.visible = Game.use_touch()
 
 
-func _draw() -> void:
-	var th: Dictionary = data["theme"]
-	var gc: Color = th["ground"]
-	var gl: Color = th["ground_line"]
-	var pc: Color = th["platform"]
-	draw_rect(Rect2(-400.0, ground_y, length + 800.0, 200.0), gc)
-	draw_rect(Rect2(-400.0, ground_y, length + 800.0, 3.0), gl)
-	var x := -400.0
-	while x < length + 400.0:
-		draw_rect(Rect2(x, ground_y + 9.0, 14.0, 2.0), gc.darkened(0.2))
-		draw_rect(Rect2(x + 16.0, ground_y + 20.0, 10.0, 2.0), gc.darkened(0.25))
-		draw_rect(Rect2(x + 6.0, ground_y + 31.0, 18.0, 2.0), gc.darkened(0.3))
-		x += 32.0
-	for p in data["platforms"]:
-		var px: float = p[0]
-		var ph: float = p[1]
-		var pw: float = p[2]
-		var py := ground_y - ph
-		draw_rect(Rect2(px + 4.0, py + 6.0, 3.0, ph - 6.0), pc.darkened(0.45))
-		draw_rect(Rect2(px + pw - 7.0, py + 6.0, 3.0, ph - 6.0), pc.darkened(0.45))
-		draw_rect(Rect2(px, py, pw, 6.0), pc)
-		draw_rect(Rect2(px, py, pw, 2.0), pc.lightened(0.3))
-	# arena gate at the end of the stage
-	var gx := length - 20.0
-	draw_rect(Rect2(gx - 4.0, ground_y - 90.0, 6.0, 90.0), pc.darkened(0.3))
-	draw_rect(Rect2(gx - 30.0, ground_y - 94.0, 50.0, 6.0), pc)
-
-
 # ------------------------------------------------------------ main loop
 
 func _process(delta: float) -> void:
@@ -192,6 +207,7 @@ func _process(delta: float) -> void:
 	phase_t += real_dt
 	_update_phase()
 	_update_camera(delta)
+	_update_weather(delta)
 
 
 func _physics_process(_delta: float) -> void:
@@ -390,6 +406,7 @@ func _respawn_player() -> void:
 func _on_enemy_died(e) -> void:
 	Game.score += int(e.score_value)
 	spawn_fx("text", e.global_position + Vector2(0, -50), "+%d" % int(e.score_value))
+	_death_burst(e)
 	if e == boss:
 		_on_boss_defeated()
 
@@ -401,6 +418,9 @@ func _on_boss_defeated() -> void:
 	hud.show_message("K.O.!", 1.6, "", Color(1.0, 0.85, 0.2))
 	Sfx.play("ko")
 	shake = 5.0
+	post.do_invert(0.12)
+	post.do_flash(0.8, Color(1, 1, 1))
+	zoom_kick = 0.18
 	wave_queue.clear()
 	player.controls_enabled = false
 	for e in enemies:
@@ -418,12 +438,25 @@ func _on_player_died(_p) -> void:
 	hud.show_message("K.O.", 2.0, "", Color(1.0, 0.25, 0.2))
 	Sfx.play("ko")
 	shake = 4.0
+	post.do_flash(0.5, Color(1.0, 0.2, 0.15))
 
 
 func on_boss_rage(b) -> void:
 	hud.show_message("RAGE MODE!", 1.0, "", Color(1.0, 0.2, 0.2))
 	Sfx.play("boss")
 	shake = 4.0
+	post.do_flash(0.45, Color(1.0, 0.15, 0.1))
+	post.do_aberration(1.0)
+	zoom_kick = 0.12
+	var c: Vector2 = b.global_position + Vector2(0, -30)
+	match style:
+		"ink":
+			fx.burst("splash", c, 10, Vector2.UP, PI, Vector2(60, 200), Vector2(0.5, 0.9), Vector2(4, 9), Color(0.7, 0.05, 0.05), 300.0, 2.0)
+		"neon":
+			fx_add.emit("ring", c, Vector2.ZERO, 0.6, 90.0, Color(1.0, 0.2, 0.3))
+			fx_add.burst("ember", c, 40, Vector2.UP, PI, Vector2(60, 260), Vector2(0.5, 1.2), Vector2(1.5, 3.0), Color(1.0, 0.3, 0.2), -40.0, 1.5)
+		_:
+			fx.burst("square", c, 30, Vector2.UP, PI, Vector2(80, 260), Vector2(0.4, 0.9), Vector2(2, 4), Color(1.0, 0.25, 0.2), 400.0, 1.0)
 	if b.summon:
 		wave_queue.append_array(["ninja", "grunt", "brawler"])
 		wave_max_alive = 3
@@ -465,25 +498,98 @@ func can_enemy_attack(e) -> bool:
 
 
 func on_hit(attacker, _target, a: Dictionary, res: int, pos: Vector2) -> void:
+	var dir := 1.0
+	var team := 0
+	if attacker != null and is_instance_valid(attacker):
+		team = attacker.team
+		dir = attacker.facing
 	if res == 0:
-		spawn_fx("block", pos)
+		_block_fx(pos, dir)
 		Sfx.play("block")
 		hitstop(0.03)
 		return
 	var dmg: float = a.get("dmg", 5.0)
-	var team := 0
-	if attacker != null and is_instance_valid(attacker):
-		team = attacker.team
-	var col := Color(1.0, 0.9, 0.4) if team == 0 else Color(1.0, 0.4, 0.3)
-	spawn_fx("spark", pos, "", col, 0.7 + dmg * 0.05)
+	var heavy: bool = dmg >= 10.0 or bool(a.get("launch", false))
+	_hit_fx(pos, dir, team, dmg, heavy)
 	Sfx.play("hit_heavy" if dmg >= 10.0 else "hit")
 	hitstop(0.03 + dmg * 0.005)
-	if a.get("launch", false):
+	if heavy:
 		shake = maxf(shake, 3.0)
+		zoom_kick = maxf(zoom_kick, 0.07)
+		post.do_flash(0.22, Color(1, 1, 1) if style != "ink" else Color(0.95, 0.9, 0.8))
+
+
+func _hit_fx(pos: Vector2, dir: float, team: int, dmg: float, heavy: bool) -> void:
+	var fwd := Vector2(dir, 0.0)
+	var n := int(6 + dmg * 0.8)
+	match style:
+		"ink":
+			fx.emit("splash", pos, Vector2.ZERO, 0.35, 5.0 + dmg * 0.4, INK_COL)
+			fx.burst("blob", pos, n, fwd, 0.9, Vector2(80, 240), Vector2(0.3, 0.7), Vector2(1.0, 2.6), INK_COL, 500.0, 2.0)
+			fx.burst("streak", pos, 4, fwd, 0.5, Vector2(220, 380), Vector2(0.12, 0.2), Vector2(8, 12), INK_COL, 0.0, 6.0)
+			if heavy:
+				fx.burst("blob", pos, 6, fwd, 0.7, Vector2(100, 260), Vector2(0.4, 0.8), Vector2(1.4, 3.0), Color(0.75, 0.08, 0.06), 500.0, 2.0)
+				fx.emit("ring", pos, Vector2.ZERO, 0.3, 26.0, INK_COL)
+		"neon":
+			var col := Color(0.4, 0.95, 1.0) if team == 0 else Color(1.0, 0.3, 0.6)
+			fx_add.emit("ring", pos, Vector2.ZERO, 0.28, 16.0 + dmg, col)
+			fx_add.emit("star", pos, Vector2.ZERO, 0.16, 10.0 + dmg * 0.6, Color(1, 1, 1))
+			fx_add.burst("streak", pos, n, fwd, 1.0, Vector2(160, 420), Vector2(0.15, 0.35), Vector2(6, 10), col, 0.0, 5.0)
+			fx_add.burst("ember", pos, n / 2, fwd, 1.4, Vector2(40, 160), Vector2(0.4, 0.8), Vector2(1.0, 2.0), col, 120.0, 2.0)
+			if heavy:
+				post.do_aberration(0.8)
+				fx_add.emit("ring", pos, Vector2.ZERO, 0.45, 40.0, Color(1, 1, 1, 0.8))
+		_:
+			fx.emit("star", pos, Vector2.ZERO, 0.14, 9.0 + dmg * 0.5, Color(1, 1, 1))
+			fx.burst("square", pos, n, fwd + Vector2(0, -0.6), 0.9, Vector2(90, 260), Vector2(0.3, 0.6), Vector2(2, 3.5), Color(1.0, 0.85, 0.2), 600.0, 1.0)
+			fx.burst("square", pos, n / 2, fwd, 1.2, Vector2(60, 200), Vector2(0.2, 0.4), Vector2(1.5, 2.5), Color(1, 1, 1), 400.0, 1.0)
+			if heavy:
+				fx.emit("ring", pos, Vector2.ZERO, 0.25, 22.0, Color(1.0, 0.9, 0.3))
+
+
+func _block_fx(pos: Vector2, dir: float) -> void:
+	match style:
+		"ink":
+			fx.emit("ring", pos, Vector2.ZERO, 0.25, 14.0, Color(0.35, 0.33, 0.3))
+			fx.burst("streak", pos, 5, Vector2(-dir, -0.3), 0.8, Vector2(80, 180), Vector2(0.12, 0.2), Vector2(4, 6), Color(0.3, 0.28, 0.26), 0.0, 6.0)
+		"neon":
+			fx_add.emit("ring", pos, Vector2.ZERO, 0.25, 14.0, Color(0.3, 0.5, 1.0))
+			fx_add.burst("streak", pos, 6, Vector2(-dir, -0.3), 0.8, Vector2(100, 220), Vector2(0.12, 0.25), Vector2(4, 7), Color(0.4, 0.6, 1.0), 0.0, 6.0)
+		_:
+			fx.burst("square", pos, 6, Vector2(-dir, -0.6), 0.8, Vector2(60, 160), Vector2(0.15, 0.3), Vector2(1.5, 2.5), Color(0.85, 0.9, 1.0), 500.0, 1.0)
+
+
+func _death_burst(e) -> void:
+	var c: Vector2 = e.global_position + Vector2(0, -24.0 * float(e.body_scale))
+	var big := 1.6 if e == boss else 1.0
+	match style:
+		"ink":
+			fx.burst("smoke", c, int(10 * big), Vector2.UP, PI, Vector2(20, 80), Vector2(0.6, 1.2), Vector2(4, 9), Color(INK_COL, 0.6), -20.0, 2.0)
+			fx.burst("blob", c, int(10 * big), Vector2.UP, PI, Vector2(60, 220), Vector2(0.4, 0.9), Vector2(1.2, 3.0), INK_COL, 500.0, 1.5)
+		"neon":
+			var col: Color = e.neon_color
+			fx_add.emit("ring", c, Vector2.ZERO, 0.5, 34.0 * big, col)
+			fx_add.burst("shard", c, int(16 * big), Vector2.UP, PI, Vector2(80, 300), Vector2(0.4, 0.9), Vector2(2, 4), col, 300.0, 1.0)
+			fx_add.burst("ember", c, int(20 * big), Vector2.UP, PI, Vector2(30, 120), Vector2(0.6, 1.4), Vector2(1, 2), col, -30.0, 1.0)
+		_:
+			fx.burst("square", c, int(18 * big), Vector2.UP, PI, Vector2(80, 260), Vector2(0.4, 0.9), Vector2(2.5, 4.5), e.color, 600.0, 0.8)
+			fx.burst("smoke", c, int(6 * big), Vector2.UP, PI, Vector2(20, 60), Vector2(0.4, 0.8), Vector2(3, 6), Color(1, 1, 1, 0.6), -20.0, 2.0)
+
+
+func dust_fx(pos: Vector2, amount: float = 1.0) -> void:
+	var n := int(5 * amount) + 2
+	match style:
+		"ink":
+			fx.burst("smoke", pos, n, Vector2.UP, 1.3, Vector2(20, 70), Vector2(0.3, 0.6), Vector2(2.5, 5.0), Color(0.25, 0.22, 0.2, 0.5), -10.0, 3.0)
+		"neon":
+			fx_add.burst("dot", pos, n, Vector2.UP, 1.3, Vector2(30, 90), Vector2(0.2, 0.45), Vector2(0.8, 1.6), Color(0.5, 0.8, 1.0, 0.8), 60.0, 3.0)
+			fx_add.emit("ring", pos, Vector2.ZERO, 0.25, 10.0 * amount, Color(0.4, 0.7, 1.0, 0.6))
+		_:
+			fx.burst("square", pos, n, Vector2.UP, 1.3, Vector2(30, 90), Vector2(0.25, 0.5), Vector2(2, 3), Color(0.85, 0.75, 0.6), 200.0, 2.0)
 
 
 func on_land_hard(f) -> void:
-	spawn_fx("dust", f.global_position)
+	dust_fx(f.global_position, 2.0)
 	Sfx.play("thud")
 	shake = maxf(shake, 1.5)
 
@@ -503,13 +609,22 @@ func spawn_projectile(f, a: Dictionary) -> void:
 
 
 func spawn_fx(kind: String, pos: Vector2, text: String = "", col: Color = Color(1, 0.9, 0.4), fx_size: float = 1.0) -> void:
-	var fx = FXScript.new()
-	fx.kind = kind
-	fx.text = text
-	fx.color = col
-	fx.fx_size = fx_size
-	fx.position = pos
-	world.add_child(fx)
+	if kind == "dust":
+		dust_fx(pos, fx_size)
+		return
+	if kind == "spark":
+		_hit_fx(pos, 1.0, 0, 5.0 * fx_size, false)
+		return
+	if kind == "block":
+		_block_fx(pos, 1.0)
+		return
+	var f = FXScript.new()
+	f.kind = kind
+	f.text = text
+	f.color = col
+	f.fx_size = fx_size
+	f.position = pos
+	world.add_child(f)
 
 
 func hitstop(t: float) -> void:
@@ -525,13 +640,44 @@ func _update_camera(delta: float) -> void:
 		return
 	var hw := _half_w()
 	var target: float = player.global_position.x + player.facing * 24.0
+	var ty := _cam_y()
+	var want_extra := 0.0
 	if locked:
 		target = lock_center
+	if phase == "boss_intro" and boss != null and is_instance_valid(boss):
+		target = boss.global_position.x
+		ty = boss.global_position.y - 40.0
+		want_extra = 0.35
 	target = clampf(target, hw, maxf(hw, length - hw))
-	cam_x = lerpf(cam_x, target, 1.0 - exp(-5.0 * delta))
-	camera.position = Vector2(cam_x, _cam_y())
+	var k := 1.0 - exp(-5.0 * delta)
+	cam_x = lerpf(cam_x, target, k)
+	zoom_extra = lerpf(zoom_extra, want_extra, 1.0 - exp(-3.0 * delta))
+	zoom_kick = maxf(0.0, zoom_kick - delta * 0.5)
+	camera.zoom = Vector2.ONE * (BASE_ZOOM + zoom_extra + zoom_kick)
+	camera.position = Vector2(cam_x, lerpf(camera.position.y, ty, k))
 	if shake > 0.0:
 		camera.offset = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake))
 		shake = maxf(0.0, shake - 12.0 * delta)
 	else:
 		camera.offset = Vector2.ZERO
+
+
+func _update_weather(delta: float) -> void:
+	weather_t += delta
+	var deco := str((data["theme"] as Dictionary)["deco"])
+	if deco == "city":
+		lightning_cd -= delta
+		if lightning_cd <= 0.0:
+			lightning_cd = rng.randf_range(4.0, 9.0)
+			art_back.lightning = 0.2
+			art_front.lightning = 0.2
+			post.do_flash(0.3, Color(0.7, 0.75, 1.0))
+			Sfx.play("thud")
+		# rain splashes on the rooftop
+		if rng.randf() < 0.6:
+			var x := camera.position.x + rng.randf_range(-_half_w(), _half_w())
+			fx_add.burst("dot", Vector2(x, ground_y), 2, Vector2.UP, 0.8, Vector2(30, 70), Vector2(0.15, 0.3), Vector2(0.6, 1.0), Color(0.6, 0.8, 1.0, 0.6), 300.0)
+	elif deco == "palace":
+		if rng.randf() < 0.25:
+			var x2 := camera.position.x + rng.randf_range(-_half_w(), _half_w())
+			fx_add.emit("ember", Vector2(x2, ground_y + 2.0), Vector2(rng.randf_range(-10, 10), rng.randf_range(-40, -20)), rng.randf_range(1.5, 3.0), rng.randf_range(0.8, 1.6), Color(1.0, 0.55, 0.15))

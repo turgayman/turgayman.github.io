@@ -22,6 +22,8 @@ func _ready() -> void:
 	hp = max_hp
 	color = Color(0.96, 0.96, 0.96)
 	band_color = Color(0.9, 0.12, 0.12)
+	ink_color = Color(0.06, 0.05, 0.05)
+	neon_color = Color(0.45, 0.95, 1.0)
 	move_speed = 105.0
 	energy = 30.0
 	show_aura = true

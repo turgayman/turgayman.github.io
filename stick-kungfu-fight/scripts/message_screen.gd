@@ -16,10 +16,12 @@ var font: Font
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	size = get_viewport_rect().size
+	get_viewport().size_changed.connect(_fit)
 	font = ThemeDB.fallback_font
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -56,3 +58,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2(vs.x * 0.5, 150.0))
 	Poses.draw_stickman(self, Poses.get_pose(pose_name), 1.0, 1.5, Color(0.95, 0.95, 0.95), 3.0, Color(0.9, 0.12, 0.12), time)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _fit() -> void:
+	size = get_viewport_rect().size

@@ -83,6 +83,7 @@ jobs:
       - name: Export Web, Windows, Linux
         run: |
           mkdir -p build/android build/web build/windows build/linux
+          touch build/.gdignore
           "$GODOT" --headless --export-release "Web" build/web/index.html
           "$GODOT" --headless --export-release "Windows Desktop" build/windows/StickKungFuFight.exe
           "$GODOT" --headless --export-release "Linux" build/linux/StickKungFuFight.x86_64
@@ -156,7 +157,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . --rendering-driver opengl3 \
-            --resolution 1280x720 -- --capture="$RUNNER_TEMP/shots" 2>&1 | grep -vE "misc2|Horipad|Switch 2" | tail -60
+            --resolution 1280x720 -- --capture="$RUNNER_TEMP/shots" 2>&1 | grep -vE "misc2|Horipad|Switch 2" > "$RUNNER_TEMP/log.txt" || true
+          tail -80 "$RUNNER_TEMP/log.txt"; cp "$RUNNER_TEMP/log.txt" "$RUNNER_TEMP/shots/log.txt"
           ls "$RUNNER_TEMP/shots"
 
       - name: Publish screenshots to the ci-screenshots branch

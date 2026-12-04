@@ -26,10 +26,12 @@ var first_btn: Button
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	size = get_viewport_rect().size
+	get_viewport().size_changed.connect(_fit)
 	font = ThemeDB.fallback_font
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
@@ -51,11 +53,11 @@ func _ready() -> void:
 func _build_help() -> void:
 	help_panel = ColorRect.new()
 	(help_panel as ColorRect).color = Color(0, 0, 0, 0.88)
-	help_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	help_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	help_panel.visible = false
 	add_child(help_panel)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	help_panel.add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -132,3 +134,7 @@ func _draw_fighter_at(pos: Vector2, pose: Dictionary, facing: float, col: Color,
 	draw_rect(Rect2(-14.0, -1.0, 28.0, 3.0), Color(0, 0, 0, 0.35))
 	Poses.draw_stickman(self, pose, facing, 1.6, col, 3.0, band, time)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _fit() -> void:
+	size = get_viewport_rect().size

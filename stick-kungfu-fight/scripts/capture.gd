@@ -16,6 +16,7 @@ var _pi := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Game.touch_mode = 2
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	_run.call_deferred()
 

@@ -35,11 +35,11 @@ func _ready() -> void:
 func _build_pause() -> void:
 	pause_panel = ColorRect.new()
 	(pause_panel as ColorRect).color = Color(0, 0, 0, 0.65)
-	pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_panel.visible = false
 	add_child(pause_panel)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_panel.add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
