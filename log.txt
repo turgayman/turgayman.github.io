@@ -1,0 +1,214 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+libpulse.so.0: cannot open shared object file: No such file or directory
+libpulse.so.0: cannot open shared object file: No such file or directory
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:97)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio/audio_server.cpp:258)
+
+captured 00_title
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:46)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s1_a_intro
+captured s1_b_walk
+captured s1_c_fight
+captured s1_d_fight
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:57)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s1_e_boss_intro
+captured s1_f_boss_fight
+captured s1_g_super
+captured s1_h_ko
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:46)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s2_a_intro
+captured s2_b_walk
+captured s2_c_fight
+captured s2_d_fight
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:57)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s2_e_boss_intro
+captured s2_f_boss_fight
+captured s2_g_super
+captured s2_h_ko
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:46)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s3_a_intro
+captured s3_b_walk
+captured s3_c_fight
+captured s3_d_fight
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:57)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s3_e_boss_intro
+captured s3_f_boss_fight
+captured s3_g_super
+captured s3_h_ko
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:46)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s4_a_intro
+captured s4_b_walk
+captured s4_c_fight
+captured s4_d_fight
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:57)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s4_e_boss_intro
+captured s4_f_boss_fight
+captured s4_g_super
+captured s4_h_ko
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:46)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s5_a_intro
+captured s5_b_walk
+captured s5_c_fight
+captured s5_d_fight
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:57)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s5_e_boss_intro
+captured s5_f_boss_fight
+captured s5_g_super
+captured s5_h_ko
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:46)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s6_a_intro
+captured s6_b_walk
+captured s6_c_fight
+captured s6_d_fight
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] _resize (res://scripts/post.gd:157)
+         [1] _ready (res://scripts/post.gd:151)
+         [2] _build_world (res://scripts/level.gd:152)
+         [3] _ready (res://scripts/level.gd:80)
+         [4] _swap (res://scripts/main.gd:46)
+         [5] _start (res://scripts/capture.gd:93)
+         [6] _run (res://scripts/capture.gd:57)
+         [7] _shot (res://scripts/capture.gd:39)
+captured s6_e_boss_intro
+captured s6_f_boss_fight
+captured s6_g_super
+captured s6_h_ko
+WARNING: 2 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
