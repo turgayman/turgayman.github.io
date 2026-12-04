@@ -11,12 +11,17 @@ var high_score: int = 0
 var lives: int = 3
 ## 0 = auto, 1 = always on, 2 = always off
 var touch_mode: int = 0
+## Screenshot tour output folder (set with:  godot -- --capture=/dir)
+var capture_dir := ""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_game()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture="):
+			capture_dir = arg.substr(10)
 
 
 # ---------------------------------------------------------------- input map

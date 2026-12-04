@@ -13,6 +13,9 @@ const HUDScript = preload("res://scripts/hud.gd")
 const TouchScript = preload("res://scripts/touch_controls.gd")
 
 var stage := 1
+## Debug / screenshot options
+var start_at_boss := false
+var god_mode := false
 var data: Dictionary = {}
 var ground_y := 200.0
 var length := 1500.0
@@ -59,6 +62,13 @@ func _ready() -> void:
 	_spawn_player()
 	_build_ui()
 	cam_x = _half_w()
+	if start_at_boss:
+		wave_index = waves.size()
+		player.position.x = length - _half_w() * 1.2
+		cam_x = length - _half_w()
+	if god_mode:
+		player.max_hp = 99999.0
+		player.hp = 99999.0
 	camera.position = Vector2(cam_x, _cam_y())
 	player.controls_enabled = false
 	hud.show_message("STAGE %d" % stage, 1.6, str(data["name"]))

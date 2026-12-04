@@ -72,6 +72,9 @@ jobs:
             fi
             echo "export/android/android_sdk_path = \"${ANDROID_SDK_ROOT:-$ANDROID_HOME}\"" >> "$f"
             echo "export/android/java_sdk_path = \"${JAVA_HOME}\"" >> "$f"
+            echo "export/android/debug_keystore = \"$RUNNER_TEMP/debug.keystore\"" >> "$f"
+            echo "export/android/debug_keystore_user = \"androiddebugkey\"" >> "$f"
+            echo "export/android/debug_keystore_pass = \"android\"" >> "$f"
           done
 
       - name: Import project
@@ -124,3 +127,45 @@ jobs:
             git commit -m "Update Stick Kung Fu Fight web build [skip ci]"
             git push
           fi
+
+  screenshots:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: stick-kungfu-fight
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install virtual display
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils > /dev/null
+
+      - name: Download Godot
+        run: |
+          V="${GODOT_VERSION}-stable"
+          cd "$RUNNER_TEMP"
+          wget -q "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_linux.x86_64.zip"
+          unzip -q "Godot_v${V}_linux.x86_64.zip"
+          mv "Godot_v${V}_linux.x86_64" godot
+          chmod +x godot
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+
+      - name: Import project
+        run: '"$GODOT" --headless --import || "$GODOT" --headless --editor --quit || true'
+
+      - name: Take screenshots
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . --rendering-driver opengl3 \
+            --resolution 1280x720 -- --capture="$RUNNER_TEMP/shots" 2>&1 | grep -vE "misc2|Horipad|Switch 2" | tail -60
+          ls "$RUNNER_TEMP/shots"
+
+      - name: Publish screenshots to the ci-screenshots branch
+        run: |
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "Screenshots of ${GITHUB_SHA}" > README.md
+          git add -A
+          git commit -q -m "Screenshots for ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots

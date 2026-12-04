@@ -5,12 +5,18 @@ const TitleScript = preload("res://scripts/title.gd")
 const LevelScript = preload("res://scripts/level.gd")
 const MessageScript = preload("res://scripts/message_screen.gd")
 const LevelData = preload("res://scripts/level_data.gd")
+const CaptureScript = preload("res://scripts/capture.gd")
 
 var current: Node = null
 
 
 func _ready() -> void:
 	show_title()
+	if Game.capture_dir != "":
+		var c = CaptureScript.new()
+		c.out_dir = Game.capture_dir
+		c.main_node = self
+		add_child(c)
 
 
 func _notification(what: int) -> void:
