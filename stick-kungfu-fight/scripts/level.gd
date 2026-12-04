@@ -13,6 +13,7 @@ const ParticlesScript = preload("res://scripts/particles.gd")
 const PostScript = preload("res://scripts/post.gd")
 const HUDScript = preload("res://scripts/hud.gd")
 const TouchScript = preload("res://scripts/touch_controls.gd")
+const CineScript = preload("res://scripts/cine.gd")
 
 var stage := 1
 ## Debug / screenshot options
@@ -38,6 +39,7 @@ var zoom_extra := 0.0
 var weather_t := 0.0
 var lightning_cd := 4.0
 var hud = null
+var cine = null
 var touch = null
 var player = null
 var enemies: Array = []
@@ -86,7 +88,7 @@ func _ready() -> void:
 		player.hp = 99999.0
 	camera.position = Vector2(cam_x, _cam_y())
 	player.controls_enabled = false
-	hud.show_message("STAGE %d" % stage, 1.6, str(data["name"]))
+	cine.stage_card(stage, str(data["name"]))
 	queue_redraw()
 
 
@@ -179,6 +181,10 @@ func _spawn_player() -> void:
 
 
 func _build_ui() -> void:
+	cine = CineScript.new()
+	cine.style = style
+	cine.level = self
+	add_child(cine)
 	hud = HUDScript.new()
 	hud.level = self
 	add_child(hud)
@@ -265,7 +271,7 @@ func _update_phase() -> void:
 		"play":
 			_update_waves()
 		"boss_intro":
-			if phase_t > 2.2:
+			if phase_t > 2.9:
 				boss.end_intro()
 				player.controls_enabled = true
 				hud.show_message("FIGHT!", 0.8)
@@ -384,7 +390,7 @@ func _start_boss() -> void:
 	player.stop()
 	hud.show_boss(boss)
 	hud.hide_go()
-	hud.show_message("BOSS", 2.0, boss.boss_name, Color(1.0, 0.35, 0.2))
+	cine.boss_card(boss)
 	Sfx.play("boss")
 	shake = 3.0
 	_set_phase("boss_intro")
@@ -415,7 +421,7 @@ func _on_boss_defeated() -> void:
 	_set_phase("clear")
 	slowmo_left = 1.5
 	Engine.time_scale = 0.3
-	hud.show_message("K.O.!", 1.6, "", Color(1.0, 0.85, 0.2))
+	cine.ko(boss)
 	Sfx.play("ko")
 	shake = 5.0
 	post.do_invert(0.12)
@@ -461,6 +467,25 @@ func on_boss_rage(b) -> void:
 		wave_queue.append_array(["ninja", "grunt", "brawler"])
 		wave_max_alive = 3
 		spawn_cd = 0.5
+
+
+## Called by the player when a super move starts: freeze frame, dim the world and show the cut-in.
+func on_super(f) -> void:
+	cine.cut_in(f, "HUNDRED FISTS!")
+	post.dim_target = 0.55
+	post.do_flash(0.3, Color(1, 1, 1))
+	hitstop(0.75)
+	Sfx.play("boss")
+	var c: Vector2 = f.global_position + Vector2(0, -30)
+	match style:
+		"ink":
+			fx.emit("ring", c, Vector2.ZERO, 0.6, 60.0, INK_COL)
+			fx.burst("splash", c, 8, Vector2.UP, PI, Vector2(40, 140), Vector2(0.5, 0.9), Vector2(3, 6), INK_COL, 200.0, 2.0)
+		"neon":
+			fx_add.emit("ring", c, Vector2.ZERO, 0.7, 80.0, Color(0.4, 0.95, 1.0))
+			fx_add.burst("streak", c, 30, Vector2.UP, PI, Vector2(150, 380), Vector2(0.3, 0.6), Vector2(6, 12), Color(0.4, 0.95, 1.0), 0.0, 3.0)
+		_:
+			fx.burst("star", c, 10, Vector2.UP, PI, Vector2(60, 200), Vector2(0.4, 0.8), Vector2(4, 7), Color(1.0, 0.9, 0.3), 0.0, 2.0)
 
 
 func on_back() -> void:
@@ -638,7 +663,6 @@ func hitstop(t: float) -> void:
 func _update_camera(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	var hw := _half_w()
 	var target: float = player.global_position.x + player.facing * 24.0
 	var ty := _cam_y()
 	var want_extra := 0.0
@@ -648,7 +672,8 @@ func _update_camera(delta: float) -> void:
 		target = boss.global_position.x
 		ty = boss.global_position.y - 40.0
 		want_extra = 0.35
-	target = clampf(target, hw, maxf(hw, length - hw))
+	var hw_now := get_viewport_rect().size.x * 0.5 / camera.zoom.x
+	target = clampf(target, hw_now, maxf(hw_now, length - hw_now))
 	var k := 1.0 - exp(-5.0 * delta)
 	cam_x = lerpf(cam_x, target, k)
 	zoom_extra = lerpf(zoom_extra, want_extra, 1.0 - exp(-3.0 * delta))

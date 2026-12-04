@@ -37,10 +37,10 @@ func _run() -> void:
 	await _shot("00_title")
 	for stage in range(1, 6):
 		_start(stage, false)
-		await _wait(2.0)
+		await _wait(0.9)
 		await _shot("s%d_a_intro" % stage)
 		autoplay = true
-		await _wait(3.0)
+		await _wait(4.1)
 		await _shot("s%d_b_walk" % stage)
 		await _wait(2.5)
 		await _shot("s%d_c_fight" % stage)
@@ -48,15 +48,25 @@ func _run() -> void:
 		await _shot("s%d_d_fight" % stage)
 		autoplay = false
 		_start(stage, true)
-		await _wait(2.6)
+		await _wait(1.4)
 		await _shot("s%d_e_boss_intro" % stage)
-		await _wait(1.8)
+		await _wait(2.2)
 		autoplay = true
 		await _wait(1.5)
 		await _shot("s%d_f_boss_fight" % stage)
-		await _wait(1.2)
-		await _shot("s%d_g_boss_fight" % stage)
+		# super move cut-in
 		autoplay = false
+		_release_all()
+		level.player.energy = 100.0
+		level.player.start_attack("hundred")
+		await _wait(0.35)
+		await _shot("s%d_g_super" % stage)
+		await _wait(1.6)
+		# boss K.O.
+		if level.boss != null and is_instance_valid(level.boss):
+			level.boss.kill()
+		await _wait(0.25)
+		await _shot("s%d_h_ko" % stage)
 	_release_all()
 	get_tree().quit()
 

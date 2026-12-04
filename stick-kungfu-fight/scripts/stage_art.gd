@@ -619,7 +619,8 @@ func _dragon_points() -> PackedVector2Array:
 	var vs := _vs()
 	var gy := _gy()
 	var pts := PackedVector2Array()
-	var head_x := fmod(time * 14.0, vs.x + 700.0) - 120.0
+	# starts already on screen, then loops slowly from left to right
+	var head_x := fmod(time * 16.0 + vs.x * 0.75, vs.x + 640.0)
 	for i in 46:
 		var fi := float(i)
 		var x := head_x - fi * 13.0
@@ -663,8 +664,9 @@ func _palace_back_add() -> void:
 	add_node.draw_circle(moon, 60.0, Color(1.0, 0.2, 0.1, 0.08))
 	var pts := _dragon_points()
 	var gold := Color(1.0, 0.75, 0.25)
-	add_node.draw_polyline(pts, Color(gold, 0.08), 20.0, true)
-	add_node.draw_polyline(pts, Color(gold, 0.5), 2.0, true)
+	add_node.draw_polyline(pts, Color(gold, 0.1), 24.0, true)
+	add_node.draw_polyline(pts, Color(1.0, 0.35, 0.1, 0.18), 12.0, true)
+	add_node.draw_polyline(pts, Color(gold, 0.85), 2.2, true)
 	for i in range(2, pts.size() - 2, 3):
 		var d := (pts[i - 1] - pts[i + 1]).normalized()
 		var n := Vector2(-d.y, d.x)

@@ -202,3 +202,10 @@ func _on_hit_landed(target, res: int, a: Dictionary) -> void:
 	Game.score += int(dmg * 10.0) * maxi(1, combo)
 	energy = minf(100.0, energy + 2.0)
 	combo_changed.emit(combo)
+
+
+func start_attack(attack_id: String, from_chain: bool = false) -> bool:
+	var ok: bool = super.start_attack(attack_id, from_chain)
+	if ok and attack_id == "hundred" and level != null:
+		level.on_super(self)
+	return ok
