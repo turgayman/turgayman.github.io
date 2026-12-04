@@ -99,9 +99,13 @@ func _run() -> void:
 	# pause and settings, with touch controls shown
 	Game.touch_enabled = true
 	var p = LevelScript.new()
-	p.setup(2, 2)
+	p.setup(0, 1)
 	main.set_screen_now(p)
-	await _wait(2.0)
+	await _wait(1.6)
+	_press("right", true)
+	await _wait(0.9)
+	_press("right", false)
+	await _wait(0.3)
 	await _shot("touch_controls")
 	p.open_pause()
 	await _wait(0.5)

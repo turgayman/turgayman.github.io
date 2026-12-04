@@ -51,7 +51,7 @@ func _piece(x: int, y: int, kind: int) -> String:
 		l = true
 	if x == level.w - 1:
 		r = true
-	if y == level.h - 1:
+	if y >= level.h - 1:
 		d = true
 	if not u and not d:
 		if l and r:
@@ -99,7 +99,7 @@ func _draw() -> void:
 		if d[2]:
 			dr = Rect2(dr.position.x + dr.size.x, dr.position.y, -dr.size.x, dr.size.y)
 		draw_texture_rect(Game.tex("tiles/" + d[0]), dr, false)
-	for y in level.h:
+	for y in level.h + 5:
 		for x in level.w:
 			var c: int = level.cell(x, y)
 			var r := Rect2(x * T, y * T, T, T)

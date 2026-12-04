@@ -114,9 +114,9 @@ func _process(dt: float) -> void:
 
 func _arrow(c: Vector2, dir: float, on: bool) -> void:
 	var r := 62.0
-	_c.draw_circle(c + Vector2(0, 5), r, Color(UI.INK, 0.35))
-	_c.draw_circle(c, r, Color(UI.INK, 0.45))
-	_c.draw_circle(c, r - 5.0, Color(1, 1, 1, 0.55 if on else 0.28))
+	_c.draw_circle(c + Vector2(0, 5), r, Color(UI.INK, 0.18))
+	_c.draw_circle(c, r, Color(UI.INK, 0.28))
+	_c.draw_circle(c, r - 5.0, Color(1, 1, 1, 0.5 if on else 0.2))
 	var s := 24.0
 	var pts := PackedVector2Array([c + Vector2(dir * s, 0), c + Vector2(-dir * s * 0.6, -s), c + Vector2(-dir * s * 0.6, s)])
 	_c.draw_colored_polygon(pts, Color(UI.INK, 0.75))
@@ -128,8 +128,8 @@ func _draw_pad() -> void:
 	_arrow(pc + Vector2(84, 0), 1.0, _dir == 1)
 	var jc := _jump_center()
 	var r := 84.0 + _jump_flash * 8.0
-	_c.draw_circle(jc + Vector2(0, 6), r, Color(UI.INK, 0.35))
-	_c.draw_circle(jc, r, Color(UI.INK, 0.45))
-	_c.draw_circle(jc, r - 6.0, Color(UI.GREEN, 0.75 if _jump else 0.45))
+	_c.draw_circle(jc + Vector2(0, 6), r, Color(UI.INK, 0.18))
+	_c.draw_circle(jc, r, Color(UI.INK, 0.28))
+	_c.draw_circle(jc, r - 6.0, Color(UI.GREEN, 0.65 if _jump else 0.3))
 	var s := 26.0
 	_c.draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -s - 4), jc + Vector2(s, s * 0.5), jc + Vector2(-s, s * 0.5)]), Color(1, 1, 1, 0.9))

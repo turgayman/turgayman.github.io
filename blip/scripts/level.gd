@@ -252,6 +252,12 @@ func has_object_near(x: int, y: int) -> bool:
 # ------------------------------------------------------------------ queries
 
 func cell(x: int, y: int) -> int:
+	if y >= h and x >= 0 and x < w:
+		# the ground (and lava) continues below the bottom edge so the camera can show it
+		var b: int = grid[(h - 1) * w + x]
+		if _is_block(b) or b == TL.LAVA:
+			return b
+		return TL.SOLID if b == TL.SPIKE_U else TL.EMPTY
 	if x < 0 or x >= w or y >= h:
 		return TL.SOLID if y < h else TL.EMPTY
 	if y < 0:
@@ -594,13 +600,14 @@ func _cam_target(_snap: bool) -> Vector2:
 	var minx := half.x
 	var maxx := width_px - half.x
 	var miny := half.y - 128.0
-	var maxy := height_px - half.y
+	# extra ground below the level keeps the player above the thumbs on phones
+	var maxy := height_px - half.y + (200.0 if Game.touch_enabled else 70.0)
 	if maxx < minx:
 		t.x = width_px * 0.5
 	else:
 		t.x = clampf(t.x, minx, maxx)
 	if maxy < miny:
-		t.y = height_px - half.y
+		t.y = maxy
 	else:
 		t.y = clampf(t.y, miny, maxy)
 	return t
