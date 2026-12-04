@@ -22,12 +22,12 @@ const ENEMIES = {
 
 const STAGES = [
 	{
-		"name": "BAMBOO FOREST",
+		"name": "NIGHT BAMBOO",
 		"length": 1500.0,
 		"theme": {"sky_top": Color(0.1, 0.25, 0.3), "sky_bottom": Color(0.9, 0.78, 0.45),
 			"sun": Color(1.0, 0.92, 0.6), "far": Color(0.2, 0.38, 0.3), "mid": Color(0.1, 0.22, 0.14),
 			"ground": Color(0.32, 0.22, 0.12), "ground_line": Color(0.55, 0.42, 0.2),
-			"platform": Color(0.6, 0.42, 0.2), "deco": "bamboo", "stars": false}, "style": "ink",
+			"platform": Color(0.6, 0.42, 0.2), "deco": "bamboo", "stars": false}, "style": "shadow",
 		"platforms": [[420.0, 45.0, 70.0], [700.0, 45.0, 60.0], [790.0, 90.0, 50.0], [1060.0, 50.0, 80.0]],
 		"waves": [
 			{"x": 220.0, "enemies": ["grunt", "grunt"], "max": 2},
@@ -41,12 +41,12 @@ const STAGES = [
 			"burst": 6, "dmg": 1.15, "kbres": 0.6, "stunmult": 0.6, "score": 3000},
 	},
 	{
-		"name": "RIVER DOCKS",
+		"name": "HARBOR AT DUSK",
 		"length": 1800.0,
 		"theme": {"sky_top": Color(0.02, 0.03, 0.12), "sky_bottom": Color(0.16, 0.22, 0.42),
 			"sun": Color(0.95, 0.95, 0.85), "far": Color(0.08, 0.11, 0.22), "mid": Color(0.05, 0.06, 0.13),
 			"ground": Color(0.36, 0.25, 0.17), "ground_line": Color(0.58, 0.42, 0.26),
-			"platform": Color(0.5, 0.35, 0.2), "deco": "docks", "stars": true}, "style": "pixel",
+			"platform": Color(0.5, 0.35, 0.2), "deco": "docks", "stars": true}, "style": "shadow",
 		"platforms": [[380.0, 40.0, 60.0], [640.0, 50.0, 90.0], [900.0, 45.0, 60.0], [980.0, 95.0, 60.0],
 			[1300.0, 50.0, 80.0]],
 		"waves": [
@@ -61,12 +61,12 @@ const STAGES = [
 			"burst": 7, "dmg": 1.0, "kbres": 0.3, "stunmult": 0.7, "jumpy": 0.3, "score": 4000},
 	},
 	{
-		"name": "MOUNTAIN TEMPLE",
+		"name": "FROZEN TEMPLE",
 		"length": 2000.0,
 		"theme": {"sky_top": Color(0.35, 0.1, 0.25), "sky_bottom": Color(1.0, 0.6, 0.3),
 			"sun": Color(1.0, 0.85, 0.4), "far": Color(0.45, 0.22, 0.32), "mid": Color(0.22, 0.08, 0.12),
 			"ground": Color(0.45, 0.42, 0.4), "ground_line": Color(0.68, 0.62, 0.56),
-			"platform": Color(0.65, 0.15, 0.1), "deco": "temple", "stars": false}, "style": "ink",
+			"platform": Color(0.65, 0.15, 0.1), "deco": "temple", "stars": false}, "style": "shadow",
 		"platforms": [[350.0, 45.0, 70.0], [600.0, 45.0, 50.0], [680.0, 90.0, 50.0], [760.0, 45.0, 50.0],
 			[1150.0, 50.0, 90.0], [1500.0, 45.0, 70.0]],
 		"waves": [
@@ -81,12 +81,12 @@ const STAGES = [
 			"burst": 6, "dmg": 1.1, "kbres": 0.45, "stunmult": 0.65, "score": 5000},
 	},
 	{
-		"name": "NEON ROOFTOPS",
+		"name": "RAIN CITY",
 		"length": 2200.0,
 		"theme": {"sky_top": Color(0.05, 0.0, 0.12), "sky_bottom": Color(0.42, 0.1, 0.45),
 			"sun": Color(1.0, 0.35, 0.7), "far": Color(0.13, 0.05, 0.22), "mid": Color(0.07, 0.02, 0.11),
 			"ground": Color(0.18, 0.18, 0.22), "ground_line": Color(0.95, 0.25, 0.85),
-			"platform": Color(0.32, 0.32, 0.42), "deco": "city", "stars": true}, "style": "neon",
+			"platform": Color(0.32, 0.32, 0.42), "deco": "city", "stars": true}, "style": "shadow",
 		"platforms": [[400.0, 45.0, 80.0], [700.0, 50.0, 60.0], [800.0, 100.0, 60.0], [1200.0, 45.0, 70.0],
 			[1300.0, 90.0, 50.0], [1650.0, 50.0, 90.0]],
 		"waves": [
@@ -102,12 +102,12 @@ const STAGES = [
 			"burst": 7, "dmg": 1.15, "kbres": 0.35, "stunmult": 0.6, "jumpy": 0.25, "score": 6000},
 	},
 	{
-		"name": "DRAGON PALACE",
+		"name": "CRIMSON PALACE",
 		"length": 2400.0,
 		"theme": {"sky_top": Color(0.1, 0.0, 0.0), "sky_bottom": Color(0.62, 0.12, 0.05),
 			"sun": Color(1.0, 0.75, 0.2), "far": Color(0.28, 0.06, 0.05), "mid": Color(0.13, 0.02, 0.02),
 			"ground": Color(0.26, 0.1, 0.08), "ground_line": Color(0.95, 0.72, 0.2),
-			"platform": Color(0.55, 0.1, 0.08), "deco": "palace", "stars": false}, "style": "neon",
+			"platform": Color(0.55, 0.1, 0.08), "deco": "palace", "stars": false}, "style": "shadow",
 		"platforms": [[380.0, 45.0, 70.0], [650.0, 50.0, 60.0], [740.0, 95.0, 60.0], [1100.0, 45.0, 80.0],
 			[1450.0, 50.0, 60.0], [1540.0, 95.0, 60.0], [1850.0, 45.0, 90.0]],
 		"waves": [

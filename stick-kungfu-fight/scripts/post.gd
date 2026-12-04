@@ -87,6 +87,7 @@ void fragment() {
 
 ## shadow: soft bloom, cool / warm colour grade, film grain and a heavy vignette
 const SHADOW := COMMON + """
+uniform vec3 tint = vec3(0.85, 0.96, 1.12);
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec3 col;
@@ -103,7 +104,7 @@ void fragment() {
 	}
 	col += glow * 0.13;
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
-	col = mix(col * vec3(0.85, 0.96, 1.12), col * vec3(1.06, 1.0, 0.92), smoothstep(0.25, 0.8, l));
+	col = mix(col * tint, col * vec3(1.06, 1.0, 0.92), smoothstep(0.25, 0.8, l));
 	col = mix(vec3(l), col, 0.88);
 	col += (hash(floor(uv / logical_px) + floor(time * 24.0) * 7.0) - 0.5) * 0.035;
 	float v = smoothstep(0.85, 0.2, length((uv - 0.5) * vec2(1.0, 0.9)));
@@ -113,6 +114,8 @@ void fragment() {
 """
 
 var style := "ink"
+## Shadow-tone colour multiplier for the shadow style (cool by default)
+var tint := Vector3(0.85, 0.96, 1.12)
 var rect: ColorRect
 var mat: ShaderMaterial
 var flash := 0.0
@@ -143,6 +146,8 @@ func _ready() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = sh
 	rect.material = mat
+	if style == "shadow":
+		mat.set_shader_parameter("tint", tint)
 	_resize()
 	get_viewport().size_changed.connect(_resize)
 

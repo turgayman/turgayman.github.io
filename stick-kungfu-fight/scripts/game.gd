@@ -125,12 +125,12 @@ func make_button(text: String, callback: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(160, 22)
 	b.focus_mode = Control.FOCUS_ALL
-	b.add_theme_stylebox_override("normal", _box(Color(0.45, 0.06, 0.06), Color(0.95, 0.75, 0.2)))
-	b.add_theme_stylebox_override("hover", _box(Color(0.65, 0.1, 0.1), Color(1.0, 0.9, 0.4)))
-	b.add_theme_stylebox_override("pressed", _box(Color(0.25, 0.03, 0.03), Color(1, 1, 1)))
+	b.add_theme_stylebox_override("normal", _box(Color(0.03, 0.04, 0.08, 0.88), Color(0.62, 0.7, 0.82)))
+	b.add_theme_stylebox_override("hover", _box(Color(0.08, 0.1, 0.18, 0.92), Color(0.9, 0.95, 1.0)))
+	b.add_theme_stylebox_override("pressed", _box(Color(0.02, 0.02, 0.05), Color(1.0, 0.72, 0.42)))
 	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Color(1, 1, 1)))
 	b.add_theme_font_size_override("font_size", 12)
-	b.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	b.add_theme_color_override("font_color", Color(0.86, 0.91, 0.97))
 	b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
 	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
 	b.add_theme_color_override("font_focus_color", Color(1, 1, 1))
@@ -143,6 +143,6 @@ func _box(bg: Color, border: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
-	s.set_border_width_all(2)
+	s.set_border_width_all(1)
 	s.set_content_margin_all(3)
 	return s

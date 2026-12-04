@@ -120,117 +120,97 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Horizontal band [y0, y1] of a slanted panel whose left / right edges go from top x to bottom x.
-func _band(xl0: float, xl1: float, xr0: float, xr1: float, h: float, y0: float, y1: float) -> PackedVector2Array:
-	var k0 := y0 / h
-	var k1 := y1 / h
-	return PackedVector2Array([Vector2(lerpf(xl0, xl1, k0), y0), Vector2(lerpf(xr0, xr1, k0), y0),
-		Vector2(lerpf(xr0, xr1, k1), y1), Vector2(lerpf(xl0, xl1, k1), y1)])
-
-
 func _h(i: int) -> float:
 	var v := sin(float(i) * 12.9898 + 4.1) * 43758.5453
 	return v - floorf(v)
 
 
-func _grad_panel(xl0: float, xl1: float, xr0: float, xr1: float, h: float, y0: float, y1: float, top: Color, bot: Color, n: int) -> void:
-	for b in n:
-		var a := y0 + (y1 - y0) * float(b) / float(n)
-		var c := y0 + (y1 - y0) * float(b + 1) / float(n) + 0.6
-		draw_colored_polygon(_band(xl0, xl1, xr0, xr1, h, a, c), top.lerp(bot, float(b) / float(n - 1)))
-
-
 func _draw() -> void:
 	var vs := size
-	var w := vs.x / 3.0
-	var sl := 22.0
 	var gy := vs.y * 0.72
-	# panel edges (top x, bottom x)
-	var e1t := w + sl
-	var e1b := w - sl
-	var e2t := 2.0 * w + sl
-	var e2b := 2.0 * w - sl
-	var cycle := ["idle", "jab_h", "cross_h", "idle2", "kick_h", "round_h", "idle", "upper_h", "palm_h", "idle2"]
-	var i := int(time * 2.2)
-
-	# ---- INK panel (left)
-	_grad_panel(-1, -1, e1t, e1b, vs.y, 0.0, gy, Color(0.96, 0.92, 0.82), Color(0.88, 0.83, 0.72), 10)
-	draw_circle(Vector2(w * 0.62, vs.y * 0.3), 26.0, Color(0.8, 0.12, 0.08))
-	var m := PackedVector2Array()
-	for k in 13:
-		var x := float(k) / 12.0 * w
-		m.append(Vector2(x, gy - 40.0 - sin(float(k) * 0.9) * 22.0 - _h(k) * 10.0))
-	m.append(Vector2(w, gy))
-	m.append(Vector2(0, gy))
-	draw_colored_polygon(m, Color(0.55, 0.52, 0.48, 0.6))
-	for k in 4:
-		var bx := 8.0 + float(k) * 34.0 + _h(k + 20) * 10.0
-		if bx < w - 30.0:
-			Style.brush(self, Vector2(bx, gy), Vector2(bx + 3.0, 0.0), 4.0, 3.0, Color(0.08, 0.07, 0.07, 0.75))
-	draw_colored_polygon(_band(-1, -1, e1t, e1b, vs.y, gy, vs.y), Color(0.82, 0.76, 0.64))
-	Style.brush(self, Vector2(0, gy), Vector2(e1b + (e1t - e1b) * (1.0 - gy / vs.y), gy), 3.0, 2.0, Color(0.08, 0.07, 0.07))
-	# falling petals
-	for k in 8:
-		var px := fposmod(_h(k + 30) * w + time * 12.0, w)
-		var py := fposmod(_h(k + 40) * vs.y + time * (18.0 + _h(k) * 10.0), gy)
-		draw_circle(Vector2(px, py), 1.6, Color(0.9, 0.45, 0.5, 0.8))
-
-	# ---- PIXEL panel (middle)
-	_grad_panel(e1t, e1b, e2t, e2b, vs.y, 0.0, gy, Color(0.25, 0.1, 0.4), Color(1.0, 0.55, 0.25), 9)
-	var sun := Vector2(w * 1.5, gy - 30.0)
-	draw_circle(sun, 30.0, Color(1.0, 0.85, 0.3))
-	for k in 5:
-		draw_rect(Rect2(sun.x - 32.0, sun.y + 4.0 + float(k) * 6.0, 64.0, 1.0 + float(k) * 0.8), Color(1.0, 0.55, 0.25))
-	draw_colored_polygon(_band(e1t, e1b, e2t, e2b, vs.y, gy - 6.0, gy), Color(0.2, 0.25, 0.55))
-	draw_colored_polygon(_band(e1t, e1b, e2t, e2b, vs.y, gy, vs.y), Color(0.45, 0.28, 0.15))
+	# sky
+	var n := 24
+	for b in n:
+		var k := float(b) / float(n - 1)
+		draw_rect(Rect2(0.0, gy * float(b) / float(n), vs.x, gy / float(n) + 1.0), Color(0.015, 0.02, 0.045).lerp(Color(0.2, 0.27, 0.34), k))
+	var moon := Vector2(vs.x * 0.5, gy * 0.42)
 	for k in 6:
-		var py2 := gy + 6.0 + float(k) * 8.0
-		draw_colored_polygon(_band(e1t, e1b, e2t, e2b, vs.y, py2, py2 + 1.0), Color(0.3, 0.18, 0.1))
-
-	# ---- NEON panel (right)
-	_grad_panel(e2t, e2b, vs.x + 1.0, vs.x + 1.0, vs.y, 0.0, gy, Color(0.02, 0.0, 0.06), Color(0.2, 0.02, 0.25), 9)
+		draw_circle(moon, 40.0 + float(k) * 14.0, Color(0.5, 0.65, 0.8, 0.035))
+	draw_circle(moon, 36.0, Color(0.64, 0.7, 0.75))
+	draw_circle(moon + Vector2(-9.0, -6.0), 7.0, Color(0.56, 0.62, 0.68))
+	draw_circle(moon + Vector2(11.0, 8.0), 4.0, Color(0.58, 0.64, 0.7))
+	# light shafts
 	for k in 3:
-		var hx := 2.0 * w + 30.0 + float(k) * 44.0
-		var hh := 50.0 + _h(k + 60) * 50.0
-		draw_rect(Rect2(hx, gy - hh, 34.0, hh), Color(0.06, 0.02, 0.12))
-		for wy in int(hh / 10.0):
-			if _h(k * 10 + wy) > 0.5:
-				draw_rect(Rect2(hx + 6.0, gy - hh + 6.0 + float(wy) * 10.0, 4.0, 3.0), Color(1.0, 0.8, 0.4, 0.5))
-	var ring := Vector2(w * 2.62, vs.y * 0.3)
-	draw_arc(ring, 22.0, 0.0, TAU, 40, Color(1.0, 0.25, 0.85, 0.2), 6.0, true)
-	draw_arc(ring, 22.0, 0.0, TAU, 40, Color(1.0, 0.6, 0.95), 1.6, true)
-	draw_colored_polygon(_band(e2t, e2b, vs.x + 1.0, vs.x + 1.0, vs.y, gy, vs.y), Color(0.03, 0.0, 0.07))
-	draw_line(Vector2(e2b + (e2t - e2b) * (1.0 - gy / vs.y), gy), Vector2(vs.x, gy), Color(1.0, 0.3, 0.9, 0.3), 5.0)
-	draw_line(Vector2(e2b + (e2t - e2b) * (1.0 - gy / vs.y), gy), Vector2(vs.x, gy), Color(1.0, 0.7, 1.0), 1.2)
-	for k in 5:
-		var gyl := gy + 6.0 + float(k * k) * 3.0
-		draw_line(Vector2(lerpf(e2t, e2b, gyl / vs.y), gyl), Vector2(vs.x, gyl), Color(0.4, 0.3, 1.0, 0.35), 1.0)
+		var bx := vs.x * (0.15 + 0.32 * float(k)) + sin(time * 0.2 + float(k)) * 10.0
+		var f := 0.6 + 0.4 * sin(time * 0.5 + float(k) * 1.7)
+		draw_colored_polygon(PackedVector2Array([Vector2(bx, 0.0), Vector2(bx + 24.0, 0.0), Vector2(bx + 110.0, gy), Vector2(bx + 50.0, gy)]), Color(0.55, 0.7, 0.85, 0.05 * f))
+	# far spires
+	for k in 12:
+		var x := float(k) / 11.0 * vs.x + (_h(k) - 0.5) * 20.0
+		var h := 40.0 + _h(k + 10) * 60.0
+		var w := 10.0 + _h(k + 20) * 12.0
+		var c := Color(0.2, 0.26, 0.33)
+		draw_rect(Rect2(x - w * 0.5, gy - h, w, h), c)
+		draw_colored_polygon(PackedVector2Array([Vector2(x - w * 0.6, gy - h), Vector2(x, gy - h - 16.0 - _h(k + 30) * 18.0), Vector2(x + w * 0.6, gy - h)]), c)
+	for b in 10:
+		var k2 := float(b) / 9.0
+		draw_rect(Rect2(0.0, gy - 80.0 + 8.0 * float(b), vs.x, 9.0), Color(0.3, 0.38, 0.46, 0.05 * k2))
+	# ruined arches
+	for k in 4:
+		var x2 := vs.x * (0.1 + 0.27 * float(k))
+		var ah := 60.0 + _h(k + 40) * 30.0
+		var c2 := Color(0.11, 0.15, 0.2)
+		draw_rect(Rect2(x2 - 36.0, gy - ah, 11.0, ah), c2)
+		draw_rect(Rect2(x2 + 25.0, gy - ah * 0.8, 11.0, ah * 0.8), c2)
+		draw_arc(Vector2(x2, gy - ah), 30.0, PI, PI * 1.6 if k % 2 == 0 else TAU, 18, c2, 8.0)
+	# ground
+	draw_rect(Rect2(0.0, gy, vs.x, vs.y - gy), Color(0.035, 0.04, 0.06))
+	draw_line(Vector2(0.0, gy + 0.5), Vector2(vs.x, gy + 0.5), Color(0.42, 0.52, 0.62, 0.8), 1.0)
+	for k in 30:
+		var gx := _h(k + 60) * vs.x
+		draw_line(Vector2(gx, gy + 1.0), Vector2(gx + sin(time + float(k)) * 1.5, gy - 3.0 - _h(k + 70) * 6.0), Color(0.02, 0.025, 0.04), 1.4)
+	# sparring silhouettes
+	var cycle := ["idle", "jab_h", "idle2", "cross_h", "kick_h", "idle", "round_h", "idle2"]
+	var react := ["idle", "block", "idle2", "block", "hurt", "idle", "hurt", "idle2"]
+	var i := int(time * 2.5) % cycle.size()
+	var lp: Dictionary = Poses.get_pose(cycle[i])
+	var rp: Dictionary = Poses.get_pose(react[i])
+	_fighter(Vector2(vs.x * 0.36, gy), lp, 1.0, "shadow", Color(0.03, 0.03, 0.045), Color(0.85, 0.12, 0.12), Color(0.45, 0.95, 1.0))
+	_fighter(Vector2(vs.x * 0.64, gy), rp, -1.0, "shadow", Color(0.07, 0.07, 0.09), Color(0.88, 0.9, 0.96), Color(1.0, 0.72, 0.35))
+	# drifting motes
+	for k in 40:
+		var y := vs.y - fposmod(time * (6.0 + _h(k + 80) * 10.0) + _h(k + 90) * vs.y, vs.y + 10.0)
+		var x3 := fposmod(_h(k + 100) * vs.x + sin(time * 0.6 + float(k)) * 14.0, vs.x)
+		var tw := 0.5 + 0.5 * sin(time * 2.0 + float(k) * 1.3)
+		draw_circle(Vector2(x3, y), 0.9 + _h(k + 110) * 0.9, Color(0.7, 0.85, 1.0, 0.45 * tw))
+	# foreground roots
+	for k in 7:
+		var rx := float(k) / 6.0 * vs.x + (_h(k + 120) - 0.5) * 40.0
+		var ln := 18.0 + _h(k + 130) * 40.0
+		var pts := PackedVector2Array()
+		for q in 7:
+			var kk := float(q) / 6.0
+			pts.append(Vector2(rx + sin(time * 0.9 + float(k) + kk * 2.0) * 3.0 * kk + kk * 5.0, -2.0 + kk * ln))
+		Style.ribbon(self, pts, 5.0, 0.8, Color(0.01, 0.01, 0.02, 0.92))
+	# vignette
+	for k in 8:
+		var m := float(k) * 6.0
+		draw_rect(Rect2(m, m, vs.x - m * 2.0, vs.y - m * 2.0), Color(0, 0, 0, 0.07), false, 6.0)
+	# logo
+	var bob := sin(time * 1.5) * 1.5
+	UI.text(self, font, Vector2(0, 40.0 + bob), "STICK KUNG FU", 34, Color(0.92, 0.95, 1.0), "shadow", HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(0.55, 0.75, 1.0))
+	UI.text(self, font, Vector2(0, 68.0 + bob), "SHADOW FIGHT", 22, Color(1.0, 0.72, 0.42), "shadow", HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(1.0, 0.5, 0.2))
+	var lw := 90.0
+	draw_line(Vector2(vs.x * 0.5 - lw, 76.0 + bob), Vector2(vs.x * 0.5 + lw, 76.0 + bob), Color(UI.SILVER, 0.6), 1.0)
+	var dc := Vector2(vs.x * 0.5, 76.0 + bob)
+	draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -3), dc + Vector2(3, 0), dc + Vector2(0, 3), dc + Vector2(-3, 0)]), UI.SILVER)
+	UI.text(self, font, Vector2(0, vs.y - 6.0), "HIGH SCORE %07d" % Game.high_score, 9, Color(UI.SILVER, 0.9), "shadow", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 
-	# ---- panel separators
-	for e in [[e1t, e1b], [e2t, e2b]]:
-		draw_line(Vector2(e[0], 0), Vector2(e[1], vs.y), Color(0, 0, 0), 5.0)
-		draw_line(Vector2(e[0], 0), Vector2(e[1], vs.y), Color(1.0, 0.8, 0.3), 1.2)
 
-	# ---- fighters, one per style
-	var p0: Dictionary = Poses.get_pose(cycle[i % cycle.size()])
-	var p1: Dictionary = Poses.get_pose(cycle[(i + 3) % cycle.size()])
-	var p2: Dictionary = Poses.get_pose(cycle[(i + 6) % cycle.size()])
-	_fighter(Vector2(w * 0.42, gy), p0, 1.0, "ink", Color(0.08, 0.07, 0.07), Color(0.85, 0.12, 0.1))
-	_fighter(Vector2(w * 1.5, gy), p1, 1.0 if (i / 4) % 2 == 0 else -1.0, "pixel", Color(0.96, 0.96, 0.96), Color(0.9, 0.12, 0.12))
-	_fighter(Vector2(w * 2.58, gy), p2, -1.0, "neon", Color(0.45, 0.95, 1.0), Color(1.0, 0.3, 0.85))
-
-	# ---- logo
-	var bob := sin(time * 2.0) * 1.5
-	draw_rect(Rect2(0, 10.0, vs.x, 66.0), Color(0, 0, 0, 0.35))
-	UI.text(self, font, Vector2(0, 42.0 + bob), "STICK KUNG FU", 34, Color(1.0, 0.88, 0.25), "pixel", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	UI.text(self, font, Vector2(0, 70.0 + bob), "FIGHT", 28, Color(1.0, 0.3, 0.2), "neon", HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(1.0, 0.2, 0.1))
-	UI.text(self, font, Vector2(0, vs.y * 0.72 + 14.0), "INK  -  PIXEL  -  NEON  -  SHADOW", 9, Color(1, 1, 1, 0.8), "pixel", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	UI.text(self, font, Vector2(0, vs.y - 6.0), "HIGH SCORE %07d" % Game.high_score, 9, Color(1, 1, 1), "pixel", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-
-
-func _fighter(pos: Vector2, pose: Dictionary, facing: float, style: String, body: Color, accent: Color) -> void:
+func _fighter(pos: Vector2, pose: Dictionary, facing: float, style: String, body: Color, accent: Color,
+		eye: Color = Color(0.85, 0.95, 1.0)) -> void:
 	draw_set_transform(pos, 0.0, Vector2(1.0, 0.25))
 	draw_circle(Vector2.ZERO, 16.0, Color(0, 0, 0, 0.3))
 	draw_set_transform(pos)
-	Style.draw_fighter(self, pose, facing, 1.9, style, body, accent, time)
+	Style.draw_fighter(self, pose, facing, 1.9, style, body, accent, time, 1.0, false, eye)
 	draw_set_transform(Vector2.ZERO)

@@ -145,6 +145,10 @@ func _build_world() -> void:
 
 	post = PostScript.new()
 	post.style = style
+	if deco == "docks" or deco == "palace":
+		post.tint = Vector3(1.04, 0.92, 0.95)
+	elif deco == "bamboo":
+		post.tint = Vector3(0.88, 1.02, 0.98)
 	add_child(post)
 
 	camera = Camera2D.new()

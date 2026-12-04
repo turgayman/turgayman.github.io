@@ -123,8 +123,21 @@ func _brush(a: Vector2, b: Vector2, wa: float, wb: float, col: Color) -> void:
 
 # ------------------------------------------------------------------ dispatch
 
+func _shadow_mode() -> bool:
+	return level != null and str(level.style) == "shadow" and deco != "ruins"
+
+
 func _draw() -> void:
 	if level == null:
+		return
+	if _shadow_mode():
+		match mode:
+			"back":
+				_sh_back()
+			"front":
+				_sh_front()
+			"ground":
+				_sh_ground()
 		return
 	match mode:
 		"back":
@@ -161,6 +174,15 @@ func _draw() -> void:
 
 func _draw_add() -> void:
 	if level == null:
+		return
+	if _shadow_mode():
+		match mode:
+			"back":
+				_sh_back_add()
+			"front":
+				_sh_front_add()
+			"ground":
+				_sh_ground_add()
 		return
 	if mode == "back":
 		match deco:
@@ -1040,3 +1062,358 @@ func _ruins_ground_add() -> void:
 		var ph: float = p[1]
 		var pw: float = p[2]
 		add_node.draw_line(Vector2(px, gy - ph), Vector2(px + pw, gy - ph), Color(0.5, 0.7, 0.9, 0.18), 4.0)
+
+
+# ================================================================== SHADOW VERSIONS OF STAGES 1-5
+## Same layered recipe as the ruins (sky, moon, far / mid / near silhouettes, fog, light shafts, motes),
+## with a palette and silhouettes per stage.
+
+const SH_PAL := {
+	"bamboo": {"top": Color(0.01, 0.03, 0.03), "hor": Color(0.12, 0.24, 0.22), "far": Color(0.12, 0.22, 0.2),
+		"mid": Color(0.055, 0.11, 0.1), "near": Color(0.02, 0.04, 0.035), "fog": Color(0.2, 0.32, 0.3, 0.4),
+		"light": Color(0.6, 0.9, 0.75), "moon": Color(0.55, 0.65, 0.58), "mote": Color(0.75, 1.0, 0.45),
+		"floor": Color(0.025, 0.04, 0.035), "rim": Color(0.45, 0.65, 0.55)},
+	"docks": {"top": Color(0.04, 0.02, 0.07), "hor": Color(0.42, 0.2, 0.18), "far": Color(0.24, 0.13, 0.17),
+		"mid": Color(0.1, 0.06, 0.09), "near": Color(0.03, 0.02, 0.035), "fog": Color(0.4, 0.22, 0.22, 0.35),
+		"light": Color(1.0, 0.7, 0.45), "moon": Color(0.85, 0.45, 0.3), "mote": Color(1.0, 0.65, 0.3),
+		"floor": Color(0.045, 0.03, 0.035), "rim": Color(0.85, 0.55, 0.4)},
+	"temple": {"top": Color(0.02, 0.025, 0.05), "hor": Color(0.28, 0.32, 0.4), "far": Color(0.3, 0.34, 0.42),
+		"mid": Color(0.14, 0.16, 0.22), "near": Color(0.045, 0.05, 0.075), "fog": Color(0.5, 0.55, 0.62, 0.4),
+		"light": Color(0.75, 0.85, 1.0), "moon": Color(0.68, 0.72, 0.78), "mote": Color(0.9, 0.95, 1.0),
+		"floor": Color(0.05, 0.055, 0.075), "rim": Color(0.75, 0.82, 0.92)},
+	"city": {"top": Color(0.02, 0.015, 0.05), "hor": Color(0.2, 0.13, 0.28), "far": Color(0.17, 0.12, 0.25),
+		"mid": Color(0.08, 0.06, 0.13), "near": Color(0.02, 0.015, 0.04), "fog": Color(0.3, 0.22, 0.4, 0.35),
+		"light": Color(0.7, 0.6, 1.0), "moon": Color(0.0, 0.0, 0.0, 0.0), "mote": Color(1.0, 0.85, 0.5),
+		"floor": Color(0.03, 0.025, 0.05), "rim": Color(0.6, 0.5, 0.85)},
+	"palace": {"top": Color(0.03, 0.0, 0.01), "hor": Color(0.35, 0.06, 0.05), "far": Color(0.25, 0.05, 0.05),
+		"mid": Color(0.12, 0.02, 0.03), "near": Color(0.03, 0.005, 0.01), "fog": Color(0.45, 0.08, 0.06, 0.35),
+		"light": Color(1.0, 0.5, 0.3), "moon": Color(0.7, 0.16, 0.1), "mote": Color(1.0, 0.55, 0.2),
+		"floor": Color(0.045, 0.01, 0.015), "rim": Color(0.9, 0.5, 0.3)},
+}
+
+
+func _pal(key: String) -> Color:
+	var d: Dictionary = SH_PAL.get(deco, SH_PAL["temple"])
+	return d[key]
+
+
+func _sh_moon_pos() -> Vector2:
+	var vs := _vs()
+	var gy := _gy()
+	if deco == "docks":
+		return Vector2(vs.x * 0.55 - _cam().x * 0.01, gy * 0.72)
+	return Vector2(vs.x * 0.7 - _cam().x * 0.01, gy * 0.26)
+
+
+func _sh_back() -> void:
+	var vs := _vs()
+	var gy := _gy()
+	_grad(_pal("top"), _pal("hor"), 0.0, gy * 0.82)
+	_grad(_pal("hor"), _pal("hor").darkened(0.3), gy * 0.82, gy + 2.0, 12)
+	var mc := _pal("moon")
+	var moon := _sh_moon_pos()
+	if mc.a > 0.0:
+		var mr := 46.0 if deco == "docks" else 28.0
+		draw_circle(moon, mr, mc)
+		if deco != "docks":
+			draw_circle(moon + Vector2(-7.0, -5.0), 5.0, mc.darkened(0.12))
+			draw_circle(moon + Vector2(8.0, 7.0), 3.5, mc.darkened(0.1))
+	var far := _pal("far")
+	var mid := _pal("mid")
+	var near := _pal("near")
+	match deco:
+		"bamboo":
+			_ridge(0.06, gy - 40.0, 60.0, far, 31, 0.008)
+			_fog(gy - 100.0, gy, _pal("fog"))
+			_sh_stalks(0.25, 26.0, mid, 1.6, 300)
+			_fog(gy - 60.0, gy, Color(_pal("fog"), 0.3))
+			_sh_stalks(0.55, 60.0, near, 3.6, 320)
+		"docks":
+			# sea with the sun's reflection
+			var sea_y := gy - 46.0
+			draw_rect(Rect2(0, sea_y, vs.x, gy - sea_y), _pal("hor").darkened(0.55))
+			for k in 9:
+				var yy := sea_y + 3.0 + float(k) * 4.6
+				var w := 70.0 - float(k) * 5.0 + sin(time * 1.5 + float(k)) * 6.0
+				draw_rect(Rect2(moon.x - w * 0.5, yy, w, 1.4), Color(mc, 0.55 - float(k) * 0.05))
+			var r := _range(0.12, 260.0)
+			for i in range(r.x, r.y):
+				var x := _sx(float(i) * 260.0, 0.12)
+				_sh_ship(x, sea_y + 2.0, 0.6 + _h(i, 300) * 0.3, far, i)
+			var r2 := _range(0.3, 340.0)
+			for i in range(r2.x, r2.y):
+				var x2 := _sx(float(i) * 340.0 + 120.0, 0.3)
+				if _h(i, 301) > 0.5:
+					_sh_ship(x2, gy - 6.0, 1.3, mid, i + 50)
+				else:
+					# harbour crane
+					draw_rect(Rect2(x2 - 3.0, gy - 120.0, 6.0, 120.0), mid)
+					draw_line(Vector2(x2, gy - 116.0), Vector2(x2 + 70.0, gy - 100.0), mid, 4.0)
+					draw_line(Vector2(x2 + 60.0, gy - 102.0), Vector2(x2 + 60.0, gy - 60.0 + sin(time) * 3.0), mid, 1.0)
+			_fog(gy - 40.0, gy, _pal("fog"))
+		"temple":
+			_ridge(0.04, gy - 50.0, 110.0, far, 41, 0.006, true)
+			_cloud_band(gy - 80.0, 0.08, Color(_pal("fog"), 0.25), 42)
+			_fog(gy - 110.0, gy, _pal("fog"))
+			var r3 := _range(0.22, 230.0)
+			for i in range(r3.x, r3.y):
+				var x3 := _sx(float(i) * 230.0, 0.22)
+				_pagoda(x3, gy, 1.2 + _h(i, 310) * 0.5, mid)
+			_fog(gy - 50.0, gy, Color(_pal("fog"), 0.3))
+			var r4 := _range(0.5, 380.0)
+			for i in range(r4.x, r4.y):
+				var x4 := _sx(float(i) * 380.0 + 90.0, 0.5)
+				_sh_torii(x4, gy, near)
+		"city":
+			var r5 := _range(0.1, 46.0)
+			for i in range(r5.x, r5.y):
+				var x5 := _sx(float(i) * 46.0, 0.1)
+				var h5 := 40.0 + _h(i, 320) * 80.0
+				draw_rect(Rect2(x5, gy - 20.0 - h5, 40.0, h5 + 20.0), far)
+			_fog(gy - 90.0, gy, _pal("fog"))
+			var r6 := _range(0.3, 80.0)
+			for i in range(r6.x, r6.y):
+				var x6 := _sx(float(i) * 80.0, 0.3)
+				var h6 := 70.0 + _h(i, 321) * 110.0
+				draw_rect(Rect2(x6, gy - h6, 66.0, h6), mid)
+				if _h(i, 322) > 0.5:
+					draw_rect(Rect2(x6 + 20.0, gy - h6 - 16.0, 16.0, 16.0), mid)
+					draw_line(Vector2(x6 + 22.0, gy - h6 - 16.0), Vector2(x6 + 22.0, gy - h6 - 40.0), mid, 1.5)
+			_fog(gy - 50.0, gy, Color(_pal("fog"), 0.3))
+		"palace":
+			var dpts := _dragon_points()
+			draw_polyline(dpts, Color(0.06, 0.0, 0.01), 14.0, true)
+			_ridge(0.05, gy - 10.0, 60.0, far, 6, 0.01)
+			_fog(gy - 80.0, gy, _pal("fog"))
+			var r7 := _range(0.3, 220.0)
+			for i in range(r7.x, r7.y):
+				_palace_roof(_sx(float(i) * 220.0, 0.3), gy, 140.0, mid)
+			_fog(gy - 30.0, gy, Color(_pal("fog"), 0.3))
+	_fog(gy - 24.0, gy + 2.0, Color(_pal("fog"), 0.3))
+
+
+func _sh_stalks(factor: float, spacing: float, col: Color, w: float, seed_i: int) -> void:
+	var gy := _gy()
+	var r := _range(factor, spacing)
+	for i in range(r.x, r.y):
+		var x := _sx(float(i) * spacing + _h(i, seed_i) * spacing * 0.6, factor)
+		var lean := (_h(i, seed_i + 1) - 0.5) * 14.0
+		draw_line(Vector2(x, gy + 2.0), Vector2(x + lean, -10.0), col, w)
+		var y := gy - 20.0 - _h(i, seed_i + 2) * 20.0
+		while y > 0.0:
+			var k := (gy - y) / (gy + 10.0)
+			var px := x + lean * k
+			draw_line(Vector2(px - w, y), Vector2(px + w, y), col, 1.2)
+			if _h(int(y) + i * 13, seed_i + 3) > 0.7:
+				var d := -1.0 if _h(int(y) + i, seed_i + 4) > 0.5 else 1.0
+				var sway := sin(time * 1.2 + float(i)) * 2.0
+				Style.brush(self, Vector2(px, y), Vector2(px + d * (10.0 + w * 3.0), y + 4.0 + sway), w * 1.4, 0.3, col)
+			y -= 22.0 + _h(int(y), seed_i + 5) * 10.0
+
+
+func _sh_ship(x: float, base: float, sc: float, col: Color, i: int) -> void:
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 40.0 * sc, base - 10.0 * sc), Vector2(x + 44.0 * sc, base - 12.0 * sc),
+		Vector2(x + 34.0 * sc, base), Vector2(x - 32.0 * sc, base)]), col)
+	draw_line(Vector2(x, base - 10.0 * sc), Vector2(x, base - 70.0 * sc), col, 2.0 * sc)
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 2.0 * sc, base - 66.0 * sc), Vector2(x + 30.0 * sc, base - 18.0 * sc),
+		Vector2(x + 2.0 * sc, base - 16.0 * sc)]), col)
+	if _h(i, 305) > 0.4:
+		draw_line(Vector2(x - 22.0 * sc, base - 10.0 * sc), Vector2(x - 22.0 * sc, base - 48.0 * sc), col, 1.6 * sc)
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 24.0 * sc, base - 46.0 * sc), Vector2(x - 44.0 * sc, base - 16.0 * sc),
+			Vector2(x - 24.0 * sc, base - 14.0 * sc)]), col)
+
+
+func _sh_torii(x: float, base: float, col: Color) -> void:
+	draw_rect(Rect2(x - 30.0, base - 70.0, 6.0, 70.0), col)
+	draw_rect(Rect2(x + 24.0, base - 70.0, 6.0, 70.0), col)
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 44.0, base - 80.0), Vector2(x + 44.0, base - 80.0),
+		Vector2(x + 38.0, base - 72.0), Vector2(x - 38.0, base - 72.0)]), col)
+	draw_rect(Rect2(x - 34.0, base - 62.0, 68.0, 4.0), col)
+
+
+func _sh_back_add() -> void:
+	var vs := _vs()
+	var gy := _gy()
+	var mc := _pal("moon")
+	var moon := _sh_moon_pos()
+	var lc := _pal("light")
+	if mc.a > 0.0:
+		for k in 5:
+			add_node.draw_circle(moon, 34.0 + float(k) * 16.0 + (18.0 if deco == "docks" else 0.0), Color(mc.lightened(0.2), 0.035))
+	for k in 4:
+		var bx := fposmod(float(k) * 170.0 - _cam().x * 0.3, vs.x + 240.0) - 120.0
+		var flick := 0.6 + 0.4 * sin(time * 0.5 + float(k) * 1.7)
+		add_node.draw_colored_polygon(PackedVector2Array([Vector2(bx, 0.0), Vector2(bx + 26.0, 0.0), Vector2(bx + 120.0, gy), Vector2(bx + 56.0, gy)]), Color(lc, 0.045 * flick))
+	match deco:
+		"docks":
+			var r := _range(0.3, 340.0)
+			for i in range(r.x, r.y):
+				var x := _sx(float(i) * 340.0 + 120.0, 0.3)
+				for j in 4:
+					var lp := Vector2(x - 40.0 + float(j) * 26.0, gy - 30.0 - sin(float(j) * 0.9) * 6.0)
+					add_node.draw_circle(lp, 6.0, Color(1.0, 0.6, 0.25, 0.12))
+					add_node.draw_circle(lp, 1.6, Color(1.0, 0.8, 0.5, 0.9))
+		"city":
+			var r2 := _range(0.3, 80.0)
+			for i in range(r2.x, r2.y):
+				var x2 := _sx(float(i) * 80.0, 0.3)
+				var h2 := 70.0 + _h(i, 321) * 110.0
+				var wy := gy - h2 + 8.0
+				while wy < gy - 8.0:
+					for wx in 4:
+						if _h(i * 31 + int(wy) + wx, 323) > 0.78:
+							add_node.draw_rect(Rect2(x2 + 6.0 + float(wx) * 15.0, wy, 5.0, 4.0), Color(1.0, 0.82, 0.5, 0.55))
+					wy += 11.0
+			if lightning > 0.0:
+				add_node.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.5, 0.5, 0.7, 0.3 * lightning / 0.15))
+		"palace":
+			var dpts := _dragon_points()
+			add_node.draw_polyline(dpts, Color(1.0, 0.45, 0.15, 0.08), 18.0, true)
+			add_node.draw_polyline(dpts, Color(1.0, 0.55, 0.25, 0.55), 1.4, true)
+			var head := dpts[0]
+			add_node.draw_circle(head + Vector2(6.0, -3.0), 2.5, Color(1.0, 0.8, 0.3))
+	var mo := _pal("mote")
+	for i in 36:
+		var y := vs.y - fposmod(time * (6.0 + _h(i, 330) * 10.0) + _h(i, 331) * vs.y, vs.y + 10.0)
+		var x3 := fposmod(_h(i, 332) * vs.x + sin(time * 0.6 + float(i)) * 14.0 - _cam().x * 0.5, vs.x)
+		var tw := 0.5 + 0.5 * sin(time * 2.0 + float(i) * 1.3)
+		add_node.draw_circle(Vector2(x3, y), 0.9 + _h(i, 333) * 0.9, Color(mo, 0.45 * tw))
+
+
+func _sh_front() -> void:
+	var vs := _vs()
+	var blk := Color(0.0, 0.0, 0.01, 0.93)
+	match deco:
+		"bamboo":
+			var r := _range(1.3, 260.0)
+			for i in range(r.x, r.y):
+				if _h(i, 340) < 0.4:
+					continue
+				var x := _sx(float(i) * 260.0, 1.3)
+				draw_line(Vector2(x, vs.y + 5.0), Vector2(x + 6.0, -5.0), blk, 12.0)
+				for k in 3:
+					var ly := 30.0 + float(k) * 60.0 + _h(i + k, 341) * 20.0
+					Style.brush(self, Vector2(x + 3.0, ly), Vector2(x + 34.0, ly + 10.0 + sin(time + float(k)) * 3.0), 6.0, 0.5, blk)
+		"docks":
+			var r2 := _range(1.3, 300.0)
+			for i in range(r2.x, r2.y):
+				var x2 := _sx(float(i) * 300.0, 1.3)
+				draw_rect(Rect2(x2 - 12.0, vs.y - 70.0, 24.0, 80.0), blk)
+				var pts := PackedVector2Array()
+				for k in 9:
+					var kk := float(k) / 8.0
+					pts.append(Vector2(x2 + kk * 300.0 * 1.0, vs.y - 64.0 + sin(kk * PI) * 22.0))
+				draw_polyline(pts, blk, 2.0)
+		"temple":
+			var bx := -_cam().x * 0.02
+			var pts2 := PackedVector2Array([Vector2(bx - 10.0, 20.0), Vector2(bx + 80.0, 30.0), Vector2(bx + 150.0, 18.0)])
+			Style.ribbon(self, pts2, 9.0, 2.0, blk)
+			Style.brush(self, Vector2(bx + 60.0, 28.0), Vector2(bx + 100.0, 58.0), 4.0, 1.0, blk)
+			Style.brush(self, Vector2(bx + 110.0, 24.0), Vector2(bx + 135.0, 46.0), 3.0, 0.8, blk)
+			for i in 70:
+				var y := fposmod(time * (14.0 + _h(i, 345) * 12.0) + _h(i, 346) * vs.y, vs.y + 10.0) - 5.0
+				var x3 := fposmod(_h(i, 347) * vs.x + sin(time * 0.7 + float(i)) * 16.0 - _cam().x * 0.8, vs.x)
+				draw_circle(Vector2(x3, y), 0.8 + _h(i, 348) * 1.0, Color(0.9, 0.93, 1.0, 0.7))
+		"city":
+			for i in 90:
+				var spd := 380.0 + _h(i, 350) * 160.0
+				var y2 := fposmod(time * spd + _h(i, 351) * vs.y, vs.y + 30.0) - 15.0
+				var x4 := fposmod(_h(i, 352) * (vs.x + 60.0) - y2 * 0.2 - _cam().x * 0.7, vs.x + 60.0) - 30.0
+				draw_line(Vector2(x4, y2), Vector2(x4 - 3.0, y2 + 12.0), Color(0.7, 0.75, 0.95, 0.3), 1.0)
+			var r3 := _range(1.3, 420.0)
+			for i in range(r3.x, r3.y):
+				var x5 := _sx(float(i) * 420.0 + 100.0, 1.3)
+				draw_rect(Rect2(x5 - 8.0, -10.0, 16.0, vs.y + 20.0), blk)
+				draw_rect(Rect2(x5 - 12.0, 40.0 + _h(i, 353) * 80.0, 24.0, 8.0), blk)
+		"palace":
+			var r4 := _range(1.2, 200.0)
+			for i in range(r4.x, r4.y):
+				var x6 := _sx(float(i) * 200.0 + 60.0, 1.2)
+				var ln := 20.0 + _h(i, 360) * 40.0
+				var sw := sin(time * 1.2 + float(i)) * 3.0
+				draw_line(Vector2(x6, -2.0), Vector2(x6 + sw, ln), blk, 1.5)
+				draw_set_transform(Vector2(x6 + sw, ln + 9.0), 0.0, Vector2(0.8, 1.0))
+				draw_circle(Vector2.ZERO, 9.0, blk)
+				draw_set_transform(Vector2.ZERO)
+	var r9 := _range(1.25, 36.0)
+	for i in range(r9.x, r9.y):
+		var x9 := _sx(float(i) * 36.0, 1.25)
+		var h9 := 6.0 + _h(i, 370) * 12.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x9 - 10.0, vs.y + 2.0), Vector2(x9 - 2.0 + sin(time + float(i)) * 1.5, vs.y - h9),
+			Vector2(x9 + 3.0, vs.y - h9 * 0.4), Vector2(x9 + 8.0, vs.y - h9 * 0.8), Vector2(x9 + 12.0, vs.y + 2.0)]), blk)
+	_fog(vs.y - 34.0, vs.y, Color(_pal("fog"), 0.3))
+
+
+func _sh_front_add() -> void:
+	var vs := _vs()
+	if deco == "palace":
+		var r := _range(1.2, 200.0)
+		for i in range(r.x, r.y):
+			var x := _sx(float(i) * 200.0 + 60.0, 1.2)
+			var ln := 20.0 + _h(i, 360) * 40.0
+			var sw := sin(time * 1.2 + float(i)) * 3.0
+			add_node.draw_circle(Vector2(x + sw, ln + 9.0), 16.0, Color(1.0, 0.4, 0.15, 0.1))
+			add_node.draw_circle(Vector2(x + sw, ln + 9.0), 4.0, Color(1.0, 0.6, 0.3, 0.5))
+	var mo := _pal("mote")
+	for i in 8:
+		var y := vs.y - fposmod(time * (9.0 + _h(i, 380) * 8.0) + _h(i, 381) * vs.y, vs.y + 20.0)
+		var x2 := fposmod(_h(i, 382) * vs.x + sin(time * 0.7 + float(i)) * 22.0 - _cam().x * 1.2, vs.x + 20.0) - 10.0
+		var tw := 0.5 + 0.5 * sin(time * 3.0 + float(i))
+		add_node.draw_circle(Vector2(x2, y), 4.5, Color(mo, 0.07 * tw))
+		add_node.draw_circle(Vector2(x2, y), 1.3, Color(mo, 0.7 * tw))
+
+
+func _sh_ground() -> void:
+	var gy: float = level.ground_y
+	var vx := _visible_x()
+	var fl := _pal("floor")
+	var rim := _pal("rim")
+	draw_rect(Rect2(vx.x, gy, vx.y - vx.x, 160.0), fl)
+	draw_rect(Rect2(vx.x, gy, vx.y - vx.x, 5.0), fl.lightened(0.05))
+	var step := 28.0 if deco == "docks" else 24.0
+	var x := floorf(vx.x / step) * step
+	while x < vx.y:
+		var i := int(x / step)
+		if deco == "docks":
+			draw_line(Vector2(x, gy + 2.0), Vector2(x, gy + 40.0), Color(0.0, 0.0, 0.0, 0.6), 1.0)
+		else:
+			var jx := x + _h(i, 390) * 6.0
+			draw_line(Vector2(jx, gy + 5.0), Vector2(jx, gy + 16.0), Color(0.0, 0.0, 0.0, 0.6), 1.0)
+			draw_line(Vector2(x, gy + 16.0), Vector2(x + step, gy + 16.0), Color(0.0, 0.0, 0.0, 0.45), 1.0)
+		if deco == "bamboo" and _h(i, 391) > 0.4:
+			for j in 4:
+				var bx := x + 4.0 + float(j) * 3.0
+				draw_line(Vector2(bx, gy + 1.0), Vector2(bx + sin(time * 1.5 + float(i + j)) * 1.5, gy - 3.0 - _h(i * 7 + j, 392) * 7.0), fl.darkened(0.5), 1.4)
+		x += step
+	var top_rim := rim
+	if deco == "temple":
+		draw_rect(Rect2(vx.x, gy - 1.0, vx.y - vx.x, 2.0), Color(0.85, 0.9, 0.98, 0.55))
+	draw_line(Vector2(vx.x, gy + 0.5), Vector2(vx.y, gy + 0.5), Color(top_rim, 0.8), 1.0)
+	var platforms: Array = level.data["platforms"]
+	for p in platforms:
+		var px: float = p[0]
+		var ph: float = p[1]
+		var pw: float = p[2]
+		var py := gy - ph
+		draw_rect(Rect2(px, py, pw, 8.0), fl.lightened(0.04))
+		draw_rect(Rect2(px + 4.0, py + 8.0, 3.0, ph - 8.0), fl.lightened(0.02))
+		draw_rect(Rect2(px + pw - 7.0, py + 8.0, 3.0, ph - 8.0), fl.lightened(0.02))
+		draw_line(Vector2(px, py + 0.5), Vector2(px + pw, py + 0.5), Color(rim, 0.9), 1.0)
+
+
+func _sh_ground_add() -> void:
+	var gy: float = level.ground_y
+	var vx := _visible_x()
+	var rim := _pal("rim")
+	add_node.draw_line(Vector2(vx.x, gy), Vector2(vx.y, gy), Color(rim, 0.1), 5.0)
+	if deco == "city":
+		# wet rooftop: faint reflections of the window lights
+		for i in 20:
+			var x := vx.x + _h(i, 395) * (vx.y - vx.x)
+			add_node.draw_rect(Rect2(x, gy + 6.0 + _h(i, 396) * 20.0, 10.0 + _h(i, 397) * 16.0, 1.0), Color(1.0, 0.8, 0.5, 0.12))
+	var platforms: Array = level.data["platforms"]
+	for p in platforms:
+		var px: float = p[0]
+		var ph: float = p[1]
+		var pw: float = p[2]
+		add_node.draw_line(Vector2(px, gy - ph), Vector2(px + pw, gy - ph), Color(rim, 0.16), 4.0)
