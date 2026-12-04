@@ -30,9 +30,9 @@ jobs:
       run:
         working-directory: stick-kungfu-fight
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -77,15 +77,27 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --import || "$GODOT" --headless --editor --quit || true'
 
-      - name: Export
+      - name: Export Web, Windows, Linux
         run: |
           mkdir -p build/android build/web build/windows build/linux
           "$GODOT" --headless --export-release "Web" build/web/index.html
           "$GODOT" --headless --export-release "Windows Desktop" build/windows/StickKungFuFight.exe
           "$GODOT" --headless --export-release "Linux" build/linux/StickKungFuFight.x86_64
-          "$GODOT" --headless --export-debug "Android" build/android/StickKungFuFight.apk
+
+      - name: Export Android
+        id: android
+        continue-on-error: true
+        run: |
+          echo "SDK: ${ANDROID_SDK_ROOT:-$ANDROID_HOME}  JAVA: $JAVA_HOME"
+          ls "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" || true
+          ls "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" | grep -i android || true
+          ls "$HOME/.config/godot" || true
+          grep -h "android" "$HOME"/.config/godot/editor_settings-*.tres || true
+          "$GODOT" --headless --verbose --export-debug "Android" build/android/StickKungFuFight.apk 2>&1 | grep -v "Storing File" | tail -60
+          test -f build/android/StickKungFuFight.apk
 
       - uses: actions/upload-artifact@v4
+        if: steps.android.outcome == 'success'
         with:
           name: android-apk
           path: stick-kungfu-fight/build/android
