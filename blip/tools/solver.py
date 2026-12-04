@@ -426,12 +426,12 @@ ACTIONS = [(ax, j) for ax in (-1, 0, 1) for j in (False, True)]
 MACRO = 6  # ticks per decision (0.05 s)
 
 
-def key(p):
-    return (int(p.x // 6), int(p.y // 6), int(p.vx // 90), int(p.vy // 120), p.on_floor, p.held, p.wall_dir,
+def key(p, c=6):
+    return (int(p.x // c), int(p.y // c), int(p.vx // 90), int(p.vy // 120), p.on_floor, p.held, p.wall_dir,
             p.jumping, int(p.t * 4) if True else 0)
 
 
-def solve(L, budget=40.0, timed=False):
+def solve(L, budget=40.0, weight=1.6, coarse=6):
     W = World(L)
     start = new_player(W)
     gx = W.goal[0] + 30
@@ -441,8 +441,25 @@ def solve(L, budget=40.0, timed=False):
     cnt = 0
     t0 = time.time()
     # best-first on time + distance heuristic
+    from collections import deque
+    dist = {}
+    gc = (int(gx // T), int(gy // T))
+    dq = deque([gc])
+    dist[gc] = 0
+    while dq:
+        c = dq.popleft()
+        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (c[0] + d[0], c[1] + d[1])
+            if n in dist or not (0 <= n[0] < W.w and -2 <= n[1] < W.h):
+                continue
+            if W.block(W.cell(n[0], n[1])):
+                continue
+            dist[n] = dist[c] + 1
+            dq.append(n)
+
     def h(p):
-        return math.hypot(p.x - gx, p.y - gy) / RUN
+        c = (int(p.x // T), int(p.y // T))
+        return dist.get(c, 99) * T / RUN
     heap = [(h(start), 0, cnt, start, [])]
     best = None
     while heap and time.time() - t0 < budget:
@@ -458,17 +475,28 @@ def solve(L, budget=40.0, timed=False):
             np = path + [a]
             if q.won:
                 return q.t, np, cnt
-            k = key(q) if has_time else key(q)[:-1]
+            k = key(q, coarse) if has_time else key(q, coarse)[:-1]
             if k in seen:
                 continue
             seen.add(k)
             cnt += 1
-            heapq.heappush(heap, (q.t + h(q) * 1.6, q.t, cnt, q, np))
+            heapq.heappush(heap, (q.t + h(q) * weight, q.t, cnt, q, np))
     return None, None, cnt
 
 
+BUDGET, WEIGHT, COARSE = 40.0, 1.6, 6
+
+
 def main():
-    want = sys.argv[1:]
+    global BUDGET, WEIGHT, COARSE
+    want = [a for a in sys.argv[1:] if "=" not in a]
+    for a in sys.argv[1:]:
+        if a.startswith("budget="):
+            BUDGET = float(a[7:])
+        elif a.startswith("weight="):
+            WEIGHT = float(a[7:])
+        elif a.startswith("coarse="):
+            COARSE = int(a[7:])
     for wi, Wm in enumerate(gen_levels.WORLDS):
         if Wm["mod"] is None:
             continue
@@ -477,7 +505,7 @@ def main():
             if want and tag not in want:
                 continue
             t0 = time.time()
-            tm, path, n = solve(L)
+            tm, path, n = solve(L, BUDGET, WEIGHT, COARSE)
             dt = time.time() - t0
             if tm is None:
                 print("%s %-20s NOT SOLVED (%d states, %.0fs)" % (tag, L.name, n, dt), flush=True)

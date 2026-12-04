@@ -30,7 +30,7 @@ func _ready() -> void:
 	font_ui = _font("fredoka")
 	_save.load(SAVE_PATH)
 	touch_enabled = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
-	var tm := get_setting("touch", "auto")
+	var tm: String = get_setting("touch", "auto")
 	if tm == "on":
 		touch_enabled = true
 	elif tm == "off":
