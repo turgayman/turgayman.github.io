@@ -1,0 +1,618 @@
+extends Node2D
+## One playable level: builds the grid and objects from levels.gd data, runs the fixed-step
+## simulation, camera, deaths with instant respawn, the timer, and the clear sequence with a
+## replay of every attempt.
+
+const T := 64.0
+const TL = preload("res://scripts/tiles.gd")
+const Levels = preload("res://scripts/levels.gd")
+const Ents = preload("res://scripts/entities.gd")
+const PlayerScript = preload("res://scripts/player.gd")
+const TerrainScript = preload("res://scripts/terrain.gd")
+const BackgroundScript = preload("res://scripts/background.gd")
+const FxScript = preload("res://scripts/fx.gd")
+const DecalsScript = preload("res://scripts/decals.gd")
+const HudScript = preload("res://scripts/hud.gd")
+const TouchScript = preload("res://scripts/touch.gd")
+const GhostsScript = preload("res://scripts/ghosts.gd")
+const ResultsScript = preload("res://scripts/results.gd")
+const PauseScript = preload("res://scripts/pause_menu.gd")
+
+signal finished(action: String)
+
+var world_index := 0
+var level_index := 0
+var level_id := ""
+var data: Dictionary
+var world: Dictionary
+var terrain := "grass"
+var gem_color := Color(0.4, 0.7, 1.0)
+
+var w := 0
+var h := 0
+var width_px := 0.0
+var height_px := 0.0
+var grid := PackedByteArray()
+var has_lava := false
+
+var player
+var fx
+var decals
+var hud
+var touch
+var ghosts
+var camera: Camera2D
+var bg
+var bg_layer: CanvasLayer
+var terrain_node
+
+var objects: Array = []  # everything with reset()/tick()
+var hazards: Array = []
+var solids: Array = []  # objects with solid_rect()
+var springs: Array = []
+var platforms: Array = []
+var fireballs: Array = []
+var stars: Array = []
+var goal
+var spawn_pos := Vector2.ZERO
+
+var state := "play"  # play, dead, clear, results
+var deaths := 0
+var time := 0.0
+var _timer_on := false
+var _dead_t := 0.0
+var _hitstop := 0.0
+var _shake := 0.0
+var _cam_pos := Vector2.ZERO
+var _attempts: Array = []  # [rec_pos, rec_frame, died]
+var _star_this_life := false
+var _clear_t := 0.0
+var _paused := false
+var _pause_menu
+var _intro_t := 1.6
+
+
+func setup(wi: int, li: int) -> void:
+	world_index = wi
+	level_index = li
+	world = Levels.WORLDS[wi]
+	data = world["levels"][li]
+	level_id = "%d-%d" % [wi + 1, li + 1]
+	terrain = world["terrain"]
+	gem_color = world["gem_color"]
+
+
+func _ready() -> void:
+	_parse()
+	bg_layer = CanvasLayer.new()
+	bg_layer.layer = -10
+	add_child(bg_layer)
+	bg = BackgroundScript.new()
+	bg.scene = world["bg"]
+	bg.ground = world["ground"]
+	bg.tint = world["tint"]
+	bg.level_h = height_px
+	bg_layer.add_child(bg)
+
+	terrain_node = TerrainScript.new()
+	terrain_node.level = self
+	add_child(terrain_node)
+	decals = DecalsScript.new()
+	add_child(decals)
+
+	_build_objects()
+	terrain_node.build()
+
+	ghosts = GhostsScript.new()
+	ghosts.level = self
+	add_child(ghosts)
+
+	player = PlayerScript.new()
+	player.level = self
+	add_child(player)
+
+	fx = FxScript.new()
+	fx.level = self
+	fx.decals = decals
+	add_child(fx)
+
+	camera = Camera2D.new()
+	add_child(camera)
+	camera.make_current()
+
+	hud = HudScript.new()
+	hud.level = self
+	add_child(hud)
+	touch = TouchScript.new()
+	touch.level = self
+	add_child(touch)
+
+	_respawn(true)
+	_cam_pos = _cam_target(true)
+	camera.position = _cam_pos
+	Sfx.music(world["music"])
+
+
+# ------------------------------------------------------------------ building
+
+func _parse() -> void:
+	var rows: Array = data["map"]
+	h = rows.size()
+	w = 0
+	for r in rows:
+		w = maxi(w, String(r).length())
+	width_px = w * T
+	height_px = h * T
+	grid.resize(w * h)
+	grid.fill(TL.EMPTY)
+	for y in h:
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			var k := TL.EMPTY
+			match ch:
+				"#": k = TL.SOLID
+				"X": k = TL.METAL
+				"=": k = TL.ICE
+				"-": k = TL.ONEWAY
+				"^": k = TL.SPIKE_U
+				"v": k = TL.SPIKE_D
+				">": k = TL.SPIKE_R
+				"<": k = TL.SPIKE_L
+				"L": k = TL.LAVA
+			grid[y * w + x] = k
+			if k == TL.LAVA:
+				has_lava = true
+
+
+func _cell_center(x: float, y: float) -> Vector2:
+	return Vector2((x + 0.5) * T, (y + 0.5) * T)
+
+
+func _add_obj(o: Node2D, pos: Vector2, d: Dictionary) -> void:
+	add_child(o)
+	o.setup(self, pos, d)
+	objects.append(o)
+
+
+func _build_objects() -> void:
+	var rows: Array = data["map"]
+	for y in h:
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			var c := _cell_center(x, y)
+			match ch:
+				"P":
+					spawn_pos = Vector2(c.x, (y + 1) * T - PlayerScript.HH)
+				"G":
+					goal = Ents.Goal.new()
+					_add_obj(goal, c, {"gem": world["gem"]})
+				"*", "O":
+					var s := Ents.Saw.new()
+					_add_obj(s, c, {"r": 2 if ch == "O" else 1})
+					hazards.append(s)
+				"s":
+					var st := Ents.Star.new()
+					_add_obj(st, c, {})
+					stars.append(st)
+				"o":
+					var sp := Ents.Spring.new()
+					_add_obj(sp, c, {})
+					springs.append(sp)
+				"x":
+					var cr := Ents.Crumble.new()
+					_add_obj(cr, c, {})
+					solids.append(cr)
+				"i":
+					var ic := Ents.Icicle.new()
+					_add_obj(ic, c, {})
+					hazards.append(ic)
+	for e in data.get("ents", []):
+		var d: Dictionary = e
+		var pos := _cell_center(float(d.get("x", 0)), float(d.get("y", 0)))
+		match String(d["t"]):
+			"saw":
+				var s2 := Ents.Saw.new()
+				if d.has("path"):
+					var rail := Ents.Rail.new()
+					for p in d["path"]:
+						rail.pts.append(_cell_center(float(p[0]), float(p[1])))
+					rail.closed = bool(d.get("loop", false))
+					rail.z_index = -1
+					add_child(rail)
+					pos = rail.pts[0]
+				_add_obj(s2, pos, d)
+				hazards.append(s2)
+			"plat":
+				var pl := Ents.Platform.new()
+				_add_obj(pl, pos, d)
+				platforms.append(pl)
+			"cannon":
+				var cn := Ents.Cannon.new()
+				_add_obj(cn, pos, d)
+				solids.append(cn)
+			"rlava":
+				var rl := Ents.RisingLava.new()
+				_add_obj(rl, pos, d)
+				hazards.append(rl)
+
+
+func has_object_near(x: int, y: int) -> bool:
+	var rows: Array = data["map"]
+	if y < 0 or y >= h:
+		return true
+	var row: String = rows[y]
+	if x < row.length() and row[x] != " " and row[x] != ".":
+		return true
+	return false
+
+
+# ------------------------------------------------------------------ queries
+
+func cell(x: int, y: int) -> int:
+	if x < 0 or x >= w or y >= h:
+		return TL.SOLID if y < h else TL.EMPTY
+	if y < 0:
+		return TL.EMPTY
+	return grid[y * w + x]
+
+
+func _is_block(k: int) -> bool:
+	return k == TL.SOLID or k == TL.METAL or k == TL.ICE
+
+
+func point_solid(p: Vector2) -> bool:
+	var cx := int(floorf(p.x / T))
+	var cy := int(floorf(p.y / T))
+	if cy < 0 and cx >= 0 and cx < w:
+		return false
+	if _is_block(cell(cx, cy)):
+		return true
+	for o in solids:
+		var r: Rect2 = o.solid_rect()
+		if r.size.x > 0.0 and r.has_point(p):
+			return true
+	return false
+
+
+## Solid rects overlapping r: [{r: Rect2, o: object or null, ice: bool}]
+func solids_in(r: Rect2) -> Array:
+	var out: Array = []
+	var x0 := int(floorf(r.position.x / T))
+	var x1 := int(floorf((r.end.x - 0.001) / T))
+	var y0 := int(floorf(r.position.y / T))
+	var y1 := int(floorf((r.end.y - 0.001) / T))
+	for cy in range(y0, y1 + 1):
+		for cx in range(x0, x1 + 1):
+			var k := cell(cx, cy)
+			if _is_block(k):
+				out.append({"r": Rect2(cx * T, cy * T, T, T), "o": null, "ice": k == TL.ICE})
+	for o in solids:
+		var sr: Rect2 = o.solid_rect()
+		if sr.size.x > 0.0 and sr.intersects(r):
+			out.append({"r": sr, "o": o, "ice": false})
+	return out
+
+
+## One-way surface the falling rect just crossed. Returns {top, p} or null.
+func oneway_hit(r: Rect2, old_bottom: float):
+	var bottom := r.end.y
+	var y0 := int(floorf((old_bottom - 0.5) / T))
+	var y1 := int(floorf(bottom / T))
+	var x0 := int(floorf(r.position.x / T))
+	var x1 := int(floorf((r.end.x - 0.001) / T))
+	for cy in range(maxi(y0, 0), y1 + 1):
+		var top := cy * T
+		if old_bottom <= top + 0.5 and bottom >= top:
+			for cx in range(x0, x1 + 1):
+				if cell(cx, cy) == TL.ONEWAY:
+					return {"top": top, "p": null}
+	for p in platforms:
+		var pr: Rect2 = p.top_rect()
+		if r.end.x > pr.position.x and r.position.x < pr.end.x:
+			var ptop := pr.position.y
+			var prev_top: float = ptop - p.delta.y
+			if old_bottom <= maxf(ptop, prev_top) + 1.0 and bottom >= ptop:
+				return {"top": ptop, "p": p}
+	return null
+
+
+func oneway_below(r: Rect2):
+	return oneway_hit(Rect2(r.position, r.size + Vector2(0, 2)), r.end.y)
+
+
+func hazard_at(r: Rect2) -> bool:
+	var x0 := int(floorf(r.position.x / T))
+	var x1 := int(floorf((r.end.x - 0.001) / T))
+	var y0 := int(floorf(r.position.y / T))
+	var y1 := int(floorf((r.end.y - 0.001) / T))
+	for cy in range(y0, y1 + 1):
+		for cx in range(x0, x1 + 1):
+			var k := cell(cx, cy)
+			if k < TL.SPIKE_U:
+				continue
+			var hb := Rect2()
+			var o := Vector2(cx * T, cy * T)
+			if k == TL.SPIKE_U:
+				hb = Rect2(o + Vector2(6, 38), Vector2(52, 26))
+			elif k == TL.SPIKE_D:
+				hb = Rect2(o + Vector2(6, 0), Vector2(52, 26))
+			elif k == TL.SPIKE_R:
+				hb = Rect2(o + Vector2(0, 6), Vector2(26, 52))
+			elif k == TL.SPIKE_L:
+				hb = Rect2(o + Vector2(38, 6), Vector2(26, 52))
+			elif k == TL.LAVA:
+				var top: bool = cell(cx, cy - 1) != TL.LAVA
+				hb = Rect2(o + Vector2(0, 22 if top else 0), Vector2(64, 42 if top else 64))
+			if hb.intersects(r):
+				return true
+	for hz in hazards:
+		if hz.hits(r):
+			return true
+	for f in fireballs:
+		if f.hits(r):
+			return true
+	return false
+
+
+func spring_at(r: Rect2, vy: float):
+	if vy < -100.0:
+		return null
+	for s in springs:
+		if s.trigger_rect().intersects(r) and r.end.y < s.position.y + 20.0:
+			return s
+	return null
+
+
+func player_rect() -> Rect2:
+	return player.rect()
+
+
+func player_pos() -> Vector2:
+	return player.position
+
+
+func player_alive() -> bool:
+	return player.alive and state == "play"
+
+
+func player_overlaps(r: Rect2) -> bool:
+	return player.alive and player.rect().intersects(r)
+
+
+func is_paused() -> bool:
+	return _paused
+
+
+func timer_running() -> bool:
+	return _timer_on
+
+
+func on_screen(p: Vector2, margin: float) -> bool:
+	var vs := get_viewport_rect().size
+	var r := Rect2(_cam_pos - vs * 0.5, vs).grow(margin)
+	return r.has_point(p)
+
+
+func spawn_fireball(pos: Vector2, vel: Vector2) -> void:
+	var f := Ents.Fireball.new()
+	f.level = self
+	f.position = pos
+	f.vel = vel
+	f.z_index = 4
+	add_child(f)
+	fireballs.append(f)
+
+
+func star_taken(pos: Vector2) -> void:
+	_star_this_life = true
+	Sfx.play("star", -2.0)
+	fx.ring(pos, Color(1.0, 0.9, 0.3), 80.0)
+	for i in 10:
+		fx.sparkle(pos + Vector2(randf_range(-26, 26), randf_range(-26, 26)), Color(1.0, 0.85, 0.2))
+	hud.flash_star()
+
+
+# ------------------------------------------------------------------ loop
+
+func _physics_process(dt: float) -> void:
+	if _paused:
+		return
+	if _intro_t > 0.0:
+		_intro_t -= dt
+	if Input.is_action_just_pressed("pause") and state == "play" and not Game.is_changing():
+		open_pause()
+		return
+	if _hitstop > 0.0:
+		_hitstop -= dt
+		return
+	match state:
+		"play":
+			if Input.is_action_just_pressed("restart"):
+				_respawn(false)
+				return
+			if not _timer_on and player.any_input():
+				_timer_on = true
+			if _timer_on:
+				time += dt
+			_tick_world(dt)
+			player.tick(dt)
+			if state == "play" and goal != null and player.alive and goal.trigger_rect().intersects(player.rect()):
+				_on_clear()
+		"dead":
+			_tick_world(dt)
+			_dead_t -= dt
+			if _dead_t <= 0.0:
+				_respawn(false)
+		"clear":
+			_clear_t += dt
+			_tick_world(dt * 0.25)
+			if _clear_t > 0.9:
+				_show_results()
+		"results":
+			_tick_world(dt)
+	_update_camera(dt)
+
+
+func _tick_world(dt: float) -> void:
+	for p in platforms:
+		p.tick(dt)
+	for o in objects:
+		if not (o in platforms):
+			o.tick(dt)
+	var i := 0
+	while i < fireballs.size():
+		var f = fireballs[i]
+		f.tick(dt)
+		if f.dead:
+			f.queue_free()
+			fireballs.remove_at(i)
+		else:
+			i += 1
+
+
+func player_died() -> void:
+	if state != "play":
+		return
+	state = "dead"
+	deaths += 1
+	Game.add_death()
+	player.alive = false
+	player.queue_redraw()
+	_attempts.append([player.rec_pos, player.rec_frame, true])
+	fx.splat(player.position, player.vel)
+	Sfx.play("death", -1.0, 1.0, 0.08)
+	Sfx.play("splat", -3.0, 0.9, 0.1)
+	_hitstop = 0.05
+	_shake = 14.0
+	_dead_t = 0.55
+	hud.on_death()
+	Input.start_joy_vibration(0, 0.6, 0.9, 0.18)
+
+
+func _respawn(first: bool) -> void:
+	if not first and state == "play" and player.alive:
+		# manual restart: keep the attempt for the replay too
+		_attempts.append([player.rec_pos, player.rec_frame, true])
+	state = "play"
+	time = 0.0
+	_timer_on = false
+	_star_this_life = false
+	for o in objects:
+		o.reset()
+	for f in fireballs:
+		f.queue_free()
+	fireballs.clear()
+	player.spawn(spawn_pos)
+	if not first:
+		Sfx.play("portal", -12.0, 1.6)
+	fx.ring(spawn_pos, Color(1, 1, 1, 0.9), 70.0)
+	fx.puff(spawn_pos, 8, Color(1, 1, 1, 0.8))
+
+
+func _on_clear() -> void:
+	state = "clear"
+	_clear_t = 0.0
+	player.frozen = true
+	_attempts.append([player.rec_pos, player.rec_frame, false])
+	goal.visible = false
+	Sfx.play("crystal", 0.0)
+	fx.ring(goal.position, Color(1, 1, 1), 160.0)
+	fx.ring(goal.position, gem_color, 110.0)
+	for i in 24:
+		fx.sparkle(goal.position + Vector2(randf_range(-60, 60), randf_range(-60, 60)), gem_color)
+	_shake = 8.0
+	Input.start_joy_vibration(0, 0.3, 0.5, 0.2)
+
+
+func _show_results() -> void:
+	state = "results"
+	var res: Dictionary = Game.record_clear(world_index, level_index, time, deaths, _star_this_life)
+	Sfx.play("clear", -2.0)
+	Sfx.duck(true)
+	player.visible = false
+	ghosts.start(_attempts)
+	hud.visible = false
+	touch.visible = false
+	var r = ResultsScript.new()
+	r.level = self
+	r.info = {"time": time, "deaths": deaths, "star": _star_this_life, "par": float(data.get("par", 10.0)),
+		"res": res, "best": float(Game.level_record(world_index, level_index).get("time", time)),
+		"has_star": not stars.is_empty(), "attempts": _attempts.size()}
+	add_child(r)
+
+
+func next_level() -> Vector2i:
+	var lv: Array = world["levels"]
+	if level_index + 1 < lv.size():
+		return Vector2i(world_index, level_index + 1)
+	if world_index + 1 < Levels.WORLDS.size():
+		return Vector2i(world_index + 1, 0)
+	return Vector2i(-1, -1)
+
+
+func open_pause() -> void:
+	if _paused:
+		return
+	_paused = true
+	Sfx.play("pause", -4.0)
+	Sfx.duck(true)
+	_pause_menu = PauseScript.new()
+	_pause_menu.level = self
+	add_child(_pause_menu)
+
+
+func close_pause() -> void:
+	_paused = false
+	Sfx.duck(false)
+	if _pause_menu:
+		_pause_menu.queue_free()
+		_pause_menu = null
+
+
+func restart_from_menu() -> void:
+	close_pause()
+	_respawn(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if state == "play" and Game.capture_dir == "":
+			open_pause()
+
+
+# ------------------------------------------------------------------ camera
+
+func _cam_target(_snap: bool) -> Vector2:
+	var vs := get_viewport_rect().size
+	var p: Vector2 = player.position if state != "results" else _cam_pos
+	var look := Vector2(clampf(player.vel.x * 0.22, -150.0, 150.0), clampf(player.vel.y * 0.08, -40.0, 90.0))
+	var t := p + look + Vector2(0, -30)
+	var half := vs * 0.5
+	var minx := half.x
+	var maxx := width_px - half.x
+	var miny := half.y - 128.0
+	var maxy := height_px - half.y
+	if maxx < minx:
+		t.x = width_px * 0.5
+	else:
+		t.x = clampf(t.x, minx, maxx)
+	if maxy < miny:
+		t.y = height_px - half.y
+	else:
+		t.y = clampf(t.y, miny, maxy)
+	return t
+
+
+func _update_camera(dt: float) -> void:
+	if state != "results":
+		var tgt := _cam_target(false)
+		var k := 1.0 - exp(-dt * 7.0)
+		_cam_pos = _cam_pos.lerp(tgt, k)
+	var off := Vector2.ZERO
+	if _shake > 0.0:
+		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
+		_shake = maxf(0.0, _shake - dt * 60.0)
+	camera.position = (_cam_pos + off).round()
+	bg.cam = _cam_pos

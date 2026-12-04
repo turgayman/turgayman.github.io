@@ -1,0 +1,100 @@
+"""World 1 - Yeşil Vadi: running, jumping, spikes, wall jumps, saws, clouds."""
+from lvl import Level
+
+
+def levels():
+    out = []
+
+    # 1-1: gaps and steps, a cloud with the star above a pit
+    L = Level("İlk Adım", 36, 12, 7.0)
+    L.ground(0, 7, 11).ground(11, 16, 11).fill(13, 10, 16, 10).fill(15, 9, 16, 9)
+    L.ground(20, 25, 11).fill(24, 9, 25, 10).ground(28, 35, 8)
+    L.row(18, 20, 7, "-").put(19, 5, "s")
+    L.put(1, 10, "P").put(31, 7, "G")
+    out.append(L)
+
+    # 1-2: spikes, a low hop under ceiling spikes
+    L = Level("Dikenler", 40, 12, 8.0)
+    L.ground(0, 39, 11)
+    L.fill(7, 10, 9, 10).fill(8, 9, 9, 9)
+    L.row(12, 13, 10, "^")
+    L.fill(16, 11, 18, 11, ".")
+    L.row(21, 26, 7, "#").row(21, 26, 8, "v").row(23, 24, 10, "^")
+    L.row(29, 32, 10, "^").put(31, 8, "s")
+    L.fill(35, 9, 39, 10).put(37, 8, "G")
+    L.put(1, 10, "P")
+    out.append(L)
+
+    # 1-3: wall-jump chimney, optional star past a single-wall climb
+    L = Level("Duvar Dansı", 24, 18, 9.0)
+    L.ground(0, 23, 16)
+    L.col(9, 4, 13).col(13, 2, 15)
+    L.fill(0, 4, 8, 4)
+    L.row(14, 23, 15, "^")
+    L.row(16, 19, 6, "-").put(18, 4, "s")
+    L.put(2, 15, "P").put(2, 3, "G")
+    out.append(L)
+
+    # 1-4: static saws: jump over, hop under, thread between
+    L = Level("Testere Vadisi", 44, 13, 9.5)
+    L.ground(0, 8, 11).put(5, 10, "*")
+    L.ground(12, 17, 11).put(10, 7, "*")
+    L.fill(15, 9, 17, 10)
+    L.ground(20, 30, 11).put(20, 6, "*").put(25, 10, "O")
+    L.fill(29, 9, 30, 10)
+    L.ground(34, 43, 11).put(32, 6, "*").put(32, 11, "*")
+    L.fill(38, 8, 43, 10).put(36, 10, "*").put(41, 7, "G")
+    L.put(18, 7, "s")
+    L.put(1, 10, "P")
+    out.append(L)
+
+    # 1-5: cloud islands over a spike floor; drop through for the star
+    L = Level("Bulut Adaları", 42, 15, 9.0)
+    L.ground(0, 4, 10).row(0, 41, 14, "^")
+    L.row(7, 9, 9, "-").row(12, 14, 9, "-").row(12, 14, 11, "-").put(13, 10, "s")
+    L.row(17, 19, 7, "-").row(22, 24, 9, "-").put(23, 7, "*")
+    L.row(27, 29, 7, "-").row(27, 29, 10, "-").put(28, 9, "*")
+    L.row(32, 34, 8, "-")
+    L.ground(37, 41, 9).put(39, 8, "G")
+    L.put(2, 9, "P")
+    out.append(L)
+
+    # 1-6: climb a single wall next to a spiked wall
+    L = Level("Tek Duvar", 22, 22, 11.0)
+    L.ground(0, 21, 20)
+    L.col(6, 2, 15).put(6, 1, "^").col(7, 6, 15, ">")
+    L.col(11, 4, 19)
+    L.row(12, 21, 19, "^")
+    L.fill(15, 10, 21, 10).put(19, 9, "G")
+    L.put(8, 8, "s")
+    L.put(2, 19, "P")
+    out.append(L)
+
+    # 1-7: orbiting blades over the path
+    L = Level("Dönen Bıçaklar", 44, 13, 10.0)
+    L.ground(0, 43, 11)
+    L.orbit(9, 8, 2.0, 1.8)
+    L.fill(14, 9, 16, 10).orbit(15, 8, 2.4, -1.6, 0.5)
+    L.fill(19, 11, 22, 12, ".")
+    L.fill(25, 8, 27, 10).orbit(26, 6, 2.2, 2.0, 0.25)
+    L.orbit(33, 8, 2.5, -1.5, 0.0, big=True)
+    L.put(26, 5, "s")
+    L.fill(39, 9, 43, 10).put(41, 8, "G")
+    L.put(1, 10, "P")
+    out.append(L)
+
+    # 1-8: valley finale: chimney, blade over a bridge, clouds over spikes
+    L = Level("Vadi Finali", 52, 16, 15.0)
+    L.ground(0, 6, 14).put(2, 13, "P")
+    L.ground(9, 11, 12).put(10, 9, "*")
+    L.ground(12, 18, 14)
+    L.col(13, 2, 12).put(13, 1, "^").col(17, 5, 13)
+    L.put(15, 3, "s")
+    L.fill(17, 5, 25, 5).orbit(22, 3, 1.8, 1.7)
+    L.ground(26, 31, 12).put(28, 11, "*")
+    L.row(32, 41, 15, "^")
+    L.row(33, 35, 10, "-").row(38, 40, 9, "-").orbit(39, 6, 1.8, -2.0)
+    L.ground(42, 51, 10).row(45, 46, 9, "^")
+    L.fill(48, 8, 51, 9).put(50, 7, "G")
+    out.append(L)
+    return out

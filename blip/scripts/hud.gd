@@ -1,0 +1,112 @@
+extends CanvasLayer
+## In-level HUD: level badge, timer, death counter, bonus star slot, pause button and the
+## level-name banner at the start.
+
+const UI = preload("res://scripts/ui.gd")
+
+var level
+var _c: Control
+var _t := 0.0
+var _death_pop := 0.0
+var _star_pop := 0.0
+var _pause_rect := Rect2()
+
+
+func _ready() -> void:
+	layer = 10
+	_c = Control.new()
+	_c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_c.draw.connect(_draw_hud)
+	add_child(_c)
+
+
+func on_death() -> void:
+	_death_pop = 1.0
+
+
+func flash_star() -> void:
+	_star_pop = 1.0
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	_death_pop = maxf(0.0, _death_pop - dt * 3.0)
+	_star_pop = maxf(0.0, _star_pop - dt * 2.0)
+	_c.queue_redraw()
+
+
+func _input(e: InputEvent) -> void:
+	if level == null or level.state != "play":
+		return
+	var p := Vector2(-1, -1)
+	if e is InputEventScreenTouch and e.pressed:
+		p = e.position
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		p = e.position
+	if p.x >= 0.0 and _pause_rect.grow(14.0).has_point(p):
+		get_viewport().set_input_as_handled()
+		level.open_pause()
+
+
+func _draw_hud() -> void:
+	var vs := _c.size
+	var m := 22.0
+	# level badge
+	var name_s: String = level.data.get("name", "")
+	var fw := Game.font_title.get_string_size(name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	UI.pill(_c, Rect2(m, m, 112.0 + fw, 58), UI.CREAM)
+	UI.pill(_c, Rect2(m, m, 88, 58), UI.YELLOW)
+	UI.text(_c, Vector2(m, m + 41), level.level_id, 32, Color.WHITE, 1, 88.0)
+	_c.draw_string(Game.font_title, Vector2(m + 98, m + 40), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, UI.INK)
+
+	# pause button
+	_pause_rect = Rect2(vs.x - m - 62, m, 62, 58)
+	UI.pill(_c, _pause_rect, UI.CREAM)
+	var pc := _pause_rect.get_center()
+	_c.draw_rect(Rect2(pc + Vector2(-12, -13), Vector2(8, 26)), UI.INK)
+	_c.draw_rect(Rect2(pc + Vector2(4, -13), Vector2(8, 26)), UI.INK)
+
+	# timer
+	var tx := _pause_rect.position.x - 14.0
+	var tw := 168.0
+	var trect := Rect2(tx - tw, m, tw, 58)
+	UI.pill(_c, trect, UI.CREAM)
+	var ts: String = Game.fmt_time(level.time)
+	var tcol := UI.INK
+	if level.timer_running() and level.time <= float(level.data.get("par", 10.0)):
+		tcol = Color(0.14, 0.55, 0.32)
+	_c.draw_string(Game.font_title, Vector2(trect.position.x, m + 42), ts, HORIZONTAL_ALIGNMENT_CENTER, tw, 36, tcol)
+
+	# deaths
+	var dw := 132.0
+	var drect := Rect2(trect.position.x - 14.0 - dw, m, dw, 58)
+	var pop := 1.0 + _death_pop * 0.25
+	var dc := drect.get_center()
+	var dr := Rect2(dc - drect.size * 0.5 * pop, drect.size * pop)
+	UI.pill(_c, dr, UI.CREAM.lerp(UI.RED, _death_pop * 0.6))
+	_c.draw_texture_rect(Game.tex("tiles/hud_player_helmet_green"), Rect2(dr.position + Vector2(10, 9), Vector2(40, 40)), false)
+	_c.draw_string(Game.font_title, Vector2(dr.position.x + 52, m + 42), str(level.deaths), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 60, 34, UI.INK)
+
+	# star slot
+	if not level.stars.is_empty():
+		var sr := Rect2(drect.position.x - 14.0 - 62, m, 62, 58)
+		UI.pill(_c, sr, UI.CREAM)
+		var got: bool = level._star_this_life
+		var sp := 1.0 + _star_pop * 0.5
+		var c := sr.get_center()
+		_c.draw_texture_rect(Game.tex("tiles/star"), Rect2(c - Vector2(24, 24) * sp, Vector2(48, 48) * sp), false,
+			Color(1, 1, 1, 1) if got else Color(0.3, 0.3, 0.4, 0.35))
+
+	# intro banner
+	var it: float = level._intro_t
+	if it > 0.0:
+		var k := clampf(minf((1.6 - it) / 0.25, it / 0.35), 0.0, 1.0)
+		var bh := 120.0 * k
+		var cy := vs.y * 0.36
+		_c.draw_rect(Rect2(0, cy - bh * 0.5 - 6.0, vs.x, bh + 12.0), Color(UI.INK, 0.9 * k))
+		_c.draw_rect(Rect2(0, cy - bh * 0.5, vs.x, bh), Color(UI.YELLOW, 0.95 * k))
+		if k > 0.6:
+			var wname: String = level.world["name"]
+			UI.text(_c, Vector2(0, cy - 8), "%s  ·  %s" % [wname, level.level_id], 26, Color(1, 1, 1, k), 1, vs.x, Game.font_ui)
+			UI.text(_c, Vector2(0, cy + 42), name_s.to_upper(), 50, Color(1, 1, 1, k), 1, vs.x)

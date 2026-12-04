@@ -1,0 +1,67 @@
+"""Tiny level-building DSL. A Level is a char grid plus entity list; levels are written as code
+(fills and puts) so coordinates are exact. gen_levels.py turns them into scripts/levels.gd."""
+
+
+class Level:
+    def __init__(self, name, w, h, par):
+        self.name = name
+        self.w = w
+        self.h = h
+        self.par = par
+        self.g = [["." for _ in range(w)] for _ in range(h)]
+        self.ents = []
+
+    def fill(self, x0, y0, x1, y1, ch="#"):
+        for y in range(min(y0, y1), max(y0, y1) + 1):
+            for x in range(min(x0, x1), max(x0, x1) + 1):
+                if 0 <= x < self.w and 0 <= y < self.h:
+                    self.g[y][x] = ch
+        return self
+
+    def put(self, x, y, ch):
+        self.g[y][x] = ch
+        return self
+
+    def ground(self, x0, x1, top, ch="#"):
+        """Solid from row `top` down to the bottom."""
+        return self.fill(x0, top, x1, self.h - 1, ch)
+
+    def row(self, x0, x1, y, ch):
+        return self.fill(x0, y, x1, y, ch)
+
+    def col(self, x, y0, y1, ch="#"):
+        return self.fill(x, y0, x, y1, ch)
+
+    def saw(self, path, speed=3.0, big=False, loop=False, phase=0.0):
+        self.ents.append({"t": "saw", "path": [list(p) for p in path], "speed": speed, "r": 2 if big else 1,
+                          "loop": loop, "phase": phase})
+        return self
+
+    def orbit(self, cx, cy, radius, aspeed=1.6, phase=0.0, big=False):
+        self.ents.append({"t": "saw", "cx": cx, "cy": cy, "orbit": radius, "aspeed": aspeed, "phase": phase,
+                          "r": 2 if big else 1})
+        return self
+
+    def plat(self, path, w=3, speed=2.0, phase=0.0):
+        """Moving one-way platform; path points are the platform's top-left corner in tiles."""
+        self.ents.append({"t": "plat", "path": [list(p) for p in path], "w": w, "speed": speed, "phase": phase})
+        return self
+
+    def cannon(self, x, y, d, period=1.8, offset=0.0, speed=4.8):
+        self.ents.append({"t": "cannon", "x": x, "y": y, "dir": d, "period": period, "offset": offset, "speed": speed})
+        return self
+
+    def rlava(self, y, speed=0.8, delay=1.2, stop=-100):
+        self.ents.append({"t": "rlava", "y": y, "speed": speed, "delay": delay, "stop": stop})
+        return self
+
+    def rows(self):
+        return ["".join(r) for r in self.g]
+
+    def find(self, ch):
+        out = []
+        for y, r in enumerate(self.g):
+            for x, c in enumerate(r):
+                if c == ch:
+                    out.append((x, y))
+        return out

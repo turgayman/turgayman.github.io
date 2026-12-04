@@ -1,0 +1,184 @@
+# Blip: builds the Godot project in blip/ (precision platformer).
+# - Android (debug APK), Windows and Linux builds are uploaded as run artifacts.
+# - The Web build is committed to blip/play/, so GitHub Pages serves it at
+#   https://turgayman.github.io/blip/play/ once it is on the site's branch.
+# iOS needs a Mac with Xcode and an Apple developer account, so it is not built here.
+name: Blip build
+
+on:
+  push:
+    paths:
+      - "blip/**"
+      - "!blip/play/**"
+      - ".github/workflows/blip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: blip-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blip
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download Godot and export templates
+        run: |
+          V="${GODOT_VERSION}-stable"
+          BASE="https://github.com/godotengine/godot/releases/download/${V}"
+          cd "$RUNNER_TEMP"
+          wget -q "${BASE}/Godot_v${V}_linux.x86_64.zip"
+          wget -q "${BASE}/Godot_v${V}_export_templates.tpz"
+          unzip -q "Godot_v${V}_linux.x86_64.zip"
+          mv "Godot_v${V}_linux.x86_64" godot
+          chmod +x godot
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+          TPL="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TPL"
+          unzip -q "Godot_v${V}_export_templates.tpz"
+          mv templates/* "$TPL/"
+
+      - name: Configure Android export
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+            -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -noprompt
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          # Create editor settings, then point them at the runner's Android SDK and JDK.
+          "$GODOT" --headless --quit || true
+          MM="$(echo "$GODOT_VERSION" | cut -d. -f1-2)"
+          CFG="$HOME/.config/godot"
+          mkdir -p "$CFG"
+          for f in "$CFG/editor_settings-4.tres" "$CFG/editor_settings-${MM}.tres"; do
+            if [ ! -f "$f" ]; then
+              printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$f"
+            fi
+            echo "export/android/android_sdk_path = \"${ANDROID_SDK_ROOT:-$ANDROID_HOME}\"" >> "$f"
+            echo "export/android/java_sdk_path = \"${JAVA_HOME}\"" >> "$f"
+            echo "export/android/debug_keystore = \"$RUNNER_TEMP/debug.keystore\"" >> "$f"
+            echo "export/android/debug_keystore_user = \"androiddebugkey\"" >> "$f"
+            echo "export/android/debug_keystore_pass = \"android\"" >> "$f"
+          done
+
+      - name: Import project
+        run: '"$GODOT" --headless --import || "$GODOT" --headless --editor --quit || true'
+
+      - name: Export Web, Windows, Linux
+        run: |
+          mkdir -p build/android build/web build/windows build/linux
+          touch build/.gdignore
+          "$GODOT" --headless --export-release "Web" build/web/index.html
+          "$GODOT" --headless --export-release "Windows Desktop" build/windows/Blip.exe
+          "$GODOT" --headless --export-release "Linux" build/linux/Blip.x86_64
+
+      - name: Export Android
+        id: android
+        continue-on-error: true
+        run: |
+          echo "SDK: ${ANDROID_SDK_ROOT:-$ANDROID_HOME}  JAVA: $JAVA_HOME"
+          ls "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" || true
+          ls "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" | grep -i android || true
+          ls "$HOME/.config/godot" || true
+          grep -h "android" "$HOME"/.config/godot/editor_settings-*.tres || true
+          "$GODOT" --headless --verbose --export-debug "Android" build/android/Blip.apk 2>&1 | grep -v "Storing File" | tail -60
+          test -f build/android/Blip.apk
+
+      - uses: actions/upload-artifact@v4
+        if: steps.android.outcome == 'success'
+        with:
+          name: android-apk
+          path: blip/build/android
+      - name: Publish APK as a phone download (GitHub release)
+        if: steps.android.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=blip-apk
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Blip - Android APK" \
+              --notes "Telefonda bu sayfadan Blip.apk dosyasini indirip kurun (bilinmeyen kaynaklara izin verin)."
+          fi
+          gh release upload "$TAG" build/android/Blip.apk --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: blip/build/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: blip/build/linux
+
+      - name: Publish web build to play/
+        run: |
+          find play -mindepth 1 ! -name .gdignore -delete
+          cp -r build/web/. play/
+          touch play/.gdignore
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add play
+          if git diff --cached --quiet; then
+            echo "Web build unchanged."
+          else
+            git commit -m "Update Blip web build [skip ci]"
+            git push
+          fi
+
+  screenshots:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blip
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install virtual display
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils > /dev/null
+
+      - name: Download Godot
+        run: |
+          V="${GODOT_VERSION}-stable"
+          cd "$RUNNER_TEMP"
+          wget -q "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_linux.x86_64.zip"
+          unzip -q "Godot_v${V}_linux.x86_64.zip"
+          mv "Godot_v${V}_linux.x86_64" godot
+          chmod +x godot
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+
+      - name: Import project
+        run: '"$GODOT" --headless --import || "$GODOT" --headless --editor --quit || true'
+
+      - name: Take screenshots
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          timeout 540 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . --rendering-driver opengl3 \
+            --resolution 1280x720 -- --capture="$RUNNER_TEMP/shots" 2>&1 | grep -vE "misc2|Horipad|Switch 2" > "$RUNNER_TEMP/log.txt" || true
+          tail -80 "$RUNNER_TEMP/log.txt"; cp "$RUNNER_TEMP/log.txt" "$RUNNER_TEMP/shots/log.txt"
+          ls "$RUNNER_TEMP/shots"
+
+      - name: Publish screenshots to the ci-screenshots branch
+        run: |
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b blip-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "Screenshots of ${GITHUB_SHA}" > README.md
+          git add -A
+          git commit -q -m "Screenshots for ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:blip-screenshots
