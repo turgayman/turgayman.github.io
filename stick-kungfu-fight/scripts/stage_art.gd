@@ -580,7 +580,7 @@ func _city_back_add() -> void:
 		var ang := -PI * 0.5 + sin(time * 0.5 + float(k) * 2.0) * 0.5
 		var tip := Vector2(bx, gy) + Vector2.from_angle(ang) * 320.0
 		var side := Vector2.from_angle(ang + PI * 0.5) * 34.0
-		add_node.draw_colored_polygon(PackedVector2Array([Vector2(bx - 2.0, gy), tip + side, tip - side, Vector2(bx + 2.0, gy)]),
+		add_node.draw_colored_polygon(PackedVector2Array([Vector2(bx - 2.0, gy), tip - side, tip + side, Vector2(bx + 2.0, gy)]),
 			Color(0.5, 0.6, 1.0, 0.06))
 	if lightning > 0.0:
 		add_node.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.4, 0.4, 0.6, 0.25 * lightning / 0.15))
