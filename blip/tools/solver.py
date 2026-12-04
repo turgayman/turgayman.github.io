@@ -428,24 +428,19 @@ MACRO = 6  # ticks per decision (0.05 s)
 
 def key(p, c=6):
     return (int(p.x // c), int(p.y // c), int(p.vx // 90), int(p.vy // 120), p.on_floor, p.held, p.wall_dir,
-            p.jumping, int(p.t * 4) if True else 0)
+            p.jumping, int(p.t * TQ))
 
 
-def solve(L, budget=40.0, weight=1.6, coarse=6):
-    W = World(L)
-    start = new_player(W)
-    gx = W.goal[0] + 30
-    gy = W.goal[1] + 34
-    has_time = bool(W.saws and any(s[0] != "static" for s in W.saws)) or bool(W.plats) or W.rlava is not None
-    seen = set()
-    cnt = 0
-    t0 = time.time()
-    # best-first on time + distance heuristic
+def search(W, start, target, budget, weight, coarse, has_time):
+    """Best-first search from start to target cell (cx, cy); target None = the goal gem.
+    Returns the reaching state or None."""
     from collections import deque
-    dist = {}
-    gc = (int(gx // T), int(gy // T))
+    if target is None:
+        gc = (int((W.goal[0] + 30) // T), int((W.goal[1] + 34) // T))
+    else:
+        gc = target
+    dist = {gc: 0}
     dq = deque([gc])
-    dist[gc] = 0
     while dq:
         c = dq.popleft()
         for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -458,12 +453,20 @@ def solve(L, budget=40.0, weight=1.6, coarse=6):
             dq.append(n)
 
     def h(p):
-        c = (int(p.x // T), int(p.y // T))
-        return dist.get(c, 99) * T / RUN
-    heap = [(h(start), 0, cnt, start, [])]
-    best = None
+        return dist.get((int(p.x // T), int(p.y // T)), 99) * T / RUN
+
+    def reached(q):
+        if target is None:
+            return q.won
+        return q.on_floor and abs(int(q.x // T) - gc[0]) <= 1 and int(q.y // T) == gc[1]
+
+    seen = set()
+    cnt = 0
+    t0 = time.time()
+    heap = [(h(start), 0, cnt, start)]
+    best = [99.0, None]
     while heap and time.time() - t0 < budget:
-        f, g, _, p, path = heapq.heappop(heap)
+        f, g, _, p = heapq.heappop(heap)
         for a in ACTIONS:
             q = p.copy()
             for _ in range(MACRO):
@@ -472,29 +475,51 @@ def solve(L, budget=40.0, weight=1.6, coarse=6):
                     break
             if q.dead:
                 continue
-            np = path + [a]
-            if q.won:
-                return q.t, np, cnt
+            if reached(q):
+                return q, cnt
             k = key(q, coarse) if has_time else key(q, coarse)[:-1]
             if k in seen:
                 continue
             seen.add(k)
+            hq = h(q)
+            if hq < best[0]:
+                best[0] = hq
+                best[1] = (round(q.x / T, 1), round(q.y / T, 1), round(q.t, 2))
             cnt += 1
-            heapq.heappush(heap, (q.t + h(q) * weight, q.t, cnt, q, np))
-    return None, None, cnt
+            heapq.heappush(heap, (q.t + hq * weight, q.t, cnt, q))
+    print("   stuck towards", target, "furthest:", best[1], "dist", round(best[0] * RUN / T))
+    return None, cnt
+
+
+def solve(L, budget=40.0, weight=1.6, coarse=6):
+    W = World(L)
+    p = new_player(W)
+    has_time = bool(W.saws and any(s[0] != "static" for s in W.saws)) or bool(W.plats) or W.rlava is not None
+    total = 0
+    for wp in list(getattr(L, "waypoints", [])) + [None]:
+        p, n = search(W, p, wp, budget, weight, coarse, has_time)
+        total += n
+        if p is None:
+            return None, None, total
+        if wp is not None:
+            print("   reached", wp, "at %.2fs" % p.t)
+    return p.t, [], total
 
 
 BUDGET, WEIGHT, COARSE = 40.0, 1.6, 6
+TQ = 4
 
 
 def main():
-    global BUDGET, WEIGHT, COARSE
+    global BUDGET, WEIGHT, COARSE, TQ
     want = [a for a in sys.argv[1:] if "=" not in a]
     for a in sys.argv[1:]:
         if a.startswith("budget="):
             BUDGET = float(a[7:])
         elif a.startswith("weight="):
             WEIGHT = float(a[7:])
+        elif a.startswith("tq="):
+            TQ = float(a[3:])
         elif a.startswith("coarse="):
             COARSE = int(a[7:])
     for wi, Wm in enumerate(gen_levels.WORLDS):

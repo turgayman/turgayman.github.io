@@ -6,7 +6,7 @@ def levels():
     out = []
 
     # 3-1: slippery floors
-    L = Level("Kaygan Zemin", 44, 12, 9.0)
+    L = Level("Kaygan Zemin", 44, 12, 8.5)
     L.ground(0, 5, 10).put(2, 9, "P")
     L.fill(6, 10, 15, 11, "=")
     L.ground(19, 22, 10)
@@ -15,7 +15,7 @@ def levels():
     out.append(L)
 
     # 3-2: icicles drop as you pass - keep moving
-    L = Level("Sarkıtlar", 44, 12, 9.0)
+    L = Level("Sarkıtlar", 44, 12, 8.5)
     L.fill(0, 0, 43, 2)
     L.ground(0, 43, 10).put(1, 9, "P")
     for x in [8, 12, 16, 19, 24, 27, 30, 35, 38]:
@@ -27,7 +27,7 @@ def levels():
     out.append(L)
 
     # 3-3: moving platforms over spikes
-    L = Level("Yüzen Platformlar", 44, 14, 12.0)
+    L = Level("Yüzen Platformlar", 44, 14, 16.5)
     L.ground(0, 4, 9).put(2, 8, "P")
     L.row(5, 35, 13, "^")
     L.plat([(6, 9), (12, 9)], 3, 2.0)
@@ -37,10 +37,11 @@ def levels():
     L.plat([(30, 6), (30, 11)], 3, 2.5, 1.5)
     L.put(17, 3, "s")
     L.ground(36, 43, 9).put(40, 8, "G")
+    L.wp((13, 8), (16, 10), (16, 4), (21, 4), (28, 4))
     out.append(L)
 
     # 3-4: ice chimney
-    L = Level("Buz Duvarı", 24, 20, 10.0)
+    L = Level("Buz Duvarı", 24, 20, 7.5)
     L.ground(0, 23, 18).put(2, 17, "P")
     L.col(8, 3, 15, "=").col(12, 5, 17, "=")
     L.col(11, 9, 10, "<")
@@ -50,7 +51,7 @@ def levels():
     out.append(L)
 
     # 3-5: low corridor with icicles and blades
-    L = Level("Sarkıt Koridoru", 46, 12, 10.0)
+    L = Level("Sarkıt Koridoru", 46, 12, 9.0)
     L.fill(0, 0, 45, 4)
     L.ground(0, 45, 10).put(1, 9, "P")
     L.fill(10, 10, 20, 10, "=")
@@ -62,7 +63,7 @@ def levels():
     out.append(L)
 
     # 3-6: elevators
-    L = Level("Asansör", 26, 22, 12.0)
+    L = Level("Asansör", 26, 22, 10.5)
     L.ground(0, 25, 20).row(6, 25, 19, "^").put(2, 19, "P")
     L.plat([(6, 18), (6, 11)], 3, 2.5)
     L.row(10, 12, 11, "#")
@@ -73,7 +74,7 @@ def levels():
     out.append(L)
 
     # 3-7: skating - ice runs over wide gaps
-    L = Level("Buz Pateni", 52, 12, 9.0)
+    L = Level("Buz Pateni", 52, 12, 10.0)
     L.ground(0, 4, 10).put(2, 9, "P")
     L.fill(5, 10, 14, 11, "=")
     L.fill(19, 10, 26, 11, "=").put(23, 9, "^")
@@ -84,7 +85,7 @@ def levels():
     out.append(L)
 
     # 3-8: glacier finale
-    L = Level("Buzul Finali", 54, 18, 16.0)
+    L = Level("Buzul Finali", 54, 18, 14.0)
     L.ground(0, 5, 16).put(2, 15, "P")
     L.fill(6, 16, 15, 17, "=").fill(6, 10, 15, 11)
     for x in [8, 11, 14]:

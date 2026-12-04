@@ -6,7 +6,7 @@ def levels():
     out = []
 
     # 4-1: islands in a lava lake
-    L = Level("Lav Gölü", 44, 12, 9.0)
+    L = Level("Lav Gölü", 44, 12, 8.5)
     L.fill(6, 10, 43, 11, "L")
     L.ground(0, 5, 10).put(2, 9, "P")
     for (x, top) in [(9, 9), (14, 8), (19, 9), (24, 7), (29, 8), (33, 9)]:
@@ -16,7 +16,7 @@ def levels():
     out.append(L)
 
     # 4-2: fireball cannons
-    L = Level("Ateş Topları", 44, 12, 10.0)
+    L = Level("Ateş Topları", 44, 12, 9.0)
     L.ground(0, 43, 10).put(1, 9, "P")
     L.cannon(14, 9, "l", 1.6)
     L.fill(18, 8, 21, 9).fill(24, 8, 24, 9).cannon(24, 7, "l", 1.8)
@@ -26,20 +26,21 @@ def levels():
     out.append(L)
 
     # 4-3: climb before the lava catches you
-    L = Level("Yükselen Lav", 22, 30, 16.0)
+    L = Level("Yükselen Lav", 22, 30, 14.5)
     L.ground(0, 21, 28).put(3, 27, "P")
     L.rlava(31, 0.9, 1.0, 3)
     L.row(6, 9, 26, "#").row(12, 15, 24, "#").row(17, 21, 22, "#")
-    L.col(17, 12, 20).col(21, 4, 21)
+    L.col(17, 12, 19).col(21, 4, 21)
     L.row(12, 16, 12, "#")
     L.row(6, 9, 10, "#").row(1, 4, 8, "#").row(5, 8, 6, "#").row(11, 14, 4, "#")
     L.fill(15, 2, 21, 2).put(18, 1, "G")
     L.orbit(9, 17, 1.5, 1.6)
     L.put(1, 4, "s")
+    L.wp((19, 21), (14, 11), (7, 9), (2, 7), (6, 5), (12, 3))
     out.append(L)
 
     # 4-4: springs over lava
-    L = Level("Mantar Merdiven", 40, 16, 11.0)
+    L = Level("Mantar Merdiven", 40, 16, 7.5)
     L.fill(5, 14, 39, 15, "L")
     L.ground(0, 4, 14).put(2, 13, "P")
     L.fill(7, 13, 8, 15).put(7, 12, "o")
@@ -53,7 +54,7 @@ def levels():
     out.append(L)
 
     # 4-5: crossfire chimney
-    L = Level("Çapraz Ateş", 24, 20, 12.0)
+    L = Level("Çapraz Ateş", 24, 20, 8.0)
     L.ground(0, 23, 18).put(2, 17, "P")
     L.col(9, 3, 15).col(13, 3, 17)
     L.put(9, 12, ".").cannon(9, 12, "r", 2.0, 0.0)
@@ -64,7 +65,7 @@ def levels():
     out.append(L)
 
     # 4-6: lava river ferry
-    L = Level("Lav Nehri", 48, 14, 13.0)
+    L = Level("Lav Nehri", 48, 14, 15.0)
     L.fill(5, 12, 43, 13, "L")
     L.ground(0, 4, 10).put(2, 9, "P")
     L.plat([(6, 9), (14, 9)], 3, 2.5)
@@ -73,10 +74,11 @@ def levels():
     L.plat([(33, 6), (33, 10)], 3, 2.5, 0.75)
     L.ground(38, 47, 9).cannon(47, 8, "l", 2.2)
     L.put(26, 3, "s").put(44, 8, "G")
+    L.wp((15, 8), (19, 4), (28, 4))
     out.append(L)
 
     # 4-7: escape - rising lava, crumbling ledges
-    L = Level("Kaçış", 40, 26, 18.0)
+    L = Level("Kaçış", 40, 26, 12.0)
     L.ground(0, 39, 24).put(2, 23, "P")
     L.rlava(27, 1.0, 0.8, 3)
     L.row(5, 7, 22, "x").row(9, 11, 20, "x").row(13, 15, 18, "x")
@@ -88,10 +90,11 @@ def levels():
     L.saw([(9, 13), (16, 13)], 3.0)
     L.orbit(10, 7, 1.3, 1.8)
     L.put(27, 10, "s")
+    L.wp((10, 19), (18, 17), (23, 17), (19, 7), (13, 5), (7, 3))
     out.append(L)
 
     # 4-8: the last crystal
-    L = Level("Son Kristal", 60, 18, 18.0)
+    L = Level("Son Kristal", 60, 18, 14.5)
     L.fill(6, 15, 59, 17, "L")
     L.ground(0, 5, 14).put(2, 13, "P")
     L.fill(8, 13, 9, 17).fill(13, 12, 14, 17).fill(17, 13, 18, 17)

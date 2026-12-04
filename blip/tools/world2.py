@@ -6,7 +6,7 @@ def levels():
     out = []
 
     # 2-1: crumbling bridges and steps
-    L = Level("Çöken Köprü", 40, 12, 8.0)
+    L = Level("Çöken Köprü", 40, 12, 7.5)
     L.ground(0, 6, 10).put(2, 9, "P")
     L.row(7, 12, 10, "x")
     L.ground(13, 16, 10)
@@ -17,7 +17,7 @@ def levels():
     out.append(L)
 
     # 2-2: springs up, then a drop onto a spring in a spike bed
-    L = Level("Yaylar", 30, 16, 8.0)
+    L = Level("Yaylar", 30, 16, 7.0)
     L.ground(0, 29, 14).put(2, 13, "P")
     L.put(6, 13, "o")
     L.row(8, 13, 9, "#").put(12, 8, "o")
@@ -27,7 +27,7 @@ def levels():
     out.append(L)
 
     # 2-3: saws on rails
-    L = Level("Raylı Testere", 44, 12, 10.0)
+    L = Level("Raylı Testere", 44, 12, 9.0)
     L.ground(0, 43, 10).put(1, 9, "P")
     L.saw([(6, 9), (12, 9)], 3.0)
     L.fill(15, 10, 17, 11, ".").saw([(16, 4), (16, 9)], 3.5)
@@ -38,7 +38,7 @@ def levels():
     out.append(L)
 
     # 2-4: crumbling tower climb
-    L = Level("Çöken Kule", 20, 22, 11.0)
+    L = Level("Çöken Kule", 20, 22, 7.5)
     L.ground(0, 19, 20).row(5, 19, 19, "^").put(2, 19, "P")
     for (x0, y) in [(1, 17), (6, 15), (11, 13), (6, 11), (1, 9), (6, 7), (11, 5)]:
         L.row(x0, x0 + 2, y, "x")
@@ -48,7 +48,7 @@ def levels():
     out.append(L)
 
     # 2-5: springs between saws
-    L = Level("Yay ve Testere", 40, 16, 10.0)
+    L = Level("Yay ve Testere", 40, 16, 8.0)
     L.ground(0, 5, 14).put(2, 13, "P")
     L.row(6, 39, 15, "^")
     L.fill(8, 14, 9, 15).put(9, 13, "o")
@@ -60,7 +60,7 @@ def levels():
     out.append(L)
 
     # 2-6: keep running - the floor crumbles behind you
-    L = Level("Kum Saati", 42, 12, 8.0)
+    L = Level("Kum Saati", 42, 12, 8.5)
     L.ground(0, 3, 10).put(1, 9, "P")
     L.row(4, 35, 10, "x").row(4, 35, 11, "^")
     L.put(10, 9, "X").fill(18, 8, 18, 9, "X").put(26, 9, "X")
@@ -70,7 +70,7 @@ def levels():
     out.append(L)
 
     # 2-7: saw storm
-    L = Level("Testere Fırtınası", 46, 14, 12.0)
+    L = Level("Testere Fırtınası", 46, 14, 11.5)
     L.ground(0, 45, 12).put(1, 11, "P")
     L.fill(8, 10, 9, 11).saw([(7, 9), (10, 9), (10, 11), (7, 11)], 3.5, loop=True)
     L.fill(17, 8, 19, 11).saw([(16, 7), (20, 7), (20, 11), (16, 11)], 4.0, loop=True)
@@ -83,7 +83,7 @@ def levels():
     out.append(L)
 
     # 2-8: desert finale
-    L = Level("Çöl Finali", 54, 16, 15.0)
+    L = Level("Çöl Finali", 54, 16, 10.5)
     L.ground(0, 5, 14).put(2, 13, "P")
     L.row(6, 11, 14, "x").saw([(7, 13), (11, 13)], 2.5)
     L.ground(12, 15, 14).put(15, 13, "o")

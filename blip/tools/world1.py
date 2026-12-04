@@ -26,7 +26,7 @@ def levels():
     out.append(L)
 
     # 1-3: wall-jump chimney, optional star past a single-wall climb
-    L = Level("Duvar Dansı", 24, 18, 9.0)
+    L = Level("Duvar Dansı", 24, 18, 7.0)
     L.ground(0, 23, 16)
     L.col(9, 4, 13).col(13, 2, 15)
     L.fill(0, 4, 8, 4)
@@ -49,7 +49,7 @@ def levels():
     out.append(L)
 
     # 1-5: cloud islands over a spike floor; drop through for the star
-    L = Level("Bulut Adaları", 42, 15, 9.0)
+    L = Level("Bulut Adaları", 42, 15, 8.0)
     L.ground(0, 4, 10).row(0, 41, 14, "^")
     L.row(7, 9, 9, "-").row(12, 14, 9, "-").row(12, 14, 11, "-").put(13, 10, "s")
     L.row(17, 19, 7, "-").row(22, 24, 9, "-").put(23, 7, "*")
@@ -60,7 +60,7 @@ def levels():
     out.append(L)
 
     # 1-6: climb a single wall next to a spiked wall
-    L = Level("Tek Duvar", 22, 22, 11.0)
+    L = Level("Tek Duvar", 22, 22, 10.5)
     L.ground(0, 21, 20)
     L.col(6, 2, 15).put(6, 1, "^").col(7, 6, 15, ">")
     L.col(11, 4, 19)
@@ -71,7 +71,7 @@ def levels():
     out.append(L)
 
     # 1-7: orbiting blades over the path
-    L = Level("Dönen Bıçaklar", 44, 13, 10.0)
+    L = Level("Dönen Bıçaklar", 44, 13, 8.5)
     L.ground(0, 43, 11)
     L.orbit(9, 8, 2.0, 1.8)
     L.fill(14, 9, 16, 10).orbit(15, 8, 2.4, -1.6, 0.5)
@@ -84,7 +84,7 @@ def levels():
     out.append(L)
 
     # 1-8: valley finale: chimney, blade over a bridge, clouds over spikes
-    L = Level("Vadi Finali", 52, 16, 15.0)
+    L = Level("Vadi Finali", 52, 16, 14.0)
     L.ground(0, 6, 14).put(2, 13, "P")
     L.ground(9, 11, 12).put(10, 9, "*")
     L.ground(12, 18, 14)

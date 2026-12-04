@@ -28,7 +28,7 @@ void fragment() {
 	vec4 c = texture(TEXTURE, UV) * COLOR;
 	float green = clamp((c.g - max(c.r, c.b)) * 2.2, 0.0, 1.0);
 	float lum = dot(c.rgb, vec3(0.3, 0.55, 0.15));
-	vec3 snowc = vec3(0.80, 0.90, 1.0) * (0.72 + lum * 0.45);
+	vec3 snowc = vec3(0.90, 0.95, 1.0) * (0.86 + lum * 0.22);
 	COLOR = vec4(mix(c.rgb, snowc, green), c.a);
 }
 """

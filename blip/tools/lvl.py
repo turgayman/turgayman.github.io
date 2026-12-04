@@ -58,6 +58,11 @@ class Level:
     def rows(self):
         return ["".join(r) for r in self.g]
 
+    def wp(self, *cells):
+        """Solver hints only: cells (x, y) to stand on, in order, on the way to the goal."""
+        self.waypoints = list(getattr(self, "waypoints", [])) + [tuple(c) for c in cells]
+        return self
+
     def find(self, ch):
         out = []
         for y, r in enumerate(self.g):
