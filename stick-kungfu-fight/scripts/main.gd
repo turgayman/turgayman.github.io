@@ -10,8 +10,16 @@ const CaptureScript = preload("res://scripts/capture.gd")
 var current: Node = null
 
 
+## Test build: the game opens straight into this stage (0 = normal title screen).
+const QUICK_START_STAGE := 6
+
+
 func _ready() -> void:
-	show_title()
+	if QUICK_START_STAGE > 0 and Game.capture_dir == "":
+		Game.continue_game(QUICK_START_STAGE)
+		start_level(Game.current_stage)
+	else:
+		show_title()
 	if Game.capture_dir != "":
 		var c = CaptureScript.new()
 		c.out_dir = Game.capture_dir
