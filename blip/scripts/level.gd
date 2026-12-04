@@ -91,6 +91,7 @@ func _ready() -> void:
 	bg.scene = world["bg"]
 	bg.ground = world["ground"]
 	bg.tint = world["tint"]
+	bg.snow = world["terrain"] == "snow"
 	bg.level_h = height_px
 	bg_layer.add_child(bg)
 

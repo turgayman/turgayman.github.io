@@ -10,6 +10,31 @@ var tint := Color(1, 1, 1)
 var cam := Vector2.ZERO
 var level_h := 720.0
 var t := 0.0
+## Recolours the green hills into snowy ones (Buzul Tepeleri).
+var snow := false:
+	set(v):
+		snow = v
+		material = _snow_material() if v else null
+
+static var _snow_mat: ShaderMaterial = null
+
+
+static func _snow_material() -> ShaderMaterial:
+	if _snow_mat == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV) * COLOR;
+	float green = clamp((c.g - max(c.r, c.b)) * 2.2, 0.0, 1.0);
+	float lum = dot(c.rgb, vec3(0.3, 0.55, 0.15));
+	vec3 snowc = vec3(0.80, 0.90, 1.0) * (0.72 + lum * 0.45);
+	COLOR = vec4(mix(c.rgb, snowc, green), c.a);
+}
+"""
+		_snow_mat = ShaderMaterial.new()
+		_snow_mat.shader = sh
+	return _snow_mat
 
 
 func _process(dt: float) -> void:

@@ -149,6 +149,8 @@ func _draw() -> void:
 				draw_arc(p, rr, 0.0, TAU, 40, Color(c, c.a * (1.0 - k)), 6.0 * (1.0 - k) + 1.0, true)
 			"spark":
 				var s: float = d["r"] * sin(k * PI)
+				if s < 0.6:
+					continue
 				var col := Color(c.lightened(0.5), 1.0 - k * 0.5)
 				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 1.6), p + Vector2(s * 0.35, 0), p + Vector2(0, s * 1.6), p + Vector2(-s * 0.35, 0)]), col)
 				draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 1.6, 0), p + Vector2(0, s * 0.35), p + Vector2(s * 1.6, 0), p + Vector2(0, -s * 0.35)]), col)

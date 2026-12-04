@@ -455,7 +455,7 @@ const WORLDS := [
 					"#####...............................########",
 					"#####^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^########",
 				],
-				"ents": [{"t": "plat", "path": [[6, 9], [12, 9]], "w": 3, "speed": 2.0, "phase": 0.0}, {"t": "plat", "path": [[15, 11], [15, 5]], "w": 3, "speed": 2.0, "phase": 0.0}, {"t": "plat", "path": [[20, 5], [27, 5]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "saw", "cx": 24, "cy": 8, "orbit": 1.5, "aspeed": 1.8, "phase": 0.0, "r": 1}, {"t": "plat", "path": [[30, 6], [30, 11]], "w": 3, "speed": 2.5, "phase": 0.0}],
+				"ents": [{"t": "plat", "path": [[6, 9], [12, 9]], "w": 3, "speed": 2.0, "phase": 0.0}, {"t": "plat", "path": [[15, 11], [15, 5]], "w": 3, "speed": 2.0, "phase": 1.0}, {"t": "plat", "path": [[20, 5], [27, 5]], "w": 3, "speed": 2.5, "phase": 1.8571428571428572}, {"t": "saw", "cx": 24, "cy": 8, "orbit": 1.5, "aspeed": 1.8, "phase": 0.0, "r": 1}, {"t": "plat", "path": [[30, 6], [30, 11]], "w": 3, "speed": 2.5, "phase": 1.5}],
 			},
 			{
 				"name": "Buz Duvarı",
@@ -530,7 +530,7 @@ const WORLDS := [
 					"##########################",
 					"##########################",
 				],
-				"ents": [{"t": "plat", "path": [[6, 18], [6, 11]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "plat", "path": [[14, 12], [14, 5]], "w": 3, "speed": 3.0, "phase": 0.0}, {"t": "saw", "path": [[13, 8], [18, 8]], "speed": 2.0, "r": 1, "loop": false, "phase": 0.0}],
+				"ents": [{"t": "plat", "path": [[6, 18], [6, 11]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "plat", "path": [[14, 12], [14, 5]], "w": 3, "speed": 3.0, "phase": 0.5}, {"t": "saw", "path": [[13, 8], [18, 8]], "speed": 2.0, "r": 1, "loop": false, "phase": 0.0}],
 			},
 			{
 				"name": "Buz Pateni",
@@ -574,7 +574,7 @@ const WORLDS := [
 					"######==========######...............#################",
 					"######==========######^^^^^^^^^^^^^^^#################",
 				],
-				"ents": [{"t": "plat", "path": [[22, 6], [30, 6]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "plat", "path": [[33, 13], [33, 6]], "w": 3, "speed": 2.5, "phase": 0.0}],
+				"ents": [{"t": "plat", "path": [[22, 6], [30, 6]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "plat", "path": [[33, 13], [33, 6]], "w": 3, "speed": 2.5, "phase": 1.8571428571428572}],
 			},
 		],
 	},
@@ -735,7 +735,7 @@ const WORLDS := [
 					"#####LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL##########",
 					"#####LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL##########",
 				],
-				"ents": [{"t": "plat", "path": [[6, 9], [14, 9]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "plat", "path": [[18, 10], [18, 5]], "w": 3, "speed": 2.0, "phase": 0.0}, {"t": "plat", "path": [[22, 5], [30, 5]], "w": 3, "speed": 3.0, "phase": 0.0}, {"t": "plat", "path": [[33, 6], [33, 10]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "cannon", "x": 47, "y": 8, "dir": "l", "period": 2.2, "offset": 0.0, "speed": 4.8}],
+				"ents": [{"t": "plat", "path": [[6, 9], [14, 9]], "w": 3, "speed": 2.5, "phase": 0.0}, {"t": "plat", "path": [[18, 10], [18, 5]], "w": 3, "speed": 2.0, "phase": 0.72}, {"t": "plat", "path": [[22, 5], [30, 5]], "w": 3, "speed": 3.0, "phase": 1.86}, {"t": "plat", "path": [[33, 6], [33, 10]], "w": 3, "speed": 2.5, "phase": 0.75}, {"t": "cannon", "x": 47, "y": 8, "dir": "l", "period": 2.2, "offset": 0.0, "speed": 4.8}],
 			},
 			{
 				"name": "Kaçış",

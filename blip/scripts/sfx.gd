@@ -71,8 +71,8 @@ func music(id: String, fade: float = 0.6) -> void:
 	var old := _music
 	_music = _music_old
 	_music_old = old
-	var tw := create_tween()
 	if _music_old.playing:
+		var tw := create_tween()
 		tw.tween_property(_music_old, "volume_db", -40.0, fade)
 		tw.tween_callback(_music_old.stop)
 	if id == "":

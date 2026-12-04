@@ -99,6 +99,7 @@ func _pick_world(i: int) -> void:
 	_bg.scene = wd["bg"]
 	_bg.ground = wd["ground"]
 	_bg.tint = wd["tint"]
+	_bg.snow = wd["terrain"] == "snow"
 	_title.text = wd["name"]
 	var lv: Array = wd["levels"]
 	_sub.text = "%s   ·   Yıldız %d/%d" % [wd["story"], Game.world_stars(i), _star_count(i)]

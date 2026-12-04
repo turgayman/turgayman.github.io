@@ -22,6 +22,7 @@ func _ready() -> void:
 	_bg.scene = wd["bg"]
 	_bg.ground = wd["ground"]
 	_bg.tint = wd["tint"]
+	_bg.snow = wd["terrain"] == "snow"
 	bl.add_child(_bg)
 	var ui := CanvasLayer.new()
 	add_child(ui)
