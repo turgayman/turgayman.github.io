@@ -105,6 +105,17 @@ jobs:
         with:
           name: android-apk
           path: stick-kungfu-fight/build/android
+      - name: Publish APK as a phone download (GitHub release)
+        if: steps.android.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=stick-kungfu-fight-apk
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Stick Kung Fu Fight - Android APK" \
+              --notes "Telefonda bu sayfadan StickKungFuFight.apk dosyasini indirip kurun (bilinmeyen kaynaklara izin verin)."
+          fi
+          gh release upload "$TAG" build/android/StickKungFuFight.apk --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: windows

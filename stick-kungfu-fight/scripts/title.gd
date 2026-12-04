@@ -27,8 +27,6 @@ var first_btn: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	size = get_viewport_rect().size
-	get_viewport().size_changed.connect(_fit)
 	font = ThemeDB.fallback_font
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -134,7 +132,3 @@ func _draw_fighter_at(pos: Vector2, pose: Dictionary, facing: float, col: Color,
 	draw_rect(Rect2(-14.0, -1.0, 28.0, 3.0), Color(0, 0, 0, 0.35))
 	Poses.draw_stickman(self, pose, facing, 1.6, col, 3.0, band, time)
 	draw_set_transform(Vector2.ZERO)
-
-
-func _fit() -> void:
-	size = get_viewport_rect().size
