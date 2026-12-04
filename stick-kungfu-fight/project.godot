@@ -8,7 +8,7 @@ config_version=5
 config/name="Stick Kung Fu Fight"
 config/description="Retro stickman kung fu beat'em up with combos and stage bosses."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.3", "GL Compatibility")
+config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 config/quit_on_go_back=false
 

@@ -12,7 +12,7 @@ Godot 4 ile yazılmış, retro tarzda bir 2D stickman kung fu dövüş oyunu. B�
 
 ## Projeyi açma
 
-1. **Godot 4.3 veya daha yeni** bir sürüm kur (bilgisayarda godotengine.org'dan, Android'de Play Store'daki *Godot Editor* uygulamasından).
+1. **Godot 4.7** (veya daha yeni) bir sürüm kur (bilgisayarda godotengine.org'dan, Android'de Play Store'daki *Godot Editor* uygulamasından).
 2. Godot'yu aç: **Import**'a bas ve bu klasördeki `project.godot` dosyasını seç (bazı sürümlerde zip dosyasını doğrudan da seçebilirsin).
 3. Oyunu başlatmak için **F5** tuşuna ya da ▶ düğmesine bas.
 
