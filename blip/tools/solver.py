@@ -145,13 +145,13 @@ class World:
                 ox, oy = cx * T, cy * T
                 hb = None
                 if c == "^":
-                    hb = (ox + 6, oy + 38, 52, 26)
+                    hb = (ox + 10, oy + 40, 44, 24)
                 elif c == "v":
-                    hb = (ox + 6, oy, 52, 26)
+                    hb = (ox + 10, oy, 44, 24)
                 elif c == ">":
-                    hb = (ox, oy + 6, 26, 52)
+                    hb = (ox, oy + 10, 24, 44)
                 elif c == "<":
-                    hb = (ox + 38, oy + 6, 26, 52)
+                    hb = (ox + 40, oy + 10, 24, 44)
                 elif c == "L":
                     top = self.cell(cx, cy - 1) != "L"
                     hb = (ox, oy + (22 if top else 0), 64, 42 if top else 64)

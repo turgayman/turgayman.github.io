@@ -99,6 +99,13 @@ func splat(pos: Vector2, v: Vector2) -> void:
 	ring(pos, Color(1, 1, 1, 0.9), 110.0)
 
 
+## Blip's body pops up, spins and falls off screen, so a death is impossible to miss.
+func corpse(pos: Vector2, tex: Texture2D, facing: float) -> void:
+	_add({"k": "corpse", "p": pos, "v": Vector2(-facing * 160.0, -950.0), "life": 1.3, "r": 0.0,
+		"rot": 0.0, "w": -facing * 9.0, "tex": tex, "g": 2600.0, "c": Color.WHITE, "f": facing})
+	_add({"k": "flash", "p": pos, "v": Vector2.ZERO, "life": 0.22, "r": 70.0, "c": Color(1, 1, 1)})
+
+
 func _stick(pos: Vector2, r: float) -> void:
 	if decals == null:
 		return
@@ -161,6 +168,14 @@ func _draw() -> void:
 				draw_circle(p, gr + 2.0, GOO_DARK)
 				draw_circle(p, gr, c)
 				draw_circle(p + Vector2(-gr * 0.3, -gr * 0.3), gr * 0.35, Color(1, 1, 1, 0.5))
+			"corpse":
+				var cf: float = d["f"]
+				draw_set_transform(p, d["rot"], Vector2(0.62 * cf, 0.62))
+				var blink := 0.55 if int(d["age"] * 20.0) % 2 == 0 and d["age"] < 0.2 else 1.0
+				draw_texture(d["tex"], Vector2(-64, -80), Color(1, blink, blink, 1.0 - k * k * 0.3))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"flash":
+				draw_circle(p, d["r"] * (0.6 + k * 0.6), Color(1, 1, 1, 0.85 * (1.0 - k)))
 			"chunk":
 				draw_set_transform(p, d["rot"], Vector2.ONE)
 				draw_texture_rect_region(d["tex"], Rect2(-10, -10, 20, 20), d["src"], Color(1, 1, 1, 1.0 - k * k))

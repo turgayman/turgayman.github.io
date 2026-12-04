@@ -98,6 +98,10 @@ func spawn(at: Vector2) -> void:
 	queue_redraw()
 
 
+func skin() -> String:
+	return _skin
+
+
 func rect() -> Rect2:
 	return Rect2(position.x - HW, position.y - HH, HW * 2.0, HH * 2.0)
 

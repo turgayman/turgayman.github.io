@@ -81,7 +81,7 @@ func _run() -> void:
 		await _wait(0.1)
 		await _wait(0.7)
 	d.player.position = Vector2(13.5 * 64.0, 10.0 * 64.0)
-	await _wait(0.12)
+	await _wait(0.18)
 	await _shot("death")
 	await _wait(0.8)
 	await _shot("respawn_stains")

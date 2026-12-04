@@ -342,13 +342,13 @@ func hazard_at(r: Rect2) -> bool:
 			var hb := Rect2()
 			var o := Vector2(cx * T, cy * T)
 			if k == TL.SPIKE_U:
-				hb = Rect2(o + Vector2(6, 38), Vector2(52, 26))
+				hb = Rect2(o + Vector2(10, 40), Vector2(44, 24))
 			elif k == TL.SPIKE_D:
-				hb = Rect2(o + Vector2(6, 0), Vector2(52, 26))
+				hb = Rect2(o + Vector2(10, 0), Vector2(44, 24))
 			elif k == TL.SPIKE_R:
-				hb = Rect2(o + Vector2(0, 6), Vector2(26, 52))
+				hb = Rect2(o + Vector2(0, 10), Vector2(24, 44))
 			elif k == TL.SPIKE_L:
-				hb = Rect2(o + Vector2(38, 6), Vector2(26, 52))
+				hb = Rect2(o + Vector2(40, 10), Vector2(24, 44))
 			elif k == TL.LAVA:
 				var top: bool = cell(cx, cy - 1) != TL.LAVA
 				hb = Rect2(o + Vector2(0, 22 if top else 0), Vector2(64, 42 if top else 64))
@@ -489,11 +489,12 @@ func player_died() -> void:
 	player.queue_redraw()
 	_attempts.append([player.rec_pos, player.rec_frame, true])
 	fx.splat(player.position, player.vel)
+	fx.corpse(player.position, Game.tex("chars/character_%s_hit" % player.skin()), player.facing)
 	Sfx.play("death", -1.0, 1.0, 0.08)
 	Sfx.play("splat", -3.0, 0.9, 0.1)
 	_hitstop = 0.05
 	_shake = 14.0
-	_dead_t = 0.55
+	_dead_t = 0.75
 	hud.on_death()
 	Input.start_joy_vibration(0, 0.6, 0.9, 0.18)
 

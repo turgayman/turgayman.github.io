@@ -1,6 +1,8 @@
 extends CanvasLayer
-## On-screen controls for phones: the left part of the screen is a left/right pad (slide your
-## thumb, no need to hit exact buttons), the right part is one big jump area. Multi-touch.
+## On-screen controls for phones. The screen is split into big invisible zones, so there is no
+## button to aim at: the first quarter moves left, the second quarter moves right (slide across
+## to turn), the right half jumps. Drag down to duck. The drawn icons are small hints at the
+## very bottom edge so they never cover Blip. Multi-touch.
 
 const UI = preload("res://scripts/ui.gd")
 
@@ -11,6 +13,7 @@ var _dir := 0
 var _down := false
 var _jump := false
 var _jump_flash := 0.0
+var _hint_t := 3.5  # zone labels shown at the start of a level
 
 
 func _ready() -> void:
@@ -27,14 +30,21 @@ func _exit_tree() -> void:
 	_apply(0, false, false)
 
 
-func _pad_center() -> Vector2:
-	var vs := _c.size
-	return Vector2(minf(250.0, vs.x * 0.2), vs.y - 130.0)
+func _split() -> float:
+	return _c.size.x * 0.22
+
+
+func _left_icon() -> Vector2:
+	return Vector2(_split() * 0.5, _c.size.y - 58.0)
+
+
+func _right_icon() -> Vector2:
+	return Vector2(_split() * 1.5, _c.size.y - 58.0)
 
 
 func _jump_center() -> Vector2:
 	var vs := _c.size
-	return Vector2(vs.x - 170.0, vs.y - 140.0)
+	return Vector2(vs.x - 120.0, vs.y - 66.0)
 
 
 func _input(e: InputEvent) -> void:
@@ -49,7 +59,7 @@ func _input(e: InputEvent) -> void:
 			if e.position.y < 110.0:
 				return  # top bar belongs to the HUD
 			var zone := "move" if e.position.x < vs.x * 0.45 else "jump"
-			_touches[e.index] = {"zone": zone, "pos": e.position}
+			_touches[e.index] = {"zone": zone, "pos": e.position, "start": e.position}
 		else:
 			_touches.erase(e.index)
 	else:
@@ -62,17 +72,14 @@ func _refresh() -> void:
 	var dir := 0
 	var down := false
 	var jump := false
-	var pc := _pad_center()
+	var split := _split()
 	for k in _touches:
 		var t: Dictionary = _touches[k]
 		var p: Vector2 = t["pos"]
 		if t["zone"] == "move":
-			var dx := p.x - pc.x
-			if dx < -22.0:
-				dir = -1
-			elif dx > 22.0:
-				dir = 1
-			if p.y - pc.y > 70.0:
+			dir = -1 if p.x < split else 1
+			var st: Vector2 = t["start"]
+			if p.y - st.y > 70.0:
 				down = true
 		else:
 			jump = true
@@ -108,28 +115,45 @@ func _apply(dir: int, down: bool, jump: bool) -> void:
 
 func _process(dt: float) -> void:
 	_jump_flash = maxf(0.0, _jump_flash - dt * 5.0)
+	_hint_t = maxf(0.0, _hint_t - dt)
 	if visible:
 		_c.queue_redraw()
 
 
 func _arrow(c: Vector2, dir: float, on: bool) -> void:
-	var r := 62.0
-	_c.draw_circle(c + Vector2(0, 5), r, Color(UI.INK, 0.18))
-	_c.draw_circle(c, r, Color(UI.INK, 0.28))
-	_c.draw_circle(c, r - 5.0, Color(1, 1, 1, 0.5 if on else 0.2))
-	var s := 24.0
+	var r := 40.0
+	_c.draw_circle(c, r, Color(UI.INK, 0.32 if on else 0.16))
+	_c.draw_arc(c, r, 0.0, TAU, 32, Color(1, 1, 1, 0.55 if on else 0.3), 3.0, true)
+	var s := 15.0
 	var pts := PackedVector2Array([c + Vector2(dir * s, 0), c + Vector2(-dir * s * 0.6, -s), c + Vector2(-dir * s * 0.6, s)])
-	_c.draw_colored_polygon(pts, Color(UI.INK, 0.75))
+	_c.draw_colored_polygon(pts, Color(1, 1, 1, 0.85 if on else 0.5))
 
 
 func _draw_pad() -> void:
-	var pc := _pad_center()
-	_arrow(pc + Vector2(-84, 0), -1.0, _dir == -1)
-	_arrow(pc + Vector2(84, 0), 1.0, _dir == 1)
+	if _hint_t > 0.0:
+		var a := clampf(_hint_t / 0.8, 0.0, 1.0)
+		var vs := _c.size
+		var top := 120.0
+		var zones := [[0.0, _split(), "SOLA"], [_split(), vs.x * 0.45, "SAĞA"], [vs.x * 0.45, vs.x, "ZIPLA"]]
+		for z in zones:
+			var x0: float = z[0]
+			var x1: float = z[1]
+			_c.draw_rect(Rect2(x0 + 4.0, top, x1 - x0 - 8.0, vs.y - top - 4.0), Color(1, 1, 1, 0.07 * a))
+			_c.draw_rect(Rect2(x0 + 4.0, top, x1 - x0 - 8.0, vs.y - top - 4.0), Color(1, 1, 1, 0.35 * a), false, 3.0)
+			var f: Font = Game.font_title
+			var txt: String = z[2]
+			var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
+			var pos := Vector2((x0 + x1) * 0.5 - sz.x * 0.5, vs.y * 0.62)
+			_c.draw_string_outline(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 10, Color(UI.INK, 0.8 * a))
+			_c.draw_string(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 1, 1, a))
+	_arrow(_left_icon(), -1.0, _dir == -1)
+	_arrow(_right_icon(), 1.0, _dir == 1)
+	# a thin hint where left turns into right
+	var sx := _split()
+	_c.draw_line(Vector2(sx, _c.size.y - 92.0), Vector2(sx, _c.size.y - 24.0), Color(1, 1, 1, 0.18), 2.0)
 	var jc := _jump_center()
-	var r := 84.0 + _jump_flash * 8.0
-	_c.draw_circle(jc + Vector2(0, 6), r, Color(UI.INK, 0.18))
-	_c.draw_circle(jc, r, Color(UI.INK, 0.28))
-	_c.draw_circle(jc, r - 6.0, Color(UI.GREEN, 0.65 if _jump else 0.3))
-	var s := 26.0
-	_c.draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -s - 4), jc + Vector2(s, s * 0.5), jc + Vector2(-s, s * 0.5)]), Color(1, 1, 1, 0.9))
+	var r := 50.0 + _jump_flash * 6.0
+	_c.draw_circle(jc, r, Color(UI.GREEN, 0.55 if _jump else 0.22))
+	_c.draw_arc(jc, r, 0.0, TAU, 40, Color(1, 1, 1, 0.6 if _jump else 0.32), 3.0, true)
+	var s := 17.0
+	_c.draw_colored_polygon(PackedVector2Array([jc + Vector2(0, -s - 3), jc + Vector2(s, s * 0.5), jc + Vector2(-s, s * 0.5)]), Color(1, 1, 1, 0.9 if _jump else 0.55))
