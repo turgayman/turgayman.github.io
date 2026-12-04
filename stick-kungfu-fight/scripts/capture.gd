@@ -55,7 +55,10 @@ func _run() -> void:
 		await _shot("s%d_d_fight" % stage)
 		autoplay = false
 		_start(stage, true)
+		await _wait(1.8)
+		Input.action_press("right")
 		await _wait_phase("boss_intro", 10.0)
+		Input.action_release("right")
 		await _wait(0.9)
 		await _shot("s%d_e_boss_intro" % stage)
 		await _wait_phase("boss", 6.0)
