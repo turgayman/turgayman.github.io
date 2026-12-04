@@ -855,9 +855,10 @@ func _ruins_back() -> void:
 	_grad(Color(0.015, 0.02, 0.045), Color(0.2, 0.27, 0.34), 0.0, gy * 0.82)
 	_grad(Color(0.2, 0.27, 0.34), Color(0.13, 0.18, 0.24), gy * 0.82, gy + 2.0, 12)
 	var moon := Vector2(vs.x * 0.68 - _cam().x * 0.01, gy * 0.27)
-	draw_circle(moon, 30.0, Color(0.86, 0.9, 0.92))
-	draw_circle(moon + Vector2(-8.0, -5.0), 6.0, Color(0.78, 0.83, 0.86))
-	draw_circle(moon + Vector2(9.0, 7.0), 4.0, Color(0.8, 0.85, 0.88))
+	draw_circle(moon, 30.0, Color(0.62, 0.68, 0.73))
+	draw_circle(moon + Vector2(-8.0, -5.0), 6.0, Color(0.54, 0.6, 0.66))
+	draw_circle(moon + Vector2(9.0, 7.0), 4.0, Color(0.56, 0.62, 0.68))
+	draw_circle(moon + Vector2(3.0, -12.0), 3.0, Color(0.55, 0.61, 0.67))
 	# far spires
 	var r := _range(0.08, 70.0)
 	for i in range(r.x, r.y):
@@ -914,7 +915,7 @@ func _ruins_back_add() -> void:
 	var gy := _gy()
 	var moon := Vector2(vs.x * 0.68 - _cam().x * 0.01, gy * 0.27)
 	for k in 5:
-		add_node.draw_circle(moon, 36.0 + float(k) * 16.0, Color(0.5, 0.65, 0.8, 0.05))
+		add_node.draw_circle(moon, 36.0 + float(k) * 16.0, Color(0.5, 0.65, 0.8, 0.035))
 	# light shafts
 	for k in 4:
 		var bx := fposmod(float(k) * 170.0 - _cam().x * 0.3, vs.x + 240.0) - 120.0
