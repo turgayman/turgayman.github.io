@@ -40,12 +40,12 @@ func _process(delta: float) -> void:
 
 func _h(i: int, s: int) -> float:
 	var v := sin(float(i) * 12.9898 + float(s) * 78.233) * 43758.5453
-	return v - floor(v)
+	return v - floorf(v)
 
 
 func _n1(x: float, s: int) -> float:
-	var i := int(floor(x))
-	var f := x - floor(x)
+	var i := int(floorf(x))
+	var f := x - floorf(x)
 	f = f * f * (3.0 - 2.0 * f)
 	return lerpf(_h(i, s), _h(i + 1, s), f)
 
@@ -79,7 +79,7 @@ func _sx(world_x: float, factor: float) -> float:
 func _range(factor: float, spacing: float) -> Vector2i:
 	var c := _cam().x * factor
 	var hw := _vs().x * 0.5
-	return Vector2i(int(floor((c - hw) / spacing)) - 2, int(ceil((c + hw) / spacing)) + 2)
+	return Vector2i(int(floorf((c - hw) / spacing)) - 2, int(ceilf((c + hw) / spacing)) + 2)
 
 
 func _grad(top: Color, bot: Color, y0: float, y1: float, bands: int = 48) -> void:
