@@ -66,6 +66,8 @@ var shake := 0.0
 var cam_x := 0.0
 var rng := RandomNumberGenerator.new()
 var _last_us := 0
+var bound_l := 0.0
+var bound_r := 0.0
 
 
 func _ready() -> void:
@@ -155,6 +157,9 @@ func _build_world() -> void:
 	_add_static(Rect2(length, ground_y - 600.0, 40.0, 600.0), false)
 	for p in data["platforms"]:
 		_add_static(Rect2(float(p[0]), ground_y - float(p[1]), float(p[2]), 6.0), true)
+	# solid pillars (wall jump spots)
+	for w in data.get("walls", []):
+		_add_static(Rect2(float(w[0]), ground_y - float(w[1]), float(w[2]), float(w[1])), false)
 
 
 func _add_static(r: Rect2, one_way: bool) -> void:
@@ -224,6 +229,8 @@ func _physics_process(_delta: float) -> void:
 	if locked:
 		left = maxf(left, lock_center - hw + 6.0)
 		right = minf(right, lock_center + hw - 6.0)
+	bound_l = left
+	bound_r = right
 	if player != null and is_instance_valid(player):
 		player.position.x = clampf(player.position.x, left, right)
 	for e in enemies:
@@ -459,7 +466,7 @@ func on_boss_rage(b) -> void:
 	match style:
 		"ink":
 			fx.burst("splash", c, 10, Vector2.UP, PI, Vector2(60, 200), Vector2(0.5, 0.9), Vector2(4, 9), Color(0.7, 0.05, 0.05), 300.0, 2.0)
-		"neon":
+		"neon", "shadow":
 			fx_add.emit("ring", c, Vector2.ZERO, 0.6, 90.0, Color(1.0, 0.2, 0.3))
 			fx_add.burst("ember", c, 40, Vector2.UP, PI, Vector2(60, 260), Vector2(0.5, 1.2), Vector2(1.5, 3.0), Color(1.0, 0.3, 0.2), -40.0, 1.5)
 		_:
@@ -482,7 +489,7 @@ func on_super(f) -> void:
 		"ink":
 			fx.emit("ring", c, Vector2.ZERO, 0.6, 60.0, INK_COL)
 			fx.burst("splash", c, 8, Vector2.UP, PI, Vector2(40, 140), Vector2(0.5, 0.9), Vector2(3, 6), INK_COL, 200.0, 2.0)
-		"neon":
+		"neon", "shadow":
 			fx_add.emit("ring", c, Vector2.ZERO, 0.7, 80.0, Color(0.4, 0.95, 1.0))
 			fx_add.burst("streak", c, 30, Vector2.UP, PI, Vector2(150, 380), Vector2(0.3, 0.6), Vector2(6, 12), Color(0.4, 0.95, 1.0), 0.0, 3.0)
 		_:
@@ -500,6 +507,16 @@ func _on_quit() -> void:
 
 
 # ------------------------------------------------------------ combat services
+
+## -1 / 1 when the fighter is pressed against the left / right edge of the playable area.
+func bound_side(f) -> float:
+	var x: float = f.position.x
+	if x <= bound_l + 0.5:
+		return -1.0
+	if x >= bound_r - 0.5:
+		return 1.0
+	return 0.0
+
 
 func get_targets_for_team(team: int) -> Array:
 	if team == 0:
@@ -529,6 +546,18 @@ func on_hit(attacker, _target, a: Dictionary, res: int, pos: Vector2) -> void:
 	if attacker != null and is_instance_valid(attacker):
 		team = attacker.team
 		dir = attacker.facing
+	if res == 3:
+		_parry_fx(pos)
+		Sfx.play("block")
+		Sfx.play("hit_heavy")
+		hitstop(0.14)
+		slowmo_left = 0.4
+		zoom_kick = maxf(zoom_kick, 0.09)
+		post.do_flash(0.35, Color(1, 1, 1))
+		hud.show_message("PARRY!", 0.7, "", Color(0.6, 0.95, 1.0))
+		if attacker != null and is_instance_valid(attacker) and not a.get("projectile", false):
+			attacker.parried(attacker.facing * -1.0)
+		return
 	if res == 0:
 		_block_fx(pos, dir)
 		Sfx.play("block")
@@ -549,6 +578,16 @@ func _hit_fx(pos: Vector2, dir: float, team: int, dmg: float, heavy: bool) -> vo
 	var fwd := Vector2(dir, 0.0)
 	var n := int(6 + dmg * 0.8)
 	match style:
+		"shadow":
+			# white slash line across the hit, dark void splatter, pale shards
+			var ang := randf_range(-0.6, 0.6) + (0.0 if dir > 0.0 else PI)
+			fx_add.emit_arc(pos, 18.0 + dmg, ang, dir, Color(1, 1, 1), 0.16, true)
+			fx_add.emit("ring", pos, Vector2.ZERO, 0.25, 12.0 + dmg, Color(0.75, 0.9, 1.0, 0.8))
+			fx_add.burst("streak", pos, n, fwd, 1.1, Vector2(180, 420), Vector2(0.12, 0.3), Vector2(6, 11), Color(0.9, 0.95, 1.0), 0.0, 6.0)
+			fx.burst("blob", pos, n, fwd, 0.9, Vector2(60, 220), Vector2(0.3, 0.7), Vector2(1.0, 2.4), Color(0.02, 0.02, 0.04), 450.0, 2.0)
+			if heavy:
+				fx_add.burst("shard", pos, 8, fwd, 1.2, Vector2(120, 300), Vector2(0.3, 0.6), Vector2(2, 4), Color(1.0, 0.75, 0.4), 300.0, 1.0)
+				post.do_aberration(0.5)
 		"ink":
 			fx.emit("splash", pos, Vector2.ZERO, 0.35, 5.0 + dmg * 0.4, INK_COL)
 			fx.burst("blob", pos, n, fwd, 0.9, Vector2(80, 240), Vector2(0.3, 0.7), Vector2(1.0, 2.6), INK_COL, 500.0, 2.0)
@@ -573,12 +612,24 @@ func _hit_fx(pos: Vector2, dir: float, team: int, dmg: float, heavy: bool) -> vo
 				fx.emit("ring", pos, Vector2.ZERO, 0.25, 22.0, Color(1.0, 0.9, 0.3))
 
 
+func _parry_fx(pos: Vector2) -> void:
+	var col := Color(0.6, 0.95, 1.0)
+	if style == "ink":
+		fx.emit("ring", pos, Vector2.ZERO, 0.4, 34.0, INK_COL)
+		fx.burst("streak", pos, 12, Vector2.UP, PI, Vector2(150, 320), Vector2(0.15, 0.3), Vector2(6, 10), INK_COL, 0.0, 6.0)
+		return
+	fx_add.emit("ring", pos, Vector2.ZERO, 0.4, 36.0, col)
+	fx_add.emit("ring", pos, Vector2.ZERO, 0.25, 18.0, Color(1, 1, 1))
+	fx_add.emit("star", pos, Vector2.ZERO, 0.2, 16.0, Color(1, 1, 1))
+	fx_add.burst("streak", pos, 16, Vector2.UP, PI, Vector2(180, 380), Vector2(0.15, 0.3), Vector2(6, 11), col, 0.0, 6.0)
+
+
 func _block_fx(pos: Vector2, dir: float) -> void:
 	match style:
 		"ink":
 			fx.emit("ring", pos, Vector2.ZERO, 0.25, 14.0, Color(0.35, 0.33, 0.3))
 			fx.burst("streak", pos, 5, Vector2(-dir, -0.3), 0.8, Vector2(80, 180), Vector2(0.12, 0.2), Vector2(4, 6), Color(0.3, 0.28, 0.26), 0.0, 6.0)
-		"neon":
+		"neon", "shadow":
 			fx_add.emit("ring", pos, Vector2.ZERO, 0.25, 14.0, Color(0.3, 0.5, 1.0))
 			fx_add.burst("streak", pos, 6, Vector2(-dir, -0.3), 0.8, Vector2(100, 220), Vector2(0.12, 0.25), Vector2(4, 7), Color(0.4, 0.6, 1.0), 0.0, 6.0)
 		_:
@@ -589,6 +640,11 @@ func _death_burst(e) -> void:
 	var c: Vector2 = e.global_position + Vector2(0, -24.0 * float(e.body_scale))
 	var big := 1.6 if e == boss else 1.0
 	match style:
+		"shadow":
+			var col: Color = e.neon_color
+			fx.burst("smoke", c, int(14 * big), Vector2.UP, PI, Vector2(20, 90), Vector2(0.7, 1.4), Vector2(4, 9), Color(0.01, 0.01, 0.03, 0.8), -30.0, 2.0)
+			fx_add.burst("ember", c, int(24 * big), Vector2.UP, PI, Vector2(30, 140), Vector2(0.6, 1.5), Vector2(1, 2.2), col, -60.0, 1.0)
+			fx_add.emit("ring", c, Vector2.ZERO, 0.45, 30.0 * big, Color(col, 0.7))
 		"ink":
 			fx.burst("smoke", c, int(10 * big), Vector2.UP, PI, Vector2(20, 80), Vector2(0.6, 1.2), Vector2(4, 9), Color(INK_COL, 0.6), -20.0, 2.0)
 			fx.burst("blob", c, int(10 * big), Vector2.UP, PI, Vector2(60, 220), Vector2(0.4, 0.9), Vector2(1.2, 3.0), INK_COL, 500.0, 1.5)
@@ -602,9 +658,28 @@ func _death_burst(e) -> void:
 			fx.burst("smoke", c, int(6 * big), Vector2.UP, PI, Vector2(20, 60), Vector2(0.4, 0.8), Vector2(3, 6), Color(1, 1, 1, 0.6), -20.0, 2.0)
 
 
+## Shadow style: a pale crescent swing for every attack.
+func slash_fx(f, a: Dictionary) -> void:
+	var box: Rect2 = f.world_rect(a["box"])
+	var c := box.get_center()
+	var rot := 0.0 if f.facing > 0.0 else PI
+	var nm := str(f.attack_name)
+	if nm == "uppercut" or nm == "hundred_end":
+		rot = -PI * 0.5 + (0.35 if f.facing > 0.0 else -0.35)
+	elif nm == "pogo":
+		rot = PI * 0.5
+	elif nm == "sweep":
+		rot += 0.5 if f.facing > 0.0 else -0.5
+	var r := maxf(box.size.x, box.size.y) * 0.75 + 6.0
+	var col := Color(0.92, 0.96, 1.0, 0.85) if f.team == 0 else Color(f.neon_color, 0.7)
+	fx_add.emit_arc(c - Vector2.from_angle(rot) * r * 0.55, r, rot, f.facing, col, 0.14, a.get("launch", false))
+
+
 func dust_fx(pos: Vector2, amount: float = 1.0) -> void:
 	var n := int(5 * amount) + 2
 	match style:
+		"shadow":
+			fx.burst("smoke", pos, n, Vector2.UP, 1.3, Vector2(20, 70), Vector2(0.35, 0.7), Vector2(2.5, 5.0), Color(0.55, 0.65, 0.75, 0.35), -10.0, 3.0)
 		"ink":
 			fx.burst("smoke", pos, n, Vector2.UP, 1.3, Vector2(20, 70), Vector2(0.3, 0.6), Vector2(2.5, 5.0), Color(0.25, 0.22, 0.2, 0.5), -10.0, 3.0)
 		"neon":
@@ -703,6 +778,10 @@ func _update_weather(delta: float) -> void:
 		if rng.randf() < 0.6:
 			var x := camera.position.x + rng.randf_range(-_half_w(), _half_w())
 			fx_add.burst("dot", Vector2(x, ground_y), 2, Vector2.UP, 0.8, Vector2(30, 70), Vector2(0.15, 0.3), Vector2(0.6, 1.0), Color(0.6, 0.8, 1.0, 0.6), 300.0)
+	elif deco == "ruins":
+		if rng.randf() < 0.3:
+			var x3 := camera.position.x + rng.randf_range(-_half_w(), _half_w())
+			fx_add.emit("dot", Vector2(x3, ground_y - rng.randf_range(10.0, 120.0)), Vector2(rng.randf_range(-6, 6), rng.randf_range(-14, -4)), rng.randf_range(1.5, 3.0), rng.randf_range(0.6, 1.1), Color(0.65, 0.85, 1.0, 0.7))
 	elif deco == "palace":
 		if rng.randf() < 0.25:
 			var x2 := camera.position.x + rng.randf_range(-_half_w(), _half_w())

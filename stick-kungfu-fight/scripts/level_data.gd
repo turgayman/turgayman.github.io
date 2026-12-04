@@ -2,7 +2,7 @@ extends RefCounted
 ## Enemy types, bosses and stage layouts.
 ## Platforms: [x, height above ground, width]. Waves start when the player reaches x.
 
-const STAGE_COUNT := 5
+const STAGE_COUNT := 6
 
 const ENEMIES = {
 	"grunt": {"kind": "grunt", "neon": Color(0.75, 0.55, 1.0), "hp": 30.0, "speed": 55.0, "color": Color(0.6, 0.6, 0.66),
@@ -122,6 +122,29 @@ const STAGES = [
 			"specials": ["chi", "palm", "dash", "hundred"], "aggr": 0.7, "react": 0.25, "block": 0.4,
 			"range": 26.0, "burst": 6, "dmg": 1.2, "kbres": 0.5, "stunmult": 0.55, "summon": true,
 			"score": 10000},
+	},
+	{
+		"name": "MOONLIT RUINS",
+		"length": 2400.0,
+		"theme": {"sky_top": Color(0.02, 0.03, 0.06), "sky_bottom": Color(0.2, 0.27, 0.34),
+			"sun": Color(0.86, 0.9, 0.92), "far": Color(0.2, 0.26, 0.33), "mid": Color(0.11, 0.15, 0.2),
+			"ground": Color(0.04, 0.05, 0.07), "ground_line": Color(0.45, 0.55, 0.65),
+			"platform": Color(0.06, 0.07, 0.1), "deco": "ruins", "stars": false}, "style": "shadow",
+		"platforms": [[455.0, 38.0, 46.0], [700.0, 50.0, 60.0], [1010.0, 38.0, 46.0], [1250.0, 50.0, 70.0],
+			[1560.0, 38.0, 46.0], [1980.0, 50.0, 80.0], [2080.0, 95.0, 60.0]],
+		"walls": [[520.0, 80.0, 22.0], [1075.0, 80.0, 22.0], [1625.0, 80.0, 22.0]],
+		"waves": [
+			{"x": 250.0, "enemies": ["ninja", "grunt", "ninja"], "max": 3},
+			{"x": 800.0, "enemies": ["heavy", "ninja", "brawler"], "max": 3},
+			{"x": 1350.0, "enemies": ["ninja", "ninja", "heavy", "ninja"], "max": 3},
+			{"x": 1900.0, "enemies": ["heavy", "brawler", "ninja", "ninja", "heavy"], "max": 3},
+		],
+		"boss": {"name": "THE VEILED WRAITH", "kind": "boss", "neon": Color(1.0, 0.72, 0.35), "hp": 500.0, "scale": 1.3, "speed": 115.0,
+			"color": Color(0.75, 0.8, 0.9), "band": Color(0.88, 0.9, 0.96),
+			"moves": [["jab", "cross", "uppercut"], ["kick", "round"], ["airkick"], ["sweep"], ["jab", "kick", "palm"]],
+			"specials": ["chi", "palm", "dash", "hundred"], "aggr": 0.72, "react": 0.22, "block": 0.45,
+			"range": 26.0, "burst": 6, "dmg": 1.25, "kbres": 0.5, "stunmult": 0.55, "summon": true, "jumpy": 0.35,
+			"score": 12000},
 	},
 ]
 

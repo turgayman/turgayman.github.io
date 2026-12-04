@@ -201,6 +201,18 @@ func _draw_stage_card(vs: Vector2) -> void:
 				flick = 0.25
 			UI.text(canvas, font, Vector2(0, y + 6.0), card_title, 26, Color(1, 1, 1, a * flick), "neon", HORIZONTAL_ALIGNMENT_CENTER, vs.x, c1)
 			UI.text(canvas, font, Vector2(0, y + 30.0), card_sub, 12, Color(1, 1, 1, a), "neon", HORIZONTAL_ALIGNMENT_CENTER, vs.x, c2)
+		"shadow":
+			var hw2 := vs.x * 0.3 * grow
+			for ly in [y - 26.0, y + 20.0]:
+				canvas.draw_line(Vector2(vs.x * 0.5 - hw2, ly), Vector2(vs.x * 0.5 + hw2, ly), Color(UI.SILVER, 0.75 * a), 1.0)
+				var dc := Vector2(vs.x * 0.5, ly)
+				canvas.draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -3.5), dc + Vector2(3.5, 0), dc + Vector2(0, 3.5), dc + Vector2(-3.5, 0)]), Color(UI.SILVER, a))
+				for side in [-1.0, 1.0]:
+					var ec := Vector2(vs.x * 0.5 + side * hw2, ly)
+					canvas.draw_circle(ec, 1.5, Color(UI.SILVER, a))
+			var ta := a * clampf(t / 0.7, 0.0, 1.0)
+			UI.text(canvas, font, Vector2(0, y + 4.0), card_title, 24, Color(0.93, 0.96, 1.0, ta), "shadow", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+			UI.text(canvas, font, Vector2(0, y + 38.0), card_sub, 12, Color(UI.SILVER, ta), "shadow", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 		_:
 			var off := (1.0 - grow) * -vs.x
 			var r := Rect2(vs.x * 0.2 + off, y - 28.0, vs.x * 0.6, 54.0)
@@ -238,6 +250,13 @@ func _draw_boss_card(vs: Vector2) -> void:
 				var k1 := float(i + 1) / float(n)
 				var w := band_h + _hash(i + 7) * 8.0
 				Style.brush(canvas, Vector2(off + vs.x * k0, band_y + k0 * -10.0), Vector2(off + vs.x * k1, band_y + k1 * -10.0), w, w, Color(UI.INK, 0.92 * a))
+		"shadow":
+			var r2 := Rect2(off, band_y - band_h * 0.5, vs.x, band_h)
+			for k in 8:
+				var kk := float(k) / 7.0
+				canvas.draw_rect(Rect2(r2.position.x, r2.position.y + band_h * kk * 0.875, vs.x, band_h / 8.0 + 0.5), Color(0.0, 0.01, 0.04, (0.55 + 0.35 * (1.0 - absf(kk - 0.5) * 2.0)) * a))
+			canvas.draw_line(r2.position, Vector2(r2.end.x, r2.position.y), Color(UI.SILVER, 0.8 * a), 1.0)
+			canvas.draw_line(Vector2(r2.position.x, r2.end.y), r2.end, Color(UI.SILVER, 0.8 * a), 1.0)
 		"neon":
 			var c: Color = b.neon_color
 			var pts := PackedVector2Array([Vector2(off, band_y - band_h * 0.5 + 6.0), Vector2(off + vs.x, band_y - band_h * 0.5 - 6.0),
@@ -259,7 +278,7 @@ func _draw_boss_card(vs: Vector2) -> void:
 	var pose: Dictionary = Poses.get_pose("idle")
 	var fpos := Vector2(off + vs.x * 0.78, band_y + band_h * 0.5 + 4.0)
 	canvas.draw_set_transform(fpos)
-	Style.draw_fighter(canvas, pose, -1.0, 2.6, style, body, accent, time, a, false)
+	Style.draw_fighter(canvas, pose, -1.0, 2.6, style, body, accent, time, a, false, b.neon_color)
 	canvas.draw_set_transform(Vector2.ZERO)
 	# texts
 	var tx := off + vs.x * 0.08
@@ -268,7 +287,7 @@ func _draw_boss_card(vs: Vector2) -> void:
 	if style == "ink":
 		title_col = Color(UI.PAPER, a)
 		sub_col = Color(UI.SEAL.lightened(0.2), a)
-	elif style == "neon":
+	elif style == "neon" or style == "shadow":
 		sub_col = Color(b.neon_color, a)
 	UI.text(canvas, font, Vector2(tx, band_y - 12.0), card_sub, 10, sub_col, "pixel" if style == "ink" else style)
 	UI.text(canvas, font, Vector2(tx, band_y + 14.0), card_title, 26, title_col, "pixel" if style == "ink" else style, HORIZONTAL_ALIGNMENT_LEFT, -1.0, b.neon_color)
@@ -306,6 +325,8 @@ func _draw_cut_backdrop(vs: Vector2) -> void:
 	var r := _cut_rect()
 	var edge := Color(1, 1, 1)
 	match style:
+		"shadow":
+			edge = UI.SILVER
 		"ink":
 			edge = UI.INK
 		"neon":
@@ -324,6 +345,9 @@ func _draw_cut() -> void:
 	var bg: Color
 	var line_col: Color
 	match style:
+		"shadow":
+			bg = Color(0.02, 0.03, 0.07)
+			line_col = Color(0.75, 0.85, 1.0, 0.45)
 		"ink":
 			bg = UI.PAPER
 			line_col = Color(UI.INK, 0.55)
@@ -348,12 +372,14 @@ func _draw_cut() -> void:
 	var target := Vector2(sz.x * 0.26 + (1.0 - _ease_out(cut_t / 0.3)) * -40.0, cy + 6.0)
 	var origin := target - Vector2(head.x * sc, head.y * sc)
 	cut_ctrl.draw_set_transform(origin)
-	Style.draw_fighter(cut_ctrl, pose, 1.0, sc, style, f.body_color(), f.band_color, time, 1.0, false)
+	Style.draw_fighter(cut_ctrl, pose, 1.0, sc, style, f.body_color(), f.band_color, time, 1.0, false, f.neon_color)
 	cut_ctrl.draw_set_transform(Vector2.ZERO)
 	# move name
 	var tx := sz.x * 0.45 + (1.0 - _ease_out((cut_t - 0.1) / 0.25)) * 80.0
 	var col := Color(1.0, 0.85, 0.2)
 	match style:
+		"shadow":
+			col = Color(1.0, 0.72, 0.42)
 		"ink":
 			col = UI.SEAL
 		"neon":
@@ -386,6 +412,8 @@ func _draw_ko(vs: Vector2) -> void:
 					var p := Vector2(vs.x * 0.5, y - 12.0) + Vector2((_hash(i) - 0.5) * 140.0, (_hash(i + 5) - 0.5) * 50.0)
 					canvas.draw_circle(p, (8.0 + _hash(i + 11) * 18.0) * minf(1.0, t * 8.0), Color(UI.SEAL, 0.85 * a))
 			UI.text(canvas, font, Vector2(0, y), "K.O.", int(56.0 * pop), Color(UI.INK, a), "ink", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		"shadow":
+			UI.text(canvas, font, Vector2(0, y), "K.O.", int(56.0 * pop), Color(0.93, 0.96, 1.0, a), "shadow", HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(0.6, 0.8, 1.0))
 		"neon":
 			UI.text(canvas, font, Vector2(0, y), "K.O.", int(56.0 * pop), Color(1.0, 0.85, 0.3, a), "neon", HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(1.0, 0.5, 0.1))
 		_:

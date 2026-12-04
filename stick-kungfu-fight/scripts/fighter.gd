@@ -8,7 +8,7 @@ signal damaged(fighter)
 const Poses = preload("res://scripts/poses.gd")
 const Style = preload("res://scripts/style.gd")
 
-enum S { IDLE, WALK, JUMP, CROUCH, BLOCK, ATTACK, HURT, LAUNCHED, DOWN, GETUP, DASH, DEAD, VICTORY, INTRO }
+enum S { IDLE, WALK, JUMP, CROUCH, BLOCK, ATTACK, HURT, LAUNCHED, DOWN, GETUP, DASH, DEAD, VICTORY, INTRO, WALL }
 
 ## Attack table. Boxes are relative to the feet, facing right, before scaling.
 ## w / h = wind-up / hit pose. chain = which attack follows on punch / kick.
@@ -36,6 +36,9 @@ const ATTACKS = {
 		"chain": {}},
 	"airpunch": {"limb": "hand_f", "w": "jump", "h": "airp_h", "startup": 0.04, "active": 0.12, "recovery": 0.12,
 		"dmg": 6.0, "kb": Vector2(80, -40), "stun": 0.3, "air": true, "box": Rect2(4, -44, 20, 12),
+		"chain": {}},
+	"pogo": {"limb": "foot_f", "w": "jump", "h": "pogo_h", "startup": 0.05, "active": 0.45, "recovery": 0.08,
+		"dmg": 8.0, "kb": Vector2(40, -60), "stun": 0.35, "air": true, "pogo": true, "box": Rect2(-10, -8, 22, 22),
 		"chain": {}},
 	"palm": {"limb": "hand_f", "w": "palm_w", "h": "palm_h", "startup": 0.12, "active": 0.14, "recovery": 0.3,
 		"dmg": 14.0, "kb": Vector2(320, -120), "launch": true, "box": Rect2(4, -40, 24, 16), "lunge": 260.0,
@@ -76,6 +79,7 @@ var show_aura := false
 var style := "pixel"
 var ink_color := Color(0.25, 0.24, 0.26)
 var neon_color := Color(0.8, 0.6, 1.0)
+var shadow_color := Color(0.04, 0.04, 0.06)
 var ghosts: Array = []
 var ghost_t := 0.0
 var limb_trail: Array = []
@@ -103,6 +107,12 @@ var dead := false
 var intro_dir := 0.0
 var level = null
 var pose: Dictionary = {}
+## Acrobatics (used by the player): wall slide / jump, air dash, pogo bounce, parry
+var wall_dir := 0.0
+var air_dash_ready := true
+var dash_air := false
+var wall_lock := 0.0
+var parry_window := 0.0
 
 
 func _ready() -> void:
@@ -131,6 +141,12 @@ func _physics_process(delta: float) -> void:
 		invuln -= delta
 	if flash > 0.0:
 		flash -= delta
+	if parry_window > 0.0:
+		parry_window -= delta
+	if wall_lock > 0.0:
+		wall_lock -= delta
+	if is_on_floor():
+		air_dash_ready = true
 	if not is_on_floor():
 		var g := gravity_force
 		if state == S.ATTACK and attack.get("air", false):
@@ -183,7 +199,7 @@ func can_act() -> bool:
 	if dead:
 		return false
 	return state == S.IDLE or state == S.WALK or state == S.JUMP or state == S.CROUCH \
-		or state == S.BLOCK or state == S.DASH
+		or state == S.BLOCK or state == S.DASH or state == S.WALL
 
 
 func is_down() -> bool:
@@ -278,13 +294,23 @@ func do_move(x: float) -> void:
 			set_state(S.WALK)
 		else:
 			set_state(S.IDLE)
-	else:
+	elif wall_lock <= 0.0:
 		velocity.x = move_toward(velocity.x, x * move_speed, 700.0 * get_physics_process_delta_time())
-	if turn_with_move and absf(x) > 0.1:
+	if turn_with_move and absf(x) > 0.1 and state != S.WALL:
 		facing = signf(x)
 
 
 func do_jump() -> void:
+	if state == S.WALL:
+		velocity = Vector2(-wall_dir * 175.0, -jump_speed * 0.95)
+		facing = -wall_dir
+		wall_lock = 0.16
+		air_dash_ready = true
+		set_state(S.JUMP)
+		Sfx.play("jump")
+		if level:
+			level.spawn_fx("dust", global_position + Vector2(wall_dir * 6.0, -20.0))
+		return
 	if not can_act() or not is_on_floor() or state == S.BLOCK:
 		return
 	velocity.y = -jump_speed
@@ -314,8 +340,19 @@ func set_block(on: bool) -> void:
 
 
 func do_dash(dir: float) -> void:
-	if not can_act() or not is_on_floor() or state == S.DASH:
+	if not can_act() or state == S.DASH:
 		return
+	if not is_on_floor():
+		if not air_dash_ready:
+			return
+		air_dash_ready = false
+		dash_air = true
+		facing = dir
+		set_state(S.DASH)
+		velocity = Vector2(dir * 310.0, 0.0)
+		Sfx.play("dash")
+		return
+	dash_air = false
 	facing = dir
 	set_state(S.DASH)
 	velocity.x = dir * 270.0
@@ -382,9 +419,22 @@ func _update_state(delta: float) -> void:
 			if not is_on_floor():
 				set_state(S.JUMP)
 		S.DASH:
-			if state_time > 0.22:
+			if dash_air:
+				velocity.y = 0.0
+				if state_time > 0.17:
+					velocity.x *= 0.45
+					set_state(S.JUMP)
+			elif state_time > 0.22:
 				velocity.x = 0.0
 				set_state(S.IDLE)
+		S.WALL:
+			facing = -wall_dir if wall_dir != 0.0 else facing
+			velocity.y = minf(velocity.y, 55.0)
+			velocity.x = wall_dir * 20.0
+			if is_on_floor():
+				set_state(S.IDLE)
+			elif wall_dir == 0.0:
+				set_state(S.JUMP)
 		S.ATTACK:
 			_update_attack(delta)
 		S.HURT:
@@ -475,6 +525,8 @@ func _on_active_start(a: Dictionary) -> void:
 			level.spawn_projectile(self, a)
 	else:
 		Sfx.play("burst" if attack_name == "burst" else "whoosh")
+		if level and style == "shadow" and a.has("box"):
+			level.slash_fx(self, a)
 
 
 func _check_hits(a: Dictionary) -> void:
@@ -496,11 +548,32 @@ func _check_hits(a: Dictionary) -> void:
 			var res: int = t.receive_hit(a, dir, self)
 			var center := (box.get_center() + hr.get_center()) * 0.5
 			level.on_hit(self, t, a, res, center)
-			if res > 0:
+			if res == 1 or res == 2:
 				_on_hit_landed(t, res, a)
+				if a.get("pogo", false):
+					_pogo_bounce()
+				return
 
 
-## Returns 0 = blocked, 1 = clean hit, 2 = hit while already stunned (combo).
+## Bounce up after a downward strike connects.
+func _pogo_bounce() -> void:
+	velocity.y = -jump_speed * 0.9
+	air_dash_ready = true
+	set_state(S.JUMP)
+	Sfx.play("jump")
+
+
+## Stunned after the opponent parried this attack.
+func parried(dir: float) -> void:
+	if dead:
+		return
+	set_state(S.HURT)
+	stun_time = 0.85
+	velocity.x = dir * 140.0
+	flash = 0.15
+
+
+## Returns 0 = blocked, 1 = clean hit, 2 = hit while already stunned (combo), 3 = parried.
 func receive_hit(a: Dictionary, dir: float, attacker) -> int:
 	var mult := 1.0
 	if attacker != null and is_instance_valid(attacker):
@@ -508,6 +581,11 @@ func receive_hit(a: Dictionary, dir: float, attacker) -> int:
 	var dmg: float = float(a.get("dmg", 5.0)) * mult
 	var was_stunned := state == S.HURT or state == S.LAUNCHED
 	var blockable: bool = not a.get("unblockable", false) and not a.get("low", false)
+	if state == S.BLOCK and facing == -dir and blockable and parry_window > 0.0:
+		parry_window = 0.0
+		energy = minf(100.0, energy + 15.0)
+		invuln = 0.25
+		return 3
 	if state == S.BLOCK and facing == -dir and blockable:
 		hp = maxf(1.0, hp - dmg * 0.1)
 		velocity.x = dir * 90.0 * (1.0 - knockback_resist)
@@ -573,7 +651,9 @@ func _pose_name() -> String:
 		S.BLOCK:
 			return "block"
 		S.DASH:
-			return "dash"
+			return "airdash" if dash_air else "dash"
+		S.WALL:
+			return "wallslide"
 		S.ATTACK:
 			if attack.is_empty():
 				return "idle"
@@ -648,6 +728,8 @@ func body_color() -> Color:
 			return ink_color
 		"neon":
 			return neon_color
+		"shadow":
+			return shadow_color
 	return color
 
 
@@ -689,6 +771,8 @@ func _draw() -> void:
 			gcol = Color(0.3, 0.27, 0.25)
 		"neon":
 			gcol = accent if accent.a > 0.0 else col
+		"shadow":
+			gcol = Color(0.25, 0.35, 0.5)
 	for g in ghosts:
 		var off: Vector2 = (g["p"] as Vector2) - global_position
 		draw_set_transform(off)
@@ -703,6 +787,12 @@ func _draw() -> void:
 					var a2 := anim_t * 3.0 + float(k) * TAU / 5.0
 					var pp := Vector2(cos(a2) * 14.0, -24.0 + sin(a2) * 20.0) * sc
 					Style.brush(self, pp, pp + Vector2(cos(a2 + 1.4), sin(a2 + 1.4)) * 7.0 * sc, 2.4 * sc, 0.3, Color(0.75, 0.1, 0.06, 0.6))
+			"shadow":
+				for k in 6:
+					var a4 := fmod(anim_t * 0.8 + float(k) / 6.0, 1.0)
+					var px := sin(float(k) * 2.3 + anim_t * 2.0) * 10.0 * sc
+					draw_circle(Vector2(px, -6.0 * sc - a4 * 46.0 * sc), (2.6 - a4 * 2.0) * sc, Color(neon_color, 0.5 * (1.0 - a4)))
+				draw_circle(Vector2(0, -24.0 * sc), 20.0 * sc, Color(neon_color, 0.04 + 0.03 * pulse))
 			"neon":
 				draw_circle(Vector2(0, -24.0 * sc), 22.0 * sc, Color(col, 0.06 + 0.05 * pulse))
 				draw_arc(Vector2(0, -24.0 * sc), 20.0 * sc + pulse * 3.0, 0.0, TAU, 32, Color(col, 0.5), 1.2)
@@ -719,6 +809,8 @@ func _draw() -> void:
 		match style:
 			"ink":
 				Style.ribbon(self, pts, 4.0 * sc, 0.4, Color(0.08, 0.07, 0.07, 0.55 * a0))
+			"shadow":
+				draw_polyline(pts, Color(0.85, 0.92, 1.0, 0.35 * a0), 2.0 * sc, true)
 			"neon":
 				var tc := accent if accent.a > 0.0 else col
 				draw_polyline(pts, Color(tc, 0.18 * a0), 7.0 * sc, true)
@@ -726,4 +818,4 @@ func _draw() -> void:
 				draw_polyline(pts, Color(1, 1, 1, 0.9 * a0), 0.8 * sc, true)
 			_:
 				draw_polyline(pts, Color(1, 1, 1, 0.75 * a0), 3.0 * sc)
-	Style.draw_fighter(self, pose, facing, sc, style, col, accent, anim_t, alpha, false)
+	Style.draw_fighter(self, pose, facing, sc, style, col, accent, anim_t, alpha, false, neon_color)

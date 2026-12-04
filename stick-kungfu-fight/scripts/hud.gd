@@ -179,6 +179,8 @@ func _text(pos: Vector2, text: String, size: int, col: Color,
 
 func _main_col() -> Color:
 	match style:
+		"shadow":
+			return Color(0.86, 0.91, 0.97)
 		"ink":
 			return UI.INK
 		"neon":
@@ -188,6 +190,8 @@ func _main_col() -> Color:
 
 func _accent_col() -> Color:
 	match style:
+		"shadow":
+			return Color(1.0, 0.72, 0.42)
 		"ink":
 			return UI.SEAL
 		"neon":
@@ -197,6 +201,8 @@ func _accent_col() -> Color:
 
 func _hp_col() -> Color:
 	match style:
+		"shadow":
+			return Color(0.88, 0.94, 1.0)
 		"ink":
 			return Color(0.78, 0.1, 0.07)
 		"neon":
@@ -206,6 +212,8 @@ func _hp_col() -> Color:
 
 func _chi_col() -> Color:
 	match style:
+		"shadow":
+			return Color(0.5, 0.72, 1.0)
 		"ink":
 			return Color(0.2, 0.3, 0.62)
 		"neon":
@@ -222,7 +230,7 @@ func _on_draw() -> void:
 	if p != null and is_instance_valid(p):
 		var pr := Rect2(6, 5, 24, 24)
 		UI.frame(canvas, pr, style, _hp_col())
-		UI.head(canvas, pr.get_center() + Vector2(0, 1), 7.5, style, p.body_color(), p.band_color, 1.0, time)
+		UI.head(canvas, pr.get_center() + Vector2(0, 1), 7.5, style, p.body_color(), p.band_color, 1.0, time, p.neon_color)
 		UI.bar(canvas, Vector2(34, 7), Vector2(150, 9), p.hp / p.max_hp, p_trail, _hp_col(), style, false, time)
 		var chi_col := _chi_col()
 		var full: bool = p.energy >= 100.0
@@ -250,14 +258,14 @@ func _on_draw() -> void:
 	# boss bar (mirrored, top right)
 	if boss != null and is_instance_valid(boss):
 		var bcol := Color(0.55, 0.05, 0.05)
-		if style == "neon":
+		if style == "neon" or style == "shadow":
 			bcol = boss.neon_color
 		elif style == "pixel":
 			bcol = Color(0.92, 0.2, 0.18)
 		var right := vs.x - 36.0
 		var br := Rect2(right - 24.0, 5, 24, 24)
 		UI.frame(canvas, br, style, bcol)
-		UI.head(canvas, br.get_center() + Vector2(0, 1), 7.5, style, boss.body_color(), boss.band_color, -1.0, time)
+		UI.head(canvas, br.get_center() + Vector2(0, 1), 7.5, style, boss.body_color(), boss.band_color, -1.0, time, boss.neon_color)
 		var bw := minf(150.0, vs.x * 0.5 - 70.0)
 		UI.bar(canvas, Vector2(right - 30.0 - bw, 7), Vector2(bw, 9), boss.hp / boss.max_hp, b_trail, bcol, style, true, time)
 		_text(Vector2(right - 30.0 - bw, 30), str(boss.boss_name), 9, main, HORIZONTAL_ALIGNMENT_RIGHT, bw)

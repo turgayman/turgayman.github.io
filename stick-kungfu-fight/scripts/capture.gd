@@ -42,7 +42,7 @@ func _shot(file_name: String) -> void:
 func _run() -> void:
 	await _wait(1.5)
 	await _shot("00_title")
-	for stage in range(1, 6):
+	for stage in range(1, 7):
 		_start(stage, false)
 		await _wait(0.9)
 		await _shot("s%d_a_intro" % stage)

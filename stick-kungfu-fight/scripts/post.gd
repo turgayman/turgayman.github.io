@@ -85,6 +85,33 @@ void fragment() {
 }
 """
 
+## shadow: soft bloom, cool / warm colour grade, film grain and a heavy vignette
+const SHADOW := COMMON + """
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	vec3 col;
+	vec2 off = (uv - 0.5) * (aberration * 0.02 + 0.0012);
+	col.r = texture(screen_tex, uv + off).r;
+	col.g = texture(screen_tex, uv).g;
+	col.b = texture(screen_tex, uv - off).b;
+	vec3 glow = vec3(0.0);
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.785398 + 0.2;
+		vec2 d = vec2(cos(a), sin(a)) * logical_px;
+		glow += max(texture(screen_tex, uv + d * 3.0).rgb - 0.42, vec3(0.0));
+		glow += max(texture(screen_tex, uv + d * 7.0).rgb - 0.42, vec3(0.0)) * 0.6;
+	}
+	col += glow * 0.13;
+	float l = dot(col, vec3(0.299, 0.587, 0.114));
+	col = mix(col * vec3(0.85, 0.96, 1.12), col * vec3(1.06, 1.0, 0.92), smoothstep(0.25, 0.8, l));
+	col = mix(vec3(l), col, 0.88);
+	col += (hash(floor(uv / logical_px) + floor(time * 24.0) * 7.0) - 0.5) * 0.035;
+	float v = smoothstep(0.85, 0.2, length((uv - 0.5) * vec2(1.0, 0.9)));
+	col *= mix(0.35, 1.0, v);
+	COLOR = vec4(finish(col, uv), 1.0);
+}
+"""
+
 var style := "ink"
 var rect: ColorRect
 var mat: ShaderMaterial
@@ -109,6 +136,8 @@ func _ready() -> void:
 			sh.code = INK
 		"neon":
 			sh.code = NEON
+		"shadow":
+			sh.code = SHADOW
 		_:
 			sh.code = PIXEL
 	mat = ShaderMaterial.new()

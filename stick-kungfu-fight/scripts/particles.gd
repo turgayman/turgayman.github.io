@@ -24,6 +24,14 @@ func emit(kind: String, pos: Vector2, vel: Vector2, life: float, size: float, co
 		"g": grav, "d": drag, "r": randf() * TAU, "w": spin})
 
 
+## Crescent slash arc: its bulge points towards angle rot, centered at pos.
+func emit_arc(pos: Vector2, radius: float, rot: float, _facing: float, col: Color, life: float, thick: bool = false) -> void:
+	if parts.size() >= MAX_PARTS:
+		return
+	parts.append({"k": "arc", "p": pos, "v": Vector2.ZERO, "life": life, "max": life, "s": radius, "c": col,
+		"g": 0.0, "d": 0.0, "r": rot, "w": 0.0, "t": thick})
+
+
 ## Emits n particles in a cone around dir (radians spread), speed range, life range, size range.
 func burst(kind: String, pos: Vector2, n: int, dir: Vector2, spread: float, spd: Vector2, life: Vector2,
 		size: Vector2, col: Color, grav: float = 0.0, drag: float = 0.0) -> void:
@@ -97,6 +105,22 @@ func _draw() -> void:
 					var ang := float(q["r"]) + TAU * float(j) / 8.0
 					pts.append(p + Vector2.from_angle(ang) * (r if j % 2 == 0 else r * 0.28))
 				draw_colored_polygon(pts, Color(c, c.a * k))
+			"arc":
+				var rr2 := s * (1.0 + (1.0 - k) * 0.35)
+				var th := rr2 * (0.34 if bool(q.get("t", false)) else 0.22) * (0.4 + 0.6 * k)
+				var rot := float(q["r"])
+				var outer := PackedVector2Array()
+				var inner := PackedVector2Array()
+				var segs := 14
+				for j in segs + 1:
+					var tt := float(j) / float(segs)
+					var ang3 := rot + lerpf(-1.25, 1.25, tt)
+					var dv := Vector2.from_angle(ang3)
+					outer.append(p + dv * rr2)
+					inner.append(p + dv * (rr2 - th * sin(PI * tt)))
+				inner.reverse()
+				var poly := outer + inner
+				draw_colored_polygon(poly, Color(c, c.a * minf(1.0, k * 1.8)))
 			"splash":
 				# irregular ink splash: several circles
 				var rr := s * (0.7 + 0.3 * (1.0 - k))

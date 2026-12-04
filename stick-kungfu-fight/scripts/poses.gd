@@ -204,6 +204,27 @@ const POSES = {
 		"knee_f": Vector2(7, -7), "foot_f": Vector2(14, -1),
 		"knee_b": Vector2(8, -2), "foot_b": Vector2(16, 0),
 	},
+	"wallslide": {
+		"head": Vector2(2, -38), "neck": Vector2(1, -32), "hip": Vector2(-2, -18),
+		"elbow_f": Vector2(7, -27), "hand_f": Vector2(11, -31),
+		"elbow_b": Vector2(-8, -30), "hand_b": Vector2(-11, -37),
+		"knee_f": Vector2(6, -12), "foot_f": Vector2(4, -2),
+		"knee_b": Vector2(-6, -10), "foot_b": Vector2(-10, -4),
+	},
+	"airdash": {
+		"head": Vector2(12, -36), "neck": Vector2(8, -32), "hip": Vector2(-4, -25),
+		"elbow_f": Vector2(14, -30), "hand_f": Vector2(21, -31),
+		"elbow_b": Vector2(-2, -30), "hand_b": Vector2(-10, -27),
+		"knee_f": Vector2(4, -17), "foot_f": Vector2(-6, -14),
+		"knee_b": Vector2(-12, -22), "foot_b": Vector2(-21, -20),
+	},
+	"pogo_h": {
+		"head": Vector2(0, -46), "neck": Vector2(0, -40), "hip": Vector2(0, -26),
+		"elbow_f": Vector2(7, -36), "hand_f": Vector2(9, -44),
+		"elbow_b": Vector2(-7, -36), "hand_b": Vector2(-9, -44),
+		"knee_f": Vector2(3, -14), "foot_f": Vector2(2, -1),
+		"knee_b": Vector2(-6, -22), "foot_b": Vector2(-4, -14),
+	},
 	"victory": {
 		"head": Vector2(0, -42), "neck": Vector2(0, -36), "hip": Vector2(0, -22),
 		"elbow_f": Vector2(6, -44), "hand_f": Vector2(8, -53),

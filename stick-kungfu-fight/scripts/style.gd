@@ -17,11 +17,14 @@ static func transform_pose(pose: Dictionary, facing: float, sc: float) -> Dictio
 ## body: main colour, accent: headband / scarf colour, alpha: overall opacity,
 ## ghost: true for afterimages (simplified drawing).
 static func draw_fighter(ci: CanvasItem, pose: Dictionary, facing: float, sc: float, style: String,
-		body: Color, accent: Color, t: float, alpha: float = 1.0, ghost: bool = false) -> void:
+		body: Color, accent: Color, t: float, alpha: float = 1.0, ghost: bool = false,
+		eye: Color = Color(0.85, 0.95, 1.0)) -> void:
 	if pose.is_empty():
 		return
 	var p := transform_pose(pose, facing, sc)
 	match style:
+		"shadow":
+			_shadow(ci, p, facing, sc, body, accent, t, alpha, ghost, eye)
 		"ink":
 			_ink(ci, p, facing, sc, body, accent, t, alpha, ghost)
 		"neon":
@@ -186,3 +189,72 @@ static func _pixel(ci: CanvasItem, p: Dictionary, facing: float, sc: float, body
 		ci.draw_polyline(sp, outline, 3.6 * sc)
 		ci.draw_polyline(sp, ac, 2.0 * sc)
 	ci.draw_rect(Rect2(head + Vector2(facing * 1.5 * sc - 1.0 * sc, -0.6 * sc), Vector2(2.2 * sc, 1.6 * sc)), Color(0, 0, 0, alpha))
+
+
+# ------------------------------------------------------------------ shadow
+## Dark silhouette with a hood, glowing eyes, a short flowing cloak, a long scarf and a cool rim light.
+
+static func _shadow(ci: CanvasItem, p: Dictionary, facing: float, sc: float, body: Color, accent: Color,
+		t: float, alpha: float, ghost: bool, eye: Color) -> void:
+	var w := 1.0 * sc
+	var col := Color(body, body.a * alpha)
+	var back := Color(body.lerp(Color(0.16, 0.2, 0.27), 0.4), body.a * alpha)
+	var rim := Color(0.62, 0.78, 0.95, 0.5 * alpha)
+	var neck: Vector2 = p["neck"]
+	var hip: Vector2 = p["hip"]
+	var head: Vector2 = p["head"]
+	if ghost:
+		for chain in BONES:
+			for i in chain.size() - 1:
+				brush(ci, p[chain[i]], p[chain[i + 1]], 3.0 * w, 2.0 * w, col)
+		ci.draw_circle(head, 5.6 * w, col)
+		return
+	# long scarf behind everything
+	if accent.a > 0.0:
+		var sp := PackedVector2Array()
+		var start := neck + Vector2(-facing * 1.5 * w, -1.5 * w)
+		for i in 10:
+			var fi := float(i)
+			sp.append(start + Vector2(-facing * fi * 3.6 * w, (fi * 0.7 + sin(t * 7.0 - fi * 0.8) * fi * 0.6) * w))
+		ribbon(ci, sp, 3.0 * w, 0.6 * w, Color(accent.darkened(0.15), accent.a * alpha))
+	# cloak
+	var wave := sin(t * 6.0) * 2.0 * w
+	var cloak := PackedVector2Array([neck + Vector2(facing * 2.8 * w, -0.5 * w), neck + Vector2(-facing * 3.0 * w, -0.5 * w),
+		hip + Vector2(-facing * (10.0 * w + wave), 5.0 * w), hip + Vector2(-facing * (5.0 * w - wave * 0.5), 8.5 * w),
+		hip + Vector2(facing * 1.0 * w, 3.0 * w)])
+	ci.draw_colored_polygon(cloak, Color(back, back.a * 0.95))
+	# back limbs (slightly lighter, as if further away)
+	brush(ci, neck, p["elbow_b"], 2.6 * w, 2.0 * w, back)
+	brush(ci, p["elbow_b"], p["hand_b"], 2.0 * w, 1.3 * w, back)
+	brush(ci, hip, p["knee_b"], 3.0 * w, 2.2 * w, back)
+	brush(ci, p["knee_b"], p["foot_b"], 2.2 * w, 1.2 * w, back)
+	brush(ci, p["foot_b"], (p["foot_b"] as Vector2) + Vector2(facing * 3.0 * w, 0.0), 1.6 * w, 0.8 * w, back)
+	# torso: wide shoulders, narrow waist
+	var chest := neck.lerp(hip, 0.25)
+	brush(ci, neck, chest, 4.6 * w, 4.4 * w, col)
+	brush(ci, chest, hip, 4.4 * w, 2.6 * w, col)
+	brush(ci, hip, p["knee_f"], 3.0 * w, 2.2 * w, col)
+	brush(ci, p["knee_f"], p["foot_f"], 2.2 * w, 1.2 * w, col)
+	brush(ci, p["foot_f"], (p["foot_f"] as Vector2) + Vector2(facing * 3.0 * w, 0.0), 1.6 * w, 0.8 * w, col)
+	brush(ci, neck, p["elbow_f"], 2.6 * w, 2.0 * w, col)
+	brush(ci, p["elbow_f"], p["hand_f"], 2.0 * w, 1.3 * w, col)
+	ci.draw_circle(p["hand_f"], 1.7 * w, col)
+	# rim light along the upper / front edges (moonlight from above)
+	var lo := Vector2(facing * 0.6 * w, -0.9 * w)
+	ci.draw_line(neck + lo, chest + lo, rim, 0.7 * w)
+	ci.draw_line(neck + lo, (p["elbow_f"] as Vector2) + lo, rim, 0.6 * w)
+	ci.draw_line((p["elbow_f"] as Vector2) + lo, (p["hand_f"] as Vector2) + lo, rim, 0.5 * w)
+	ci.draw_line(hip + lo, (p["knee_f"] as Vector2) + lo, rim, 0.5 * w)
+	# hooded head with a pointed tip at the back
+	var hood := PackedVector2Array([head + Vector2(-facing * 3.5 * w, -4.0 * w), head + Vector2(-facing * 10.0 * w, -6.5 * w + sin(t * 5.0) * w),
+		head + Vector2(-facing * 4.5 * w, 1.5 * w)])
+	ci.draw_colored_polygon(hood, col)
+	ci.draw_circle(head, 5.6 * w, col)
+	ci.draw_arc(head, 5.6 * w, -PI * 0.85, -PI * 0.15, 10, rim, 0.6 * w)
+	# glowing eyes
+	var e1 := head + Vector2(facing * 1.6 * w, -0.2 * w)
+	var e2 := head + Vector2(facing * 4.0 * w, -0.4 * w)
+	ci.draw_circle(e1, 2.6 * w, Color(eye, 0.12 * alpha))
+	ci.draw_circle(e2, 2.2 * w, Color(eye, 0.12 * alpha))
+	ci.draw_circle(e1, 1.05 * w, Color(eye.lerp(Color(1, 1, 1), 0.5), alpha))
+	ci.draw_circle(e2, 0.9 * w, Color(eye.lerp(Color(1, 1, 1), 0.5), alpha))

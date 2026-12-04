@@ -18,7 +18,13 @@ KOMBOLAR
  Havada P / K : Hava yumruğu / Uçan tekme
  İleri-İleri : Atılma  (atılırken P = Avuç darbesi)
  Aşağı, Çapraz, İleri + P  veya  S : Chi topu (enerji ister)
- S (enerji %100) : YÜZ YUMRUK süper hareketi"""
+ S (enerji %100) : YÜZ YUMRUK süper hareketi
+
+AKROBASİ
+ Havada duvara doğru bas : duvarda kay, sonra zıpla = duvardan sek
+ Havada İleri-İleri : havada atılma (her zıplayışta bir kez)
+ Havada Aşağı + P / K : aşağı vuruş, isabet edince havaya sekersin
+ Darbe gelmeden hemen önce BLOK : SAVUŞTURMA (PARRY), rakip sersemler"""
 
 var time := 0.0
 var font: Font
@@ -46,6 +52,7 @@ func _ready() -> void:
 	row.add_child(first_btn)
 	if Game.unlocked_stage > 1:
 		row.add_child(_small(Game.make_button("CONTINUE %d" % Game.unlocked_stage, _on_continue)))
+	row.add_child(_small(Game.make_button("STAGE 6: NEW!", _on_shadow)))
 	touch_btn = _small(Game.make_button(Game.touch_mode_label(), _on_touch))
 	row.add_child(touch_btn)
 	row.add_child(_small(Game.make_button("HOW TO PLAY", _on_help)))
@@ -54,8 +61,8 @@ func _ready() -> void:
 
 
 func _small(b: Button) -> Button:
-	b.custom_minimum_size = Vector2(102, 22)
-	b.add_theme_font_size_override("font_size", 11)
+	b.custom_minimum_size = Vector2(86, 22)
+	b.add_theme_font_size_override("font_size", 9)
 	return b
 
 
@@ -73,7 +80,7 @@ func _build_help() -> void:
 	center.add_child(box)
 	var label := Label.new()
 	label.text = HELP_TEXT
-	label.add_theme_font_size_override("font_size", 9)
+	label.add_theme_font_size_override("font_size", 8)
 	label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.8))
 	box.add_child(label)
 	var close := Game.make_button("OK", _close_help)
@@ -88,6 +95,10 @@ func _close_help() -> void:
 
 func _on_start() -> void:
 	start_game.emit(1, true)
+
+
+func _on_shadow() -> void:
+	start_game.emit(6, false)
 
 
 func _on_continue() -> void:
@@ -213,7 +224,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 10.0, vs.x, 66.0), Color(0, 0, 0, 0.35))
 	UI.text(self, font, Vector2(0, 42.0 + bob), "STICK KUNG FU", 34, Color(1.0, 0.88, 0.25), "pixel", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	UI.text(self, font, Vector2(0, 70.0 + bob), "FIGHT", 28, Color(1.0, 0.3, 0.2), "neon", HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(1.0, 0.2, 0.1))
-	UI.text(self, font, Vector2(0, vs.y * 0.72 + 14.0), "INK  -  PIXEL  -  NEON", 9, Color(1, 1, 1, 0.8), "pixel", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	UI.text(self, font, Vector2(0, vs.y * 0.72 + 14.0), "INK  -  PIXEL  -  NEON  -  SHADOW", 9, Color(1, 1, 1, 0.8), "pixel", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	UI.text(self, font, Vector2(0, vs.y - 6.0), "HIGH SCORE %07d" % Game.high_score, 9, Color(1, 1, 1), "pixel", HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 
 

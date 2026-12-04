@@ -24,6 +24,7 @@ func _ready() -> void:
 	band_color = Color(0.9, 0.12, 0.12)
 	ink_color = Color(0.06, 0.05, 0.05)
 	neon_color = Color(0.45, 0.95, 1.0)
+	shadow_color = Color(0.03, 0.03, 0.045)
 	move_speed = 105.0
 	energy = 30.0
 	show_aura = true
@@ -50,6 +51,10 @@ func _think(delta: float) -> void:
 	var e_punch := _edge("punch")
 	var e_kick := _edge("kick")
 	var e_special := _edge("special")
+	var e_block := _edge("block")
+	if e_block:
+		parry_window = 0.2
+	_update_wall()
 	if drop_t > 0.0:
 		drop_t -= delta
 		if drop_t <= 0.0:
@@ -70,6 +75,12 @@ func _think(delta: float) -> void:
 		_special_input()
 	if not can_act():
 		return
+	# wall slide: falling while pushing into a wall
+	if state == S.JUMP and velocity.y > 0.0 and wall_dir != 0.0 and signf(x) == wall_dir and wall_lock <= 0.0:
+		set_state(S.WALL)
+		facing = -wall_dir
+	elif state == S.WALL and absf(x) > 0.5 and signf(x) == -wall_dir and not (e_jump or e_up):
+		set_state(S.JUMP)
 	if Input.is_action_pressed("block") and is_on_floor():
 		set_block(true)
 		return
@@ -87,6 +98,17 @@ func _think(delta: float) -> void:
 		if state == S.CROUCH:
 			do_crouch(false)
 		do_move(x)
+
+
+## Which side a wall is touching (stage edge, locked screen edge or a solid pillar): -1, 0 or 1.
+func _update_wall() -> void:
+	wall_dir = 0.0
+	if is_on_floor():
+		return
+	if is_on_wall():
+		wall_dir = -signf(get_wall_normal().x)
+	elif level != null:
+		wall_dir = level.bound_side(self)
 
 
 func _on_platform() -> bool:
@@ -126,6 +148,10 @@ func _attack_input(btn: String, x: float, down: bool) -> void:
 	if absf(x) > 0.5:
 		facing = signf(x)
 	if not is_on_floor():
+		if down:
+			if start_attack("pogo"):
+				velocity.y = maxf(velocity.y, 160.0)
+			return
 		start_attack("airkick" if btn == "kick" else "airpunch")
 		return
 	if down:

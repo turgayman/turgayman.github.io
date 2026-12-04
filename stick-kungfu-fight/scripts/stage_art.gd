@@ -139,6 +139,8 @@ func _draw() -> void:
 					_city_back()
 				"palace":
 					_palace_back()
+				"ruins":
+					_ruins_back()
 		"front":
 			match deco:
 				"bamboo":
@@ -151,6 +153,8 @@ func _draw() -> void:
 					_city_front()
 				"palace":
 					_palace_front()
+				"ruins":
+					_ruins_front()
 		"ground":
 			_ground()
 
@@ -166,8 +170,12 @@ func _draw_add() -> void:
 				_palace_back_add()
 			"docks":
 				_docks_back_add()
+			"ruins":
+				_ruins_back_add()
 	elif mode == "front":
 		match deco:
+			"ruins":
+				_ruins_front_add()
 			"palace":
 				_palace_front_add()
 			"city":
@@ -786,6 +794,8 @@ func _ground() -> void:
 				draw_line(Vector2(px2 + 3.0, py2), Vector2(px2 + pw2 - 3.0, gy), Color(0.3, 0.16, 0.08), 2.0)
 				draw_line(Vector2(px2 + pw2 - 3.0, py2), Vector2(px2 + 3.0, gy), Color(0.3, 0.16, 0.08), 2.0)
 				draw_rect(Rect2(px2, py2 - 2.0, pw2, 5.0), Color(0.72, 0.48, 0.26))
+		"ruins":
+			_ruins_ground()
 		"city", "palace":
 			var base := Color(0.05, 0.03, 0.09) if deco == "city" else Color(0.1, 0.01, 0.02)
 			draw_rect(Rect2(vx.x, gy, vx.y - vx.x, 160.0), base)
@@ -800,6 +810,9 @@ func _ground() -> void:
 
 
 func _ground_add() -> void:
+	if deco == "ruins":
+		_ruins_ground_add()
+		return
 	if deco != "city" and deco != "palace":
 		return
 	var gy: float = level.ground_y
@@ -826,3 +839,203 @@ func _ground_add() -> void:
 		var pw: float = p[2]
 		add_node.draw_line(Vector2(px, gy - ph), Vector2(px + pw, gy - ph), Color(c, 0.3), 5.0)
 		add_node.draw_line(Vector2(px, gy - ph), Vector2(px + pw, gy - ph), Color(c, 0.95), 1.4)
+
+
+
+# ================================================================== SHADOW: MOONLIT RUINS
+
+const R_FAR := Color(0.2, 0.26, 0.33)
+const R_MID := Color(0.11, 0.15, 0.2)
+const R_NEAR := Color(0.05, 0.065, 0.09)
+
+
+func _ruins_back() -> void:
+	var vs := _vs()
+	var gy := _gy()
+	_grad(Color(0.015, 0.02, 0.045), Color(0.2, 0.27, 0.34), 0.0, gy * 0.82)
+	_grad(Color(0.2, 0.27, 0.34), Color(0.13, 0.18, 0.24), gy * 0.82, gy + 2.0, 12)
+	var moon := Vector2(vs.x * 0.68 - _cam().x * 0.01, gy * 0.27)
+	draw_circle(moon, 30.0, Color(0.86, 0.9, 0.92))
+	draw_circle(moon + Vector2(-8.0, -5.0), 6.0, Color(0.78, 0.83, 0.86))
+	draw_circle(moon + Vector2(9.0, 7.0), 4.0, Color(0.8, 0.85, 0.88))
+	# far spires
+	var r := _range(0.08, 70.0)
+	for i in range(r.x, r.y):
+		var x := _sx(float(i) * 70.0, 0.08)
+		var h := 40.0 + _h(i, 200) * 70.0
+		var w := 10.0 + _h(i, 201) * 14.0
+		draw_rect(Rect2(x - w * 0.5, gy - 30.0 - h, w, h + 30.0), R_FAR)
+		draw_colored_polygon(PackedVector2Array([Vector2(x - w * 0.6, gy - 30.0 - h), Vector2(x, gy - 30.0 - h - 18.0 - _h(i, 202) * 20.0),
+			Vector2(x + w * 0.6, gy - 30.0 - h)]), R_FAR)
+		if _h(i, 203) > 0.5:
+			draw_rect(Rect2(x - 1.5, gy - 20.0 - h, 3.0, 5.0), Color(0.55, 0.7, 0.8, 0.5))
+	_ridge(0.1, gy - 18.0, 30.0, R_FAR, 21, 0.012)
+	_fog(gy - 90.0, gy, Color(0.3, 0.38, 0.46, 0.45))
+	# mid: ruined arches
+	var r2 := _range(0.22, 150.0)
+	for i in range(r2.x, r2.y):
+		var x2 := _sx(float(i) * 150.0, 0.22)
+		var ah := 60.0 + _h(i, 210) * 40.0
+		var aw := 34.0 + _h(i, 211) * 20.0
+		var c := R_MID
+		draw_rect(Rect2(x2 - aw - 6.0, gy - ah, 12.0, ah), c)
+		if _h(i, 212) > 0.3:
+			draw_rect(Rect2(x2 + aw - 6.0, gy - ah * (0.55 + _h(i, 213) * 0.45), 12.0, ah), c)
+			draw_arc(Vector2(x2, gy - ah), aw, PI, TAU if _h(i, 214) > 0.4 else PI * 1.55, 20, c, 9.0)
+		draw_rect(Rect2(x2 - aw - 9.0, gy - ah - 4.0, 18.0, 5.0), c)
+	_fog(gy - 60.0, gy, Color(0.22, 0.29, 0.36, 0.5))
+	# near: big broken columns and hanging chains
+	var r3 := _range(0.45, 230.0)
+	for i in range(r3.x, r3.y):
+		var x3 := _sx(float(i) * 230.0 + 60.0, 0.45)
+		var ch := 90.0 + _h(i, 220) * 60.0
+		draw_rect(Rect2(x3 - 11.0, gy - ch, 22.0, ch), R_NEAR)
+		draw_rect(Rect2(x3 - 15.0, gy - 10.0, 30.0, 10.0), R_NEAR)
+		var top := PackedVector2Array([Vector2(x3 - 11.0, gy - ch), Vector2(x3 - 4.0, gy - ch - 8.0 - _h(i, 221) * 10.0),
+			Vector2(x3 + 3.0, gy - ch - 2.0), Vector2(x3 + 11.0, gy - ch - 6.0), Vector2(x3 + 11.0, gy - ch + 1.0)])
+		draw_colored_polygon(top, R_NEAR)
+		draw_line(Vector2(x3 - 10.0, gy - ch + 4.0), Vector2(x3 - 10.0, gy - 12.0), Color(0.3, 0.38, 0.47, 0.35), 1.0)
+		if _h(i, 222) > 0.45:
+			var cx := x3 + 50.0 + _h(i, 223) * 40.0
+			var ln := 50.0 + _h(i, 224) * 70.0
+			var sway := sin(time * 0.8 + float(i)) * 3.0
+			var k := 0.0
+			while k < ln:
+				var pp := Vector2(cx + sway * (k / ln), k)
+				draw_set_transform(pp, 0.0 if int(k / 5.0) % 2 == 0 else PI * 0.5, Vector2(1.0, 0.6))
+				draw_arc(Vector2.ZERO, 2.6, 0.0, TAU, 8, R_NEAR, 1.4)
+				draw_set_transform(Vector2.ZERO)
+				k += 5.0
+	_fog(gy - 26.0, gy + 2.0, Color(0.32, 0.4, 0.5, 0.35))
+
+
+func _ruins_back_add() -> void:
+	var vs := _vs()
+	var gy := _gy()
+	var moon := Vector2(vs.x * 0.68 - _cam().x * 0.01, gy * 0.27)
+	for k in 5:
+		add_node.draw_circle(moon, 36.0 + float(k) * 16.0, Color(0.5, 0.65, 0.8, 0.05))
+	# light shafts
+	for k in 4:
+		var bx := fposmod(float(k) * 170.0 - _cam().x * 0.3, vs.x + 240.0) - 120.0
+		var flick := 0.6 + 0.4 * sin(time * 0.5 + float(k) * 1.7)
+		var poly := PackedVector2Array([Vector2(bx, 0.0), Vector2(bx + 26.0, 0.0), Vector2(bx + 120.0, gy), Vector2(bx + 56.0, gy)])
+		add_node.draw_colored_polygon(poly, Color(0.55, 0.7, 0.85, 0.05 * flick))
+		var poly2 := PackedVector2Array([Vector2(bx + 6.0, 0.0), Vector2(bx + 16.0, 0.0), Vector2(bx + 98.0, gy), Vector2(bx + 74.0, gy)])
+		add_node.draw_colored_polygon(poly2, Color(0.6, 0.75, 0.9, 0.05 * flick))
+	# drifting motes
+	for i in 46:
+		var y := vs.y - fposmod(time * (6.0 + _h(i, 230) * 10.0) + _h(i, 231) * vs.y, vs.y + 10.0)
+		var x := fposmod(_h(i, 232) * vs.x + sin(time * 0.6 + float(i)) * 14.0 - _cam().x * 0.5, vs.x)
+		var tw := 0.5 + 0.5 * sin(time * 2.0 + float(i) * 1.3)
+		add_node.draw_circle(Vector2(x, y), 0.9 + _h(i, 233) * 0.9, Color(0.7, 0.85, 1.0, 0.45 * tw))
+
+
+func _ruins_front() -> void:
+	var vs := _vs()
+	# hanging roots from the top edge
+	var r := _range(1.15, 140.0)
+	for i in range(r.x, r.y):
+		var x := _sx(float(i) * 140.0, 1.15)
+		var ln := 20.0 + _h(i, 240) * 60.0
+		var pts := PackedVector2Array()
+		for k in 8:
+			var kk := float(k) / 7.0
+			pts.append(Vector2(x + sin(time * 0.9 + float(i) + kk * 2.0) * 4.0 * kk + kk * 6.0, -2.0 + kk * ln))
+		Style.ribbon(self, pts, 5.0, 0.8, Color(0.01, 0.01, 0.02, 0.92))
+		if _h(i, 241) > 0.5:
+			var pts2 := PackedVector2Array()
+			for k in 6:
+				var kk2 := float(k) / 5.0
+				pts2.append(Vector2(x + 14.0 + sin(time * 1.1 + float(i)) * 3.0 * kk2, -2.0 + kk2 * ln * 0.6))
+			Style.ribbon(self, pts2, 3.0, 0.6, Color(0.01, 0.01, 0.02, 0.9))
+	# big dark foreground column now and then
+	var r2 := _range(1.35, 520.0)
+	for i in range(r2.x, r2.y):
+		if _h(i, 245) < 0.45:
+			continue
+		var x2 := _sx(float(i) * 520.0 + 200.0, 1.35)
+		draw_rect(Rect2(x2 - 20.0, -10.0, 40.0, vs.y + 20.0), Color(0.0, 0.0, 0.01, 0.9))
+		draw_rect(Rect2(x2 - 26.0, vs.y - 30.0, 52.0, 30.0), Color(0.0, 0.0, 0.01, 0.92))
+	# brambles along the bottom edge
+	var r3 := _range(1.25, 36.0)
+	for i in range(r3.x, r3.y):
+		var x3 := _sx(float(i) * 36.0, 1.25)
+		var h := 8.0 + _h(i, 250) * 16.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x3 - 10.0, vs.y + 2.0), Vector2(x3 - 2.0 + sin(time + float(i)) * 1.5, vs.y - h),
+			Vector2(x3 + 3.0, vs.y - h * 0.4), Vector2(x3 + 8.0, vs.y - h * 0.8), Vector2(x3 + 12.0, vs.y + 2.0)]), Color(0.0, 0.0, 0.01, 0.95))
+	_fog(vs.y - 34.0, vs.y, Color(0.2, 0.26, 0.33, 0.35))
+
+
+func _ruins_front_add() -> void:
+	var vs := _vs()
+	for i in 10:
+		var y := vs.y - fposmod(time * (9.0 + _h(i, 260) * 8.0) + _h(i, 261) * vs.y, vs.y + 20.0)
+		var x := fposmod(_h(i, 262) * vs.x + sin(time * 0.7 + float(i)) * 22.0 - _cam().x * 1.2, vs.x + 20.0) - 10.0
+		var c := Color(0.4, 0.85, 1.0) if i % 3 != 0 else Color(1.0, 0.7, 0.35)
+		var tw := 0.5 + 0.5 * sin(time * 3.0 + float(i))
+		add_node.draw_circle(Vector2(x, y), 4.5, Color(c, 0.07 * tw))
+		add_node.draw_circle(Vector2(x, y), 1.4, Color(c, 0.7 * tw))
+
+
+func _ruins_ground() -> void:
+	var gy: float = level.ground_y
+	var vx := _visible_x()
+	draw_rect(Rect2(vx.x, gy, vx.y - vx.x, 160.0), Color(0.035, 0.04, 0.06))
+	draw_rect(Rect2(vx.x, gy, vx.y - vx.x, 5.0), Color(0.07, 0.085, 0.11))
+	var x := floorf(vx.x / 24.0) * 24.0
+	while x < vx.y:
+		var i := int(x / 24.0)
+		var jx := x + _h(i, 270) * 6.0
+		draw_line(Vector2(jx, gy + 5.0), Vector2(jx, gy + 16.0), Color(0.0, 0.0, 0.02), 1.0)
+		draw_line(Vector2(jx + 10.0, gy + 16.0), Vector2(jx + 10.0, gy + 30.0), Color(0.0, 0.0, 0.02), 1.0)
+		draw_line(Vector2(x, gy + 16.0), Vector2(x + 24.0, gy + 16.0), Color(0.0, 0.0, 0.02, 0.8), 1.0)
+		# grass and thorn tufts
+		if _h(i, 271) > 0.55:
+			for j in 4:
+				var bx := x + 4.0 + float(j) * 3.0
+				var bh := 3.0 + _h(i * 7 + j, 272) * 7.0
+				draw_line(Vector2(bx, gy + 1.0), Vector2(bx + sin(time * 1.5 + float(i + j)) * 1.5, gy - bh), Color(0.02, 0.025, 0.04), 1.4)
+		if _h(i, 273) > 0.93:
+			draw_circle(Vector2(x + 12.0, gy - 2.0), 3.0, Color(0.02, 0.025, 0.04))
+		x += 24.0
+	draw_line(Vector2(vx.x, gy + 0.5), Vector2(vx.y, gy + 0.5), Color(0.42, 0.52, 0.62, 0.8), 1.0)
+	var platforms: Array = level.data["platforms"]
+	for p in platforms:
+		var px: float = p[0]
+		var ph: float = p[1]
+		var pw: float = p[2]
+		var py := gy - ph
+		draw_rect(Rect2(px, py, pw, 8.0), Color(0.06, 0.07, 0.1))
+		draw_rect(Rect2(px + 3.0, py + 8.0, pw - 6.0, 3.0), Color(0.04, 0.05, 0.07))
+		draw_line(Vector2(px, py + 0.5), Vector2(px + pw, py + 0.5), Color(0.5, 0.6, 0.72, 0.9), 1.0)
+		for k in int(pw / 9.0):
+			var mx := px + 4.0 + float(k) * 9.0 + _h(k + int(px), 280) * 4.0
+			var ml := 4.0 + _h(k + int(px), 281) * 12.0
+			draw_line(Vector2(mx, py + 10.0), Vector2(mx + sin(time + float(k)) * 1.2, py + 10.0 + ml), Color(0.03, 0.04, 0.06), 1.2)
+	for w in level.data.get("walls", []):
+		var wx: float = w[0]
+		var wh: float = w[1]
+		var ww: float = w[2]
+		var top := gy - wh
+		draw_rect(Rect2(wx, top, ww, wh), Color(0.05, 0.06, 0.085))
+		draw_rect(Rect2(wx - 3.0, top - 6.0, ww + 6.0, 7.0), Color(0.07, 0.08, 0.11))
+		draw_line(Vector2(wx + 0.5, top), Vector2(wx + 0.5, gy), Color(0.45, 0.55, 0.68, 0.7), 1.0)
+		draw_line(Vector2(wx - 3.0, top - 5.5), Vector2(wx + ww + 3.0, top - 5.5), Color(0.5, 0.6, 0.72, 0.9), 1.0)
+		var cy := top + 10.0
+		while cy < gy - 6.0:
+			draw_line(Vector2(wx + 2.0, cy), Vector2(wx + ww - 2.0, cy), Color(0.0, 0.0, 0.02, 0.7), 1.0)
+			cy += 14.0
+		draw_line(Vector2(wx + ww * 0.6, top + 20.0), Vector2(wx + ww * 0.4, top + 40.0), Color(0.0, 0.0, 0.02), 1.0)
+
+
+func _ruins_ground_add() -> void:
+	var gy: float = level.ground_y
+	var vx := _visible_x()
+	add_node.draw_line(Vector2(vx.x, gy), Vector2(vx.y, gy), Color(0.45, 0.65, 0.85, 0.12), 5.0)
+	var platforms: Array = level.data["platforms"]
+	for p in platforms:
+		var px: float = p[0]
+		var ph: float = p[1]
+		var pw: float = p[2]
+		add_node.draw_line(Vector2(px, gy - ph), Vector2(px + pw, gy - ph), Color(0.5, 0.7, 0.9, 0.18), 4.0)

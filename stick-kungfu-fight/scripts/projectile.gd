@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 		if r.intersects(hr):
 			var res: int = f.receive_hit(data, dir, owner_f)
 			level.on_hit(owner_f, f, data, res, global_position)
-			if res > 0 and owner_f != null and is_instance_valid(owner_f):
+			if (res == 1 or res == 2) and owner_f != null and is_instance_valid(owner_f):
 				owner_f._on_hit_landed(f, res, data)
 			queue_free()
 			return
@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 		match style:
 			"ink":
 				level.fx.emit("blob", global_position + Vector2(randf_range(-2, 2), randf_range(-3, 3)), Vector2(-dir * 20.0, randf_range(-10, 10)), 0.4, radius * 0.6, Color(0.08, 0.07, 0.07, 0.8), 60.0, 2.0)
-			"neon":
+			"neon", "shadow":
 				level.fx_add.emit("ember", global_position, Vector2(-dir * 40.0, randf_range(-25, 25)), 0.45, 1.4, color, 0.0, 2.0)
 			_:
 				level.fx.emit("square", global_position + Vector2(0, randf_range(-3, 3)), Vector2(-dir * 30.0, 0.0), 0.3, 2.5, color, 0.0, 1.0)
@@ -59,6 +59,14 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	match style:
+		"shadow":
+			draw_circle(Vector2.ZERO, radius * 2.4, Color(color, 0.08))
+			for i in 4:
+				var off2 := Vector2(-dir * float(i + 1) * 6.0, sin(t * 18.0 + float(i)) * 2.0)
+				draw_circle(off2, radius * (0.8 - float(i) * 0.15), Color(0.02, 0.02, 0.05, 0.6 - float(i) * 0.12))
+			draw_circle(Vector2.ZERO, radius * 1.1, Color(0.02, 0.02, 0.05))
+			draw_arc(Vector2.ZERO, radius * 1.1, 0.0, TAU, 20, Color(color, 0.9), 1.4, true)
+			draw_circle(Vector2.ZERO, radius * 0.4, Color(1, 1, 1))
 		"ink":
 			# swirling ink ball with red core
 			for i in 5:
