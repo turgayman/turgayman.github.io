@@ -143,7 +143,7 @@ func _draw_pad() -> void:
 			var f: Font = Game.font_title
 			var txt: String = z[2]
 			var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
-			var pos := Vector2((x0 + x1) * 0.5 - sz.x * 0.5, vs.y * 0.62)
+			var pos := Vector2((x0 + x1) * 0.5 - sz.x * 0.5, vs.y * 0.3)
 			_c.draw_string_outline(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 10, Color(UI.INK, 0.8 * a))
 			_c.draw_string(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 1, 1, a))
 	_arrow(_left_icon(), -1.0, _dir == -1)

@@ -76,12 +76,16 @@ func _run() -> void:
 	main.set_screen_now(d)
 	await _wait(1.8)
 	for i in 3:
+		while d.state != "play":
+			await _wait(0.05)
 		d.player.position = Vector2(13.5 * 64.0, 10.0 * 64.0)
 		d.player.vel = Vector2(300, 200)
-		await _wait(0.1)
-		await _wait(0.7)
-	d.player.position = Vector2(13.5 * 64.0, 10.0 * 64.0)
-	await _wait(0.18)
+		await _wait(0.5)
+	while d.state != "play":
+		await _wait(0.05)
+	d.player.position = Vector2(12.6 * 64.0, 9.6 * 64.0)
+	d.player.vel = Vector2(200, 300)
+	await _wait(0.2)
 	await _shot("death")
 	await _wait(0.8)
 	await _shot("respawn_stains")
