@@ -422,6 +422,7 @@ func _on_boss_defeated() -> void:
 	slowmo_left = 1.5
 	Engine.time_scale = 0.3
 	cine.ko(boss)
+	hud.msg_t = 0.0
 	Sfx.play("ko")
 	shake = 5.0
 	post.do_invert(0.12)

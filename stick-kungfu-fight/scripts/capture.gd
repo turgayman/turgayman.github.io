@@ -25,6 +25,13 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
 
 
+func _wait_phase(ph: String, limit: float) -> void:
+	var t := 0.0
+	while t < limit and level != null and is_instance_valid(level) and str(level.phase) != ph:
+		await _wait(0.1)
+		t += 0.1
+
+
 func _shot(file_name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -48,9 +55,10 @@ func _run() -> void:
 		await _shot("s%d_d_fight" % stage)
 		autoplay = false
 		_start(stage, true)
-		await _wait(1.4)
+		await _wait_phase("boss_intro", 10.0)
+		await _wait(0.9)
 		await _shot("s%d_e_boss_intro" % stage)
-		await _wait(2.2)
+		await _wait_phase("boss", 6.0)
 		autoplay = true
 		await _wait(1.5)
 		await _shot("s%d_f_boss_fight" % stage)
