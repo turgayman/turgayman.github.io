@@ -1,0 +1,47 @@
+name: Publish site
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Collect the site files
+        run: |
+          mkdir -p _site
+          cp -r privacy _site/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Check the privacy page is online
+        run: |
+          URL="${{ steps.deployment.outputs.page_url }}privacy/stick-kung-fu-fight.html"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
+            echo "$URL -> $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 15
+          done
+          exit 1
