@@ -260,7 +260,17 @@ func _add(layer: String, p: Vector3, v: Vector3, life: float, s0: float, s1: flo
 		"g": grav, "st": stretch, "rot": rot, "spin": spin})
 
 
-func _process(dt: float) -> void:
+var _last_phys := -1
+
+
+func _process(_frame_dt: float) -> void:
+	# advance by game time (physics steps since the last frame), so effects stay in step with the
+	# fighters even when the frame rate drops, and freeze while the game is paused
+	var pf := Engine.get_physics_frames()
+	if _last_phys < 0:
+		_last_phys = pf
+	var dt := minf(float(pf - _last_phys) / float(Engine.physics_ticks_per_second), 0.25) * Engine.time_scale
+	_last_phys = pf
 	_tick_slashes(dt)
 	for l in LAYERS:
 		var arr: Array = _parts[l]

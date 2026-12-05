@@ -101,7 +101,7 @@ func _draw_title() -> void:
 	var hint := "Dokun / Enter" if not Game.touch_enabled else ""
 	if hint != "":
 		var fu: Font = Game.font_ui
-		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v0.1  ·  Bölüm I: Gece Bambu Ormanı", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
+		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v1.0  ·  Bölüm I: Gece Bambu Ormanı", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
 
 
 func _on_menu(i: int) -> void:

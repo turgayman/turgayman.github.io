@@ -59,6 +59,7 @@ func _run() -> void:
 	main.set_screen_now(TitleScript.new())
 	await _wait(2.2)
 	await _shot("title")
+	await _store_shots()
 
 	st = StageScript.new()
 	st.setup(0)
@@ -217,6 +218,84 @@ func _run() -> void:
 	await _shot("pause")
 	print("capture done")
 	get_tree().quit()
+
+
+## Clean moments for the Play Store listing: no damage taken, strikes caught while active.
+func _store_shots() -> void:
+	var main = Game.main
+	st = StageScript.new()
+	st.setup(0)
+	st.auto_play = true
+	main.set_screen_now(st)
+	await _wait(4.5)  # let the stage banner fade
+	var keep_steps := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 3
+	# 1: the combo against the first bandit
+	_tp(21.6, 0.0)
+	st.player.invuln = 999.0
+	st.player.facing = 1.0
+	await _wait(1.2)
+	st.player.facing = 1.0
+	st.player._begin_attack("kick")
+	await _wait(0.13)
+	await _shot("store_1_kick")
+	await _wait(0.6)
+	st.player.facing = 1.0
+	st.player._begin_attack("jab")
+	await _wait(0.08)
+	await _shot("store_2_jab")
+	# 2: leaping across the thorn ravine towards a lantern spirit
+	_tp(40.8, 1.5)
+	st.player.invuln = 999.0
+	st.player.facing = 1.0
+	await _wait(1.0)
+	st.player.vel = Vector2(5.0, 12.0)
+	await _wait(0.3)
+	st.player._begin_attack("air")
+	await _wait(0.08)
+	await _shot("store_3_ravine")
+	# 3: arena: palm wave through the bandits
+	_tp(64.0, 0.0)
+	await _wait(0.3)
+	_hold("right", true)
+	await _wait(0.35)
+	_hold("right", false)
+	st.player.invuln = 999.0
+	await _wait(2.4)
+	var near = null
+	for e in st.enemies:
+		if e.alive and (near == null or absf(e.pos.x - st.player.pos.x) < absf(near.pos.x - st.player.pos.x)):
+			near = e
+	if near != null:
+		st.player.facing = signf(near.pos.x - st.player.pos.x)
+	st.player.chi = 9
+	await _tap("chi", 0.03)
+	await _wait(0.3)
+	await _shot("store_4_palm")
+	st._reset_arenas()
+	# 4: the boss
+	_tp(166.0, 1.0)
+	_hold("right", true)
+	await _wait(0.4)
+	_hold("right", false)
+	st.player.invuln = 999.0
+	await _wait(4.2)
+	if st.boss != null and is_instance_valid(st.boss):
+		var b = st.boss
+		_tp(b.pos.x - 2.6, b.pos.y)
+		st.player.invuln = 999.0
+		st.player.facing = 1.0
+		await _wait(0.05)
+		st.player._begin_attack("kick")
+		await _wait(0.13)
+		await _shot("store_5_boss")
+		b.hp = b.max_hp / 2 + 1
+		_tp(b.pos.x - 1.5 * b.facing, b.pos.y)
+		st.player.facing = signf(b.pos.x - st.player.pos.x)
+		st.player._begin_attack("kick")
+		await _wait(1.3)
+		await _shot("store_6_boss_rage")
+	Engine.max_physics_steps_per_frame = keep_steps
 
 
 func _hold_up_attack() -> void:
