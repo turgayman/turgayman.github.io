@@ -542,7 +542,7 @@ class RisingLava extends Node2D:
 		draw_rect(Rect2(x0, top - 90.0, width + 128.0, 90.0), Color(1.0, 0.45, 0.1, 0.08))
 
 
-## Checkpoint flag: grey until Blip runs past it, then it waves green and Blip comes back here
+## Checkpoint flag: red until Blip runs past it, then it waves green and Blip comes back here
 ## after a death (a manual restart goes back to the start of the level).
 class Checkpoint extends Node2D:
 	var level
@@ -585,5 +585,5 @@ class Checkpoint extends Node2D:
 			var f := "tiles/flag_green_a" if int(t * 6.0) % 2 == 0 else "tiles/flag_green_b"
 			draw_texture_rect(Game.tex(f), Rect2(-32, -64, 64, 64), false)
 		else:
-			draw_texture_rect(Game.tex("tiles/flag_off"), Rect2(-32, -64, 64, 64), false, Color(1, 1, 1, 0.9))
+			draw_texture_rect(Game.tex("tiles/flag_red_a"), Rect2(-32, -64, 64, 64), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

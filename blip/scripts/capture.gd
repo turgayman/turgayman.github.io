@@ -93,6 +93,8 @@ func _run() -> void:
 	# checkpoint: run past the second flag, die on the next spikes, come back at the flag
 	if d.checkpoints.size() > 0:
 		var cp = d.checkpoints[d.checkpoints.size() - 1]
+		while d.state != "play":
+			await _wait(0.05)
 		d.player.position = cp.spawn_point() + Vector2(-120, 0)
 		d.player.vel = Vector2.ZERO
 		_press("right", true)
@@ -103,7 +105,11 @@ func _run() -> void:
 		print("checkpoint index=", d._cp, " time=", d.time)
 		d.player.position = cp.spawn_point() + Vector2(190, -40)
 		d.player.vel = Vector2(0, 300)
-		await _wait(1.4)
+		while d.state == "play":
+			await _wait(0.05)
+		while d.state != "play":
+			await _wait(0.05)
+		await _wait(0.3)
 		await _shot("respawn_at_flag")
 		print("respawned at ", d.player.position, " flag ", cp.spawn_point(), " time=", d.time)
 	else:
