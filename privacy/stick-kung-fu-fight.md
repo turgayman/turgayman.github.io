@@ -1,8 +1,4 @@
-[Türkçe](#tr)[English](#en)
-
-<div id="tr">
-
-<div class="section" lang="tr">
+[Türkçe](#gizlilik-politikası--stick-kung-fu-fight) · [English](#privacy-policy--stick-kung-fu-fight)
 
 # Gizlilik Politikası – Stick Kung-Fu Fight
 
@@ -88,14 +84,6 @@ güncelleme" tarihi yenilenir.
 
 Bu gizlilik politikasıyla ilgili sorularınız için: <trgyaslan@gmail.com>
 
-</div>
-
-</div>
-
-<div id="en">
-
-<div class="section" lang="en">
-
 # Privacy Policy – Stick Kung-Fu Fight
 
 Last updated: December 5, 2026
@@ -177,6 +165,3 @@ updated "Last updated" date.
 If you have any questions about this privacy policy, contact us at:
 <trgyaslan@gmail.com>
 
-</div>
-
-</div>
