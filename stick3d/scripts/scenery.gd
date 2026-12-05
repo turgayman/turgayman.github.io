@@ -329,7 +329,7 @@ func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: fl
 			var pz := rng.randf_range(z0, z1)
 			var r := rng.randf_range(r_min, r_max)
 			var hh := hgt * rng.randf_range(0.75, 1.15)
-			var base := world.ground_below(px, 30.0) if absf(pz) < 9.0 else -2.0
+			var base: float = world.ground_below(px, 30.0) if absf(pz) < 9.0 else -2.0
 			if base == -INF or base < -6.0:
 				base = -6.0
 			var lean := rng.randf_range(-0.06, 0.06)

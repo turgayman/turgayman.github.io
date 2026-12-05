@@ -134,7 +134,7 @@ func _draw_hud() -> void:
 	var vs := _c.size
 	var ui_k := 1.15 if Game.touch_enabled else 1.0
 	# hurt vignette and low-health pulse
-	var low := player != null and player.alive and player.hp == 1
+	var low: bool = player != null and player.alive and player.hp == 1
 	var vig := _hurt * 0.55 + (0.18 + 0.1 * sin(_t * 5.0) if low else 0.0)
 	if vig > 0.0:
 		var steps := 10
@@ -165,7 +165,7 @@ func _draw_hud() -> void:
 			var gap := float(i / 3) * 8.0 * ui_k
 			var bc := Vector2(x0 + 8.0 + i * 22.0 * ui_k + gap, cy)
 			var on: bool = i < player.chi
-			var r := 7.0 * ui_k * (1.0 + _chi_pop[i] * 0.6)
+			var r: float = 7.0 * ui_k * (1.0 + _chi_pop[i] * 0.6)
 			var dpts := PackedVector2Array([bc + Vector2(0, -r * 1.25), bc + Vector2(r, 0), bc + Vector2(0, r * 1.25), bc + Vector2(-r, 0)])
 			if on:
 				var full: bool = player.chi >= 9

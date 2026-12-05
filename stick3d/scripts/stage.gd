@@ -233,7 +233,7 @@ func _half_extents() -> Vector2:
 func _place_camera(dt: float) -> void:
 	var half := _half_extents()
 	if dt > 0.0:
-		var want_look := player.facing * 1.6 + clampf(player.vel.x * 0.12, -1.0, 1.0)
+		var want_look: float = player.facing * 1.6 + clampf(player.vel.x * 0.12, -1.0, 1.0)
 		_look = lerpf(_look, want_look, 1.0 - exp(-dt * 1.8))
 		if player.on_floor or player.state == "dead" or absf(player.pos.y - _cam_y_anchor) > 2.4 or player.vel.y < -12.0:
 			_cam_y_anchor = lerpf(_cam_y_anchor, player.pos.y, 1.0 - exp(-dt * (3.0 if player.on_floor else 2.0)))
@@ -421,7 +421,7 @@ func spawn_shockwave(e, dir: float) -> void:
 func drop_debris(e) -> void:
 	var n := 3
 	for i in n:
-		var x := _rng.randf_range(arena_x0 + 1.5, arena_x1 - 1.5) if arena_x0 > -INF else e.pos.x + _rng.randf_range(-8, 8)
+		var x: float = _rng.randf_range(arena_x0 + 1.5, arena_x1 - 1.5) if arena_x0 > -INF else e.pos.x + _rng.randf_range(-8, 8)
 		if i == 0:
 			x = clampf(player.pos.x + _rng.randf_range(-1.0, 1.0), arena_x0 + 1.0, arena_x1 - 1.0)
 		var node := Node3D.new()
@@ -469,7 +469,7 @@ func _tick_projectiles(dt: float) -> void:
 			pr["delay"] -= dt
 			if pr["delay"] <= 0.0 and pr["kind"] == "palm" and player.alive:
 				# launch from where the palm actually is now
-				var dir := player.facing
+				var dir: float = player.facing
 				pr["p"] = Vector2(player.pos.x + dir * 0.7, player.pos.y + 0.95)
 				pr["v"] = Vector2(dir * 16.0, 0.0)
 				fx.ring(Vector3(pr["p"].x, pr["p"].y, 0.3), Color(0.6, 0.85, 1.0), 2.0)
@@ -607,7 +607,7 @@ func _spawn_wave(ar: Dictionary, kinds: Array) -> void:
 	var list: Array = []
 	for i in kinds.size():
 		var side := 1.0 if i % 2 == 0 else -1.0
-		var x := player.pos.x + side * (4.5 + float(i / 2) * 2.0)
+		var x: float = player.pos.x + side * (4.5 + float(i / 2) * 2.0)
 		if x > x1 or x < x0:
 			x = player.pos.x - side * (4.5 + float(i / 2) * 2.0)
 		x = clampf(x, x0, x1)
