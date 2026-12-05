@@ -56,9 +56,14 @@ func _tp(x: float, y: float) -> void:
 
 func _run() -> void:
 	var main = Game.main
-	main.set_screen_now(TitleScript.new())
+	var title = TitleScript.new()
+	main.set_screen_now(title)
 	await _wait(2.2)
 	await _shot("title")
+	# clean backdrop for the store feature graphic: no menu, no logo
+	title._ui.visible = false
+	await _wait(0.1)
+	await _shot("feature_bg")
 	await _store_shots()
 
 	st = StageScript.new()
@@ -274,12 +279,21 @@ func _store_shots() -> void:
 	await _shot("store_4_palm")
 	st._reset_arenas()
 	# 4: the boss
+	print("store boss: alive=", st.player.alive, " pos=", st.player.pos, " state=", st.boss_state)
+	st.player.hp = st.player.max_hp
 	_tp(166.0, 1.0)
 	_hold("right", true)
 	await _wait(0.4)
 	_hold("right", false)
 	st.player.invuln = 999.0
-	await _wait(4.2)
+	var waited := 0.0
+	while st.boss_state != "fight" and waited < 10.0:
+		await _wait(0.25)
+		waited += 0.25
+		if st.boss_state == "wait" and waited > 1.0:
+			_tp(169.5, 1.0)
+	print("store boss: state=", st.boss_state, " waited=", waited, " pos=", st.player.pos)
+	await _wait(0.6)
 	if st.boss != null and is_instance_valid(st.boss):
 		var b = st.boss
 		_tp(b.pos.x - 2.6, b.pos.y)
