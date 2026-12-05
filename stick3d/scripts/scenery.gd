@@ -1,0 +1,795 @@
+extends Node3D
+## Builds the 3D look of a stage from its gameplay geometry and theme: sky backdrop with the
+## moon, layered mountain silhouettes and bamboo forests at real depths (so parallax comes from
+## the perspective camera), mist sheets, fireflies, falling leaves, rock ground with moss and
+## grass, thorn brambles, bamboo platforms, shrines, gates and the exit torii.
+
+var theme := {}
+var world  # world.gd
+var data := {}
+var rng := RandomNumberGenerator.new()
+
+var env: Environment
+var moon: DirectionalLight3D
+var gate_nodes: Array = []  # Node3D per world gate
+var shrine_nodes: Array = []  # [{"node", "light", "core_mat", "lit"}]
+var exit_node: Node3D
+var _mist_mats: Array[ShaderMaterial] = []
+var _x0 := -60.0
+var _x1 := 260.0
+
+var _mat_rock: StandardMaterial3D
+var _mat_moss: StandardMaterial3D
+var _mat_grass: StandardMaterial3D
+var _mat_bamboo: StandardMaterial3D
+var _mat_wood: StandardMaterial3D
+var _mat_stone: StandardMaterial3D
+var _mat_thorn: StandardMaterial3D
+var _mat_red: StandardMaterial3D
+var _leaf_tex: ImageTexture
+
+
+func build(stage_data: Dictionary, w) -> void:
+	data = stage_data
+	theme = stage_data["theme"]
+	world = w
+	rng.seed = hash(String(stage_data["name"]))
+	_x0 = float(stage_data["cam_min_x"]) - 70.0
+	_x1 = float(stage_data["cam_max_x"]) + 70.0
+	_make_materials()
+	_environment()
+	_lights()
+	_mountains()
+	_forest_layers()
+	_ground()
+	_platforms()
+	_thorns()
+	_shrines()
+	_gates()
+	_exit_gate()
+	_mist()
+	_foreground()
+
+
+# ---------------------------------------------------------------- helpers
+
+func _col(k: String) -> Color:
+	return theme.get(k, Color.MAGENTA)
+
+
+func _std(c: Color, rough: float = 0.8) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	return m
+
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	return m
+
+
+func _mesh(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO, sc: Vector3 = Vector3.ONE, shadow: bool = true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = sc
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
+func _cyl(r_top: float, r_bot: float, hgt: float, seg: int = 10) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r_top
+	c.bottom_radius = r_bot
+	c.height = hgt
+	c.radial_segments = seg
+	c.rings = 1
+	return c
+
+
+func _noise_tex(freq: float, seed_v: int, size: int = 256) -> NoiseTexture2D:
+	var n := FastNoiseLite.new()
+	n.seed = seed_v
+	n.frequency = freq
+	n.fractal_octaves = 4
+	var t := NoiseTexture2D.new()
+	t.noise = n
+	t.width = size
+	t.height = size
+	t.seamless = true
+	return t
+
+
+func _make_materials() -> void:
+	_mat_rock = _std(_col("rock"), 0.92)
+	_mat_rock.albedo_texture = _noise_tex(0.02, 7)
+	_mat_rock.uv1_triplanar = true
+	_mat_rock.uv1_scale = Vector3(0.18, 0.18, 0.18)
+	_mat_rock.albedo_color = _col("rock") * 2.2
+	var nt := _noise_tex(0.05, 11)
+	nt.as_normal_map = true
+	nt.bump_strength = 6.0
+	_mat_rock.normal_enabled = true
+	_mat_rock.normal_texture = nt
+	_mat_rock.normal_scale = 0.8
+	_mat_moss = _std(_col("moss"), 0.95)
+	_mat_moss.albedo_texture = _noise_tex(0.06, 3)
+	_mat_moss.uv1_triplanar = true
+	_mat_moss.uv1_scale = Vector3(0.4, 0.4, 0.4)
+	_mat_moss.albedo_color = _col("moss") * 2.0
+	_mat_grass = _std(_col("grass"), 0.9)
+	_mat_grass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_bamboo = _std(_col("bamboo"), 0.55)
+	_mat_bamboo.rim_enabled = true
+	_mat_bamboo.rim = 0.4
+	_mat_wood = _std(Color(0.3, 0.22, 0.14), 0.8)
+	_mat_stone = _std(Color(0.42, 0.42, 0.44), 0.85)
+	_mat_stone.albedo_texture = _noise_tex(0.08, 21, 128)
+	_mat_stone.uv1_triplanar = true
+	_mat_thorn = _std(Color(0.08, 0.05, 0.07), 0.6)
+	_mat_thorn.emission_enabled = true
+	_mat_thorn.emission = Color(0.35, 0.02, 0.05)
+	_mat_thorn.emission_energy_multiplier = 0.6
+	_mat_thorn.rim_enabled = true
+	_mat_red = _std(Color(0.55, 0.07, 0.06), 0.6)
+	_leaf_tex = _make_leaf_texture()
+
+
+func _make_leaf_texture() -> ImageTexture:
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	for i in 9:
+		var c := Vector2(r.randf_range(30, 98), r.randf_range(30, 98))
+		var ang := r.randf_range(0.0, TAU)
+		var ln := r.randf_range(30, 48)
+		var wd := r.randf_range(5, 8)
+		var d := Vector2(cos(ang), sin(ang))
+		var shade := r.randf_range(0.75, 1.0)
+		for y in 128:
+			for x in 128:
+				var p := Vector2(x, y) - c
+				var along := p.dot(d)
+				var across := p.dot(Vector2(-d.y, d.x))
+				var t := along / ln
+				if t < -0.5 or t > 0.5:
+					continue
+				var half := wd * (1.0 - (2.0 * t) * (2.0 * t))
+				if absf(across) < half:
+					img.set_pixel(x, y, Color(shade, shade, shade, 1.0))
+	return ImageTexture.create_from_image(img)
+
+
+# ---------------------------------------------------------------- environment & lights
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = _col("sky_top")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = _col("ambient")
+	env.ambient_light_energy = float(theme.get("ambient_energy", 0.6))
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 5.0
+	env.fog_enabled = true
+	env.fog_light_color = _col("fog")
+	env.fog_density = float(theme.get("fog_density", 0.015))
+	env.fog_sky_affect = 0.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.85
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 0.95
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+
+func _lights() -> void:
+	moon = DirectionalLight3D.new()
+	moon.light_color = _col("moon_light")
+	moon.light_energy = float(theme.get("moon_energy", 1.2))
+	moon.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
+	moon.shadow_enabled = true
+	moon.shadow_opacity = 0.85
+	moon.shadow_blur = 1.5
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon.directional_shadow_max_distance = 45.0
+	add_child(moon)
+	var rim := DirectionalLight3D.new()
+	rim.light_color = _col("rim")
+	rim.light_energy = float(theme.get("rim_energy", 1.0))
+	rim.rotation_degrees = Vector3(-18.0, 160.0, 0.0)  # from behind, towards the camera
+	rim.shadow_enabled = false
+	add_child(rim)
+
+
+## The sky lives on a big quad attached to the camera, so it never parallaxes.
+func make_sky(cam: Camera3D) -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;
+uniform vec4 top_col : source_color;
+uniform vec4 mid_col : source_color;
+uniform vec4 low_col : source_color;
+uniform vec4 moon_col : source_color;
+uniform vec2 moon_pos = vec2(0.72, 0.72);
+uniform float aspect = 2.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec2 uv = vec2(UV.x, 1.0 - UV.y);
+	vec3 c = mix(low_col.rgb, mid_col.rgb, smoothstep(0.0, 0.45, uv.y));
+	c = mix(c, top_col.rgb, smoothstep(0.45, 1.0, uv.y));
+	vec2 d = (uv - moon_pos) * vec2(aspect, 1.0);
+	float r = length(d);
+	float disc = smoothstep(0.052, 0.047, r);
+	float halo = exp(-r * 9.0) * 0.55 + exp(-r * 3.0) * 0.18;
+	// a few darker blotches on the moon
+	float spots = 0.08 * smoothstep(0.03, 0.0, length(d - vec2(0.012, 0.01))) + 0.06 * smoothstep(0.02, 0.0, length(d + vec2(0.018, -0.006)));
+	c += moon_col.rgb * halo;
+	c = mix(c, moon_col.rgb * (1.25 - spots * 3.0), disc);
+	// stars
+	vec2 g = floor(uv * vec2(260.0 * aspect, 260.0));
+	float s = step(0.9965, hash(g)) * smoothstep(0.35, 0.9, uv.y) * (0.5 + 0.5 * sin(TIME * 2.0 + hash(g + 3.0) * 30.0));
+	c += vec3(s) * 0.7;
+	ALBEDO = c;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("top_col", _col("sky_top"))
+	m.set_shader_parameter("mid_col", _col("sky_mid"))
+	m.set_shader_parameter("low_col", _col("sky_low"))
+	m.set_shader_parameter("moon_col", _col("moon") * 1.6)
+	m.set_shader_parameter("moon_pos", theme.get("moon_pos", Vector2(0.72, 0.72)))
+	var q := QuadMesh.new()
+	q.size = Vector2(380.0, 150.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = Vector3(0, 6.0, -190.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.set_shader_parameter("aspect", 380.0 / 150.0)
+	cam.add_child(mi)
+
+
+# ---------------------------------------------------------------- far layers
+
+func _ridge_mesh(z: float, base_y: float, amp: float, freq: float, col: Color, seed_v: int, step: float = 3.0) -> void:
+	var n := FastNoiseLite.new()
+	n.seed = seed_v
+	n.frequency = freq
+	n.fractal_octaves = 3
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x := _x0 - absf(z) * 0.6
+	var xend := _x1 + absf(z) * 0.6
+	var prev_top := Vector3.ZERO
+	var first := true
+	while x <= xend:
+		var y := base_y + (n.get_noise_1d(x) * 0.5 + 0.5) * amp + absf(n.get_noise_1d(x * 3.1)) * amp * 0.25
+		var top := Vector3(x, y, z)
+		if not first:
+			var a := prev_top
+			var b := Vector3(prev_top.x, -40.0, z)
+			var c := Vector3(x, -40.0, z)
+			st.add_vertex(a)
+			st.add_vertex(top)
+			st.add_vertex(c)
+			st.add_vertex(a)
+			st.add_vertex(c)
+			st.add_vertex(b)
+		prev_top = top
+		first = false
+		x += step
+	var mesh := st.commit()
+	var mat := _flat(col)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(mesh, mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+
+
+func _mountains() -> void:
+	_ridge_mesh(-150.0, 2.0, 42.0, 0.008, _col("far").lerp(_col("sky_low"), 0.4), 1, 6.0)
+	_ridge_mesh(-105.0, -2.0, 28.0, 0.012, _col("far"), 2, 4.0)
+	_ridge_mesh(-70.0, -6.0, 18.0, 0.018, _col("far").lerp(_col("mid"), 0.5), 3, 3.0)
+
+
+func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: float, hgt: float, mat: Material, leaves: bool, shadow: bool) -> void:
+	var stalk := _cyl(1.0, 1.0, 1.0, 8)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = stalk
+	var xs: Array[Transform3D] = []
+	var leaf_xf: Array[Transform3D] = []
+	var x := _x0 - absf(z0) * 0.5
+	var xend := _x1 + absf(z0) * 0.5
+	while x < xend:
+		var cluster := rng.randi_range(1, 4)
+		for i in cluster:
+			var px := x + rng.randf_range(-0.8, 0.8)
+			var pz := rng.randf_range(z0, z1)
+			var r := rng.randf_range(r_min, r_max)
+			var hh := hgt * rng.randf_range(0.75, 1.15)
+			var base := world.ground_below(px, 30.0) if absf(pz) < 9.0 else -2.0
+			if base == -INF or base < -6.0:
+				base = -6.0
+			var lean := rng.randf_range(-0.06, 0.06)
+			var b := Basis().rotated(Vector3(0, 0, 1), lean)
+			b = b.scaled(Vector3(r, hh, r))
+			xs.append(Transform3D(b, Vector3(px - lean * hh * 0.5, base + hh * 0.5 - 0.3, pz)))
+			if leaves:
+				var nl := rng.randi_range(3, 6)
+				for j in nl:
+					var ly := base + hh * rng.randf_range(0.45, 1.0)
+					var lb := Basis().rotated(Vector3(0, 0, 1), rng.randf_range(-PI, PI))
+					var sz := rng.randf_range(1.2, 2.2)
+					lb = lb.scaled(Vector3(sz, sz, sz))
+					leaf_xf.append(Transform3D(lb, Vector3(px + rng.randf_range(-0.9, 0.9), ly, pz + rng.randf_range(-0.3, 0.3))))
+		x += spacing * rng.randf_range(0.6, 1.5)
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	if leaves and leaf_xf.size() > 0:
+		var q := QuadMesh.new()
+		q.size = Vector2(1, 1)
+		var lm := MultiMesh.new()
+		lm.transform_format = MultiMesh.TRANSFORM_3D
+		lm.mesh = q
+		lm.instance_count = leaf_xf.size()
+		for i in leaf_xf.size():
+			lm.set_instance_transform(i, leaf_xf[i])
+		var lmat := StandardMaterial3D.new()
+		lmat.albedo_texture = _leaf_tex
+		var base_col: Color = (mat as BaseMaterial3D).albedo_color
+		lmat.albedo_color = base_col.lerp(_col("grass"), 0.3)
+		lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		lmat.alpha_scissor_threshold = 0.5
+		lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if (mat as BaseMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+			lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lmat.roughness = 0.8
+		var lmi := MultiMeshInstance3D.new()
+		lmi.multimesh = lm
+		lmi.material_override = lmat
+		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lmi)
+
+
+func _forest_layers() -> void:
+	if String(theme.get("deco", "")) != "bamboo":
+		return
+	# far: flat silhouettes swallowed by fog
+	_bamboo_layer(-48.0, -36.0, 1.6, 0.16, 0.26, 34.0, _flat(_col("bamboo_far")), true, false)
+	_bamboo_layer(-30.0, -20.0, 1.5, 0.12, 0.2, 26.0, _flat(_col("bamboo_far").lerp(_col("bamboo"), 0.3)), true, false)
+	# mid: lit
+	var mid := _std(_col("bamboo") * 0.75, 0.6)
+	_bamboo_layer(-14.0, -8.0, 2.2, 0.09, 0.15, 18.0, mid, true, false)
+	# near: just behind the path, detailed and casting shadows
+	_bamboo_layer(-5.5, -2.6, 3.2, 0.08, 0.12, 14.0, _mat_bamboo, true, true)
+
+
+# ---------------------------------------------------------------- gameplay geometry
+
+func _ground() -> void:
+	for s in world.solids:
+		var r: Rect2 = s
+		var deep := r.size.y > 6.0 or r.position.y < -5.0
+		var z_back := -7.0 if deep else -1.6
+		var z_front := 1.5
+		var w := r.size.x
+		var hh := r.size.y
+		var depth := z_front - z_back
+		var center := Vector3(r.position.x + w * 0.5, r.position.y + hh * 0.5, (z_front + z_back) * 0.5)
+		_mesh(_box(Vector3(w, hh, depth)), _mat_rock, center)
+		# moss cap
+		var top := r.end.y
+		_mesh(_box(Vector3(w + 0.08, 0.16, depth + 0.08)), _mat_moss, Vector3(center.x, top - 0.06, center.z))
+		# chunky rocks along the front top edge to break the straight line
+		var n := int(w / 1.6)
+		for i in n:
+			var cx := r.position.x + rng.randf_range(0.3, w - 0.3)
+			var sz := Vector3(rng.randf_range(0.4, 1.1), rng.randf_range(0.25, 0.6), rng.randf_range(0.4, 0.9))
+			var rot := Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.6, 0.6), rng.randf_range(-0.3, 0.3))
+			_mesh(_box(sz), _mat_rock, Vector3(cx, top - sz.y * 0.45, z_front - rng.randf_range(0.0, 0.25)), rot)
+		_grass_strip(r.position.x, r.end.x, top, z_back, z_front)
+
+
+func _grass_strip(x0: float, x1: float, y: float, z_back: float, z_front: float) -> void:
+	var blade := PrismMesh.new()
+	blade.size = Vector3(0.08, 1.0, 0.02)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = blade
+	var xs: Array[Transform3D] = []
+	var count := int((x1 - x0) * 9.0)
+	for i in count:
+		var px := rng.randf_range(x0 + 0.05, x1 - 0.05)
+		var pz := rng.randf_range(maxf(z_back, -4.0), z_front)
+		# keep the walking lane mostly clear so feet read well
+		if absf(pz) < 0.5 and rng.randf() < 0.75:
+			continue
+		var hgt := rng.randf_range(0.18, 0.55)
+		var b := Basis().rotated(Vector3(0, 1, 0), rng.randf_range(0, PI)).rotated(Vector3(0, 0, 1), rng.randf_range(-0.35, 0.35))
+		b = b.scaled(Vector3(1, hgt, 1))
+		xs.append(Transform3D(b, Vector3(px, y + hgt * 0.5 - 0.02, pz)))
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = _mat_grass
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+func _platforms() -> void:
+	var pole := _cyl(0.085, 0.085, 1.0, 8)
+	var stake := _cyl(0.07, 0.07, 1.0, 8)
+	var rope := TorusMesh.new()
+	rope.inner_radius = 0.09
+	rope.outer_radius = 0.13
+	for o in world.oneways:
+		var r: Rect2 = o
+		var w := r.size.x + 0.3
+		var cx := r.position.x + r.size.x * 0.5
+		var y := r.position.y - 0.09
+		for zz in [-0.4, -0.13, 0.13, 0.4]:
+			_mesh(pole, _mat_bamboo, Vector3(cx, y + (0.02 if absf(zz) < 0.2 else 0.0), zz), Vector3(0, 0, PI * 0.5), Vector3(1, w, 1))
+		# support stakes down to the ground below
+		for sx in [r.position.x + 0.2, r.end.x - 0.2]:
+			var gb: float = world.ground_below(sx, r.position.y - 0.2)
+			if gb == -INF:
+				gb = r.position.y - 6.0
+			var ln := r.position.y - gb + 0.1
+			if ln > 0.3:
+				_mesh(stake, _mat_bamboo, Vector3(sx, gb + ln * 0.5 - 0.15, -0.55), Vector3(0, 0, rng.randf_range(-0.05, 0.05)), Vector3(1, ln, 1))
+				_mesh(stake, _mat_bamboo, Vector3(sx, gb + ln * 0.5 - 0.15, 0.55), Vector3(0, 0, rng.randf_range(-0.05, 0.05)), Vector3(1, ln, 1))
+			_mesh(rope, _mat_wood, Vector3(sx, y, 0), Vector3(0, 0, PI * 0.5), Vector3(1, 1, 5.5), false)
+
+
+func _thorns() -> void:
+	var cone := _cyl(0.0, 1.0, 1.0, 6)
+	for hz in world.hazards:
+		var r: Rect2 = hz
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = cone
+		var xs: Array[Transform3D] = []
+		var n := int(r.size.x * 14.0)
+		for i in n:
+			var px := rng.randf_range(r.position.x, r.end.x)
+			var pz := rng.randf_range(-3.0, 1.3)
+			var hh := rng.randf_range(0.35, 1.0)
+			var rad := rng.randf_range(0.04, 0.09)
+			var b := Basis().rotated(Vector3(1, 0, 0), rng.randf_range(-0.5, 0.5)).rotated(Vector3(0, 0, 1), rng.randf_range(-0.6, 0.6))
+			b = b.scaled(Vector3(rad, hh, rad))
+			xs.append(Transform3D(b, Vector3(px, r.position.y + hh * 0.4, pz)))
+		# tangled vines
+		mm.instance_count = xs.size()
+		for i in xs.size():
+			mm.set_instance_transform(i, xs[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = _mat_thorn
+		add_child(mmi)
+		var vine := _cyl(0.05, 0.05, 1.0, 6)
+		for i in int(r.size.x / 1.2):
+			var vx := r.position.x + float(i) * 1.2 + rng.randf_range(0, 1.0)
+			_mesh(vine, _mat_thorn, Vector3(vx, r.position.y + 0.25, rng.randf_range(-2.0, 1.0)),
+				Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0, PI), PI * 0.5 + rng.randf_range(-0.4, 0.4)), Vector3(1, rng.randf_range(1.0, 2.0), 1), false)
+
+
+func _shrines() -> void:
+	for sdef in data.get("shrines", []):
+		var x: float = sdef[0]
+		var y: float = sdef[1]
+		var root := Node3D.new()
+		root.position = Vector3(x, y, -1.2)
+		add_child(root)
+		var parts := [
+			[_cyl(0.55, 0.65, 0.25, 8), Vector3(0, 0.12, 0)],
+			[_cyl(0.16, 0.2, 1.0, 8), Vector3(0, 0.75, 0)],
+			[_cyl(0.45, 0.42, 0.14, 6), Vector3(0, 1.3, 0)],
+			[_cyl(0.3, 0.6, 0.35, 4), Vector3(0, 2.0, 0)],
+			[_cyl(0.0, 0.18, 0.25, 8), Vector3(0, 2.3, 0)],
+		]
+		for p in parts:
+			var mi := MeshInstance3D.new()
+			mi.mesh = p[0]
+			mi.material_override = _mat_stone
+			mi.position = p[1]
+			root.add_child(mi)
+		# the light box
+		var core_mat := StandardMaterial3D.new()
+		core_mat.albedo_color = Color(0.3, 0.2, 0.1)
+		core_mat.emission_enabled = true
+		core_mat.emission = Color(1.0, 0.6, 0.25)
+		core_mat.emission_energy_multiplier = 0.3
+		var core := MeshInstance3D.new()
+		core.mesh = _box(Vector3(0.5, 0.42, 0.5))
+		core.material_override = core_mat
+		core.position = Vector3(0, 1.6, 0)
+		root.add_child(core)
+		for pillar in [Vector3(0.24, 1.6, 0.24), Vector3(-0.24, 1.6, 0.24), Vector3(0.24, 1.6, -0.24), Vector3(-0.24, 1.6, -0.24)]:
+			var pm := MeshInstance3D.new()
+			pm.mesh = _box(Vector3(0.08, 0.46, 0.08))
+			pm.material_override = _mat_stone
+			pm.position = pillar
+			root.add_child(pm)
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.62, 0.3)
+		light.light_energy = 0.4
+		light.omni_range = 7.0
+		light.position = Vector3(0, 1.6, 0.8)
+		root.add_child(light)
+		# a little offering of paper charms on a rope
+		var rope := _cyl(0.015, 0.015, 1.6, 4)
+		var rm := MeshInstance3D.new()
+		rm.mesh = rope
+		rm.material_override = _mat_wood
+		rm.rotation = Vector3(0, 0, PI * 0.5)
+		rm.position = Vector3(0, 1.25, 0.47)
+		root.add_child(rm)
+		shrine_nodes.append({"node": root, "light": light, "core_mat": core_mat, "lit": false, "x": x, "y": y})
+
+
+func light_shrine(i: int) -> void:
+	var s: Dictionary = shrine_nodes[i]
+	s["lit"] = true
+	var tw := create_tween()
+	tw.tween_property(s["light"], "light_energy", 2.4, 0.6)
+	tw.parallel().tween_property(s["core_mat"], "emission_energy_multiplier", 3.0, 0.6)
+
+
+func _gates() -> void:
+	var pole := _cyl(0.1, 0.1, 1.0, 8)
+	for g in world.gates:
+		var r: Rect2 = g["r"]
+		var root := Node3D.new()
+		root.position = Vector3(r.position.x + r.size.x * 0.5, r.position.y - r.size.y - 0.3, 0)
+		add_child(root)
+		for i in 7:
+			var zz := -0.9 + float(i) * 0.3
+			var hgt := r.size.y + rng.randf_range(-0.2, 0.4)
+			var mi := MeshInstance3D.new()
+			mi.mesh = pole
+			mi.material_override = _mat_bamboo
+			mi.position = Vector3(rng.randf_range(-0.12, 0.12), hgt * 0.5, zz)
+			mi.scale = Vector3(1, hgt, 1)
+			root.add_child(mi)
+			# sharpened tip
+			var tip := MeshInstance3D.new()
+			tip.mesh = _cyl(0.0, 0.1, 0.35, 8)
+			tip.material_override = _mat_bamboo
+			tip.position = Vector3(mi.position.x, hgt + 0.17, zz)
+			root.add_child(tip)
+		for yy in [0.8, r.size.y - 0.6]:
+			var tie := MeshInstance3D.new()
+			tie.mesh = _box(Vector3(0.12, 0.08, 2.1))
+			tie.material_override = _mat_wood
+			tie.position = Vector3(0, yy, 0)
+			root.add_child(tie)
+		root.visible = false
+		gate_nodes.append({"node": root, "r": r, "k": 0.0})
+
+
+func set_gate_visual(i: int, closed: bool) -> void:
+	var gn: Dictionary = gate_nodes[i]
+	var root: Node3D = gn["node"]
+	var r: Rect2 = gn["r"]
+	root.visible = true
+	var y_closed := r.position.y - 0.25
+	var y_open := r.position.y - r.size.y - 0.6
+	var tw := create_tween()
+	tw.tween_property(root, "position:y", y_closed if closed else y_open, 0.35 if closed else 0.8).set_trans(Tween.TRANS_BACK if closed else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if not closed:
+		tw.tween_callback(func() -> void: root.visible = false)
+
+
+func _exit_gate() -> void:
+	var ex: Array = data.get("exit", [])
+	if ex.is_empty():
+		return
+	var x: float = ex[0]
+	var y: float = ex[1]
+	exit_node = Node3D.new()
+	exit_node.position = Vector3(x, y, -0.6)
+	add_child(exit_node)
+	var pillar := _cyl(0.2, 0.24, 5.0, 10)
+	for px in [-1.6, 1.6]:
+		var p := MeshInstance3D.new()
+		p.mesh = pillar
+		p.material_override = _mat_red
+		p.position = Vector3(px, 2.5, 0)
+		exit_node.add_child(p)
+	var beam := MeshInstance3D.new()
+	beam.mesh = _box(Vector3(4.8, 0.3, 0.45))
+	beam.material_override = _mat_red
+	beam.position = Vector3(0, 5.0, 0)
+	exit_node.add_child(beam)
+	var top := MeshInstance3D.new()
+	top.mesh = _box(Vector3(5.6, 0.22, 0.55))
+	top.material_override = _std(Color(0.08, 0.06, 0.06), 0.7)
+	top.position = Vector3(0, 5.35, 0)
+	exit_node.add_child(top)
+	var beam2 := MeshInstance3D.new()
+	beam2.mesh = _box(Vector3(4.0, 0.2, 0.3))
+	beam2.material_override = _mat_red
+	beam2.position = Vector3(0, 4.2, 0)
+	exit_node.add_child(beam2)
+	# glowing veil between the pillars, shown when the way is open
+	var veil_mat := StandardMaterial3D.new()
+	veil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	veil_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	veil_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	veil_mat.albedo_color = Color(1.0, 0.8, 0.45, 0.35)
+	veil_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var veil := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.0, 4.0)
+	veil.mesh = q
+	veil.material_override = veil_mat
+	veil.position = Vector3(0, 2.0, 0)
+	veil.name = "Veil"
+	veil.visible = false
+	exit_node.add_child(veil)
+
+
+func open_exit() -> void:
+	if exit_node != null:
+		var v := exit_node.get_node_or_null("Veil")
+		if v != null:
+			v.visible = true
+
+
+func _mist() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform vec4 col : source_color;
+uniform float speed = 0.02;
+uniform float density = 0.5;
+uniform float scale = 0.08;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
+varying vec3 wpos;
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = vec2(wpos.x * scale + TIME * speed, wpos.y * scale * 2.5);
+	float n = fbm(p) * fbm(p * 0.5 + vec2(TIME * speed * 0.6, 3.0));
+	float v = smoothstep(0.0, 0.35, UV.y) * smoothstep(1.0, 0.45, UV.y);
+	ALBEDO = col.rgb;
+	ALPHA = clamp(n * 2.2 * v * density, 0.0, 1.0) * col.a;
+}
+"""
+	var layers := [[-3.8, -1.0, 4.0, 0.55, 0.05], [-11.0, 0.0, 7.0, 0.7, 0.035], [-24.0, 2.0, 12.0, 0.85, 0.025]]
+	for l in layers:
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		var c: Color = _col("mist")
+		c.a = 0.55
+		m.set_shader_parameter("col", c)
+		m.set_shader_parameter("density", l[3])
+		m.set_shader_parameter("speed", l[4] * 6.0)
+		m.set_shader_parameter("scale", 0.06)
+		var q := QuadMesh.new()
+		q.size = Vector2(_x1 - _x0 + 80.0, l[2])
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = m
+		mi.position = Vector3((_x0 + _x1) * 0.5, l[1], l[0])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_mist_mats.append(m)
+
+
+func _foreground() -> void:
+	# a few dark bamboo stalks and leaves very close to the camera frame the action
+	var mat := _flat(Color(0.012, 0.018, 0.02))
+	var stalk := _cyl(0.2, 0.2, 1.0, 8)
+	var x := _x0 + 20.0
+	while x < _x1 - 20.0:
+		x += rng.randf_range(16.0, 30.0)
+		var z := rng.randf_range(4.0, 6.0)
+		var mi := _mesh(stalk, mat, Vector3(x, 4.0, z), Vector3(0, 0, rng.randf_range(-0.08, 0.08)), Vector3(1, 30.0, 1), false)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lq := QuadMesh.new()
+		lq.size = Vector2(3.2, 3.2)
+		var lmat := StandardMaterial3D.new()
+		lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lmat.albedo_texture = _leaf_tex
+		lmat.albedo_color = Color(0.01, 0.015, 0.018)
+		lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for j in 3:
+			_mesh(lq, lmat, Vector3(x + rng.randf_range(-1.5, 1.5), rng.randf_range(5.0, 10.0), z + 0.2), Vector3(0, 0, rng.randf_range(0, TAU)), Vector3.ONE, false)
+
+
+## Fireflies and drifting leaves that follow the camera.
+func make_ambient_particles(parent: Node3D) -> void:
+	var ff := CPUParticles3D.new()
+	ff.amount = 60
+	ff.lifetime = 6.0
+	ff.preprocess = 6.0
+	ff.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	ff.emission_box_extents = Vector3(18.0, 7.0, 6.0)
+	ff.direction = Vector3(0, 1, 0)
+	ff.spread = 180.0
+	ff.initial_velocity_min = 0.1
+	ff.initial_velocity_max = 0.4
+	ff.gravity = Vector3(0, 0.02, 0)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.07, 0.07)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = _col("firefly") * 2.5
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	ff.mesh = q
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 0))
+	grad.set_color(1, Color(1, 1, 1, 0))
+	grad.add_point(0.2, Color(1, 1, 1, 1))
+	grad.add_point(0.8, Color(1, 1, 1, 1))
+	ff.color_ramp = grad
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ff.position = Vector3(0, 3.0, -2.0)
+	parent.add_child(ff)
+	var lv := CPUParticles3D.new()
+	lv.amount = 24
+	lv.lifetime = 7.0
+	lv.preprocess = 7.0
+	lv.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	lv.emission_box_extents = Vector3(20.0, 1.0, 5.0)
+	lv.direction = Vector3(-1, -0.4, 0)
+	lv.spread = 25.0
+	lv.initial_velocity_min = 0.6
+	lv.initial_velocity_max = 1.4
+	lv.gravity = Vector3(-0.2, -0.5, 0)
+	lv.angular_velocity_min = -90.0
+	lv.angular_velocity_max = 90.0
+	lv.angle_min = 0.0
+	lv.angle_max = 360.0
+	var lq := QuadMesh.new()
+	lq.size = Vector2(0.22, 0.22)
+	var lm := StandardMaterial3D.new()
+	lm.albedo_texture = _leaf_tex
+	lm.albedo_color = _col("bamboo").lerp(Color(0.6, 0.55, 0.3), 0.4)
+	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	lq.material = lm
+	lv.mesh = lq
+	lv.position = Vector3(4.0, 9.0, -1.0)
+	parent.add_child(lv)
