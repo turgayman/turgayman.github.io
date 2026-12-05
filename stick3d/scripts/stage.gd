@@ -13,9 +13,9 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const MenuScript = preload("res://scripts/ui_menu.gd")
 const StageData = preload("res://scripts/stage_data.gd")
 
-const CAM_DIST := 13.5
+const CAM_DIST := 11.5
 const CAM_FOV := 38.0
-const CAM_PITCH := 7.0
+const CAM_PITCH := 5.0
 
 var idx := 0
 var data := {}
@@ -927,6 +927,8 @@ func toggle_pause() -> void:
 	get_tree().paused = p
 	_pause_cd = 0.25
 	_pause_layer.visible = p
+	hud.visible = not p
+	touch.visible = Game.touch_enabled and not p
 	_pause_menu.sel = 0
 	Sfx.duck(p)
 	Sfx.play("ui_select", -8.0, 0.8 if p else 1.0)

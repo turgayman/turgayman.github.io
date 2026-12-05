@@ -17,9 +17,10 @@ func _ready() -> void:
 
 func _wait(sec: float) -> void:
 	var t := 0.0
+	# counts game time in physics steps, so the tour is the same however slow the CI renderer is
 	while t < sec:
-		await get_tree().process_frame
-		t += get_process_delta_time() / maxf(Engine.time_scale, 0.05)
+		await get_tree().physics_frame
+		t += 1.0 / float(Engine.physics_ticks_per_second)
 
 
 func _shot(label: String) -> void:

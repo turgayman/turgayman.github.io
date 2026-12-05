@@ -70,7 +70,7 @@ uniform vec4 edge : source_color = vec4(1.0);
 uniform float prog = 0.0;
 void fragment() {
 	float head = prog * 1.6;
-	float vis = smoothstep(head, head - 0.12, UV.x) * smoothstep(head - 1.05, head - 0.35, UV.x);
+	float vis = (1.0 - smoothstep(head - 0.12, head, UV.x)) * smoothstep(head - 1.05, head - 0.35, UV.x);
 	float across = UV.y;
 	float core = smoothstep(0.0, 0.85, across);
 	vec3 c = mix(col.rgb, edge.rgb * 2.2, pow(across, 3.0));

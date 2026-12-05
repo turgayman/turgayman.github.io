@@ -48,7 +48,7 @@ func build(stage_data: Dictionary, w) -> void:
 	_gates()
 	_exit_gate()
 	_mist()
-	_foreground()
+	_back_floor()
 
 
 # ---------------------------------------------------------------- helpers
@@ -117,18 +117,18 @@ func _make_materials() -> void:
 	_mat_rock.albedo_texture = _noise_tex(0.02, 7)
 	_mat_rock.uv1_triplanar = true
 	_mat_rock.uv1_scale = Vector3(0.18, 0.18, 0.18)
-	_mat_rock.albedo_color = _col("rock") * 2.2
+	_mat_rock.albedo_color = _col("rock") * 1.3
 	var nt := _noise_tex(0.05, 11)
 	nt.as_normal_map = true
 	nt.bump_strength = 6.0
 	_mat_rock.normal_enabled = true
 	_mat_rock.normal_texture = nt
-	_mat_rock.normal_scale = 0.8
+	_mat_rock.normal_scale = 0.5
 	_mat_moss = _std(_col("moss"), 0.95)
 	_mat_moss.albedo_texture = _noise_tex(0.06, 3)
 	_mat_moss.uv1_triplanar = true
 	_mat_moss.uv1_scale = Vector3(0.4, 0.4, 0.4)
-	_mat_moss.albedo_color = _col("moss") * 2.0
+	_mat_moss.albedo_color = _col("moss") * 1.4
 	_mat_grass = _std(_col("grass"), 0.9)
 	_mat_grass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_bamboo = _std(_col("bamboo"), 0.55)
@@ -141,7 +141,7 @@ func _make_materials() -> void:
 	_mat_thorn = _std(Color(0.08, 0.05, 0.07), 0.6)
 	_mat_thorn.emission_enabled = true
 	_mat_thorn.emission = Color(0.35, 0.02, 0.05)
-	_mat_thorn.emission_energy_multiplier = 0.6
+	_mat_thorn.emission_energy_multiplier = 1.4
 	_mat_thorn.rim_enabled = true
 	_mat_red = _std(Color(0.55, 0.07, 0.06), 0.6)
 	_leaf_tex = _make_leaf_texture()
@@ -241,10 +241,10 @@ void fragment() {
 	c = mix(c, top_col.rgb, smoothstep(0.45, 1.0, uv.y));
 	vec2 d = (uv - moon_pos) * vec2(aspect, 1.0);
 	float r = length(d);
-	float disc = smoothstep(0.052, 0.047, r);
+	float disc = 1.0 - smoothstep(0.047, 0.052, r);
 	float halo = exp(-r * 9.0) * 0.55 + exp(-r * 3.0) * 0.18;
 	// a few darker blotches on the moon
-	float spots = 0.08 * smoothstep(0.03, 0.0, length(d - vec2(0.012, 0.01))) + 0.06 * smoothstep(0.02, 0.0, length(d + vec2(0.018, -0.006)));
+	float spots = 0.08 * (1.0 - smoothstep(0.0, 0.03, length(d - vec2(0.012, 0.01)))) + 0.06 * (1.0 - smoothstep(0.0, 0.02, length(d + vec2(0.018, -0.006))));
 	c += moon_col.rgb * halo;
 	c = mix(c, moon_col.rgb * (1.25 - spots * 3.0), disc);
 	// stars
@@ -329,7 +329,7 @@ func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: fl
 			var pz := rng.randf_range(z0, z1)
 			var r := rng.randf_range(r_min, r_max)
 			var hh := hgt * rng.randf_range(0.75, 1.15)
-			var base: float = world.ground_below(px, 30.0) if absf(pz) < 9.0 else -2.0
+			var base: float = world.ground_below(px, 30.0) if absf(pz) < 5.0 else -0.6
 			if base == -INF or base < -6.0:
 				base = -6.0
 			var lean := rng.randf_range(-0.06, 0.06)
@@ -389,7 +389,7 @@ func _forest_layers() -> void:
 	var mid := _std(_col("bamboo") * 0.75, 0.6)
 	_bamboo_layer(-14.0, -8.0, 2.2, 0.09, 0.15, 18.0, mid, true, false)
 	# near: just behind the path, detailed and casting shadows
-	_bamboo_layer(-5.5, -2.6, 3.2, 0.08, 0.12, 14.0, _mat_bamboo, true, true)
+	_bamboo_layer(-4.2, -2.4, 3.2, 0.08, 0.12, 14.0, _mat_bamboo, true, true)
 
 
 # ---------------------------------------------------------------- gameplay geometry
@@ -398,7 +398,7 @@ func _ground() -> void:
 	for s in world.solids:
 		var r: Rect2 = s
 		var deep := r.size.y > 6.0 or r.position.y < -5.0
-		var z_back := -7.0 if deep else -1.6
+		var z_back := -4.5 if deep else -1.6
 		var z_front := 1.5
 		var w := r.size.x
 		var hh := r.size.y
@@ -479,11 +479,11 @@ func _thorns() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = cone
 		var xs: Array[Transform3D] = []
-		var n := int(r.size.x * 14.0)
+		var n := int(r.size.x * 30.0)
 		for i in n:
 			var px := rng.randf_range(r.position.x, r.end.x)
 			var pz := rng.randf_range(-3.0, 1.3)
-			var hh := rng.randf_range(0.35, 1.0)
+			var hh := rng.randf_range(0.4, 1.3)
 			var rad := rng.randf_range(0.04, 0.09)
 			var b := Basis().rotated(Vector3(1, 0, 0), rng.randf_range(-0.5, 0.5)).rotated(Vector3(0, 0, 1), rng.randf_range(-0.6, 0.6))
 			b = b.scaled(Vector3(rad, hh, rad))
@@ -687,7 +687,7 @@ void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = vec2(wpos.x * scale + TIME * speed, wpos.y * scale * 2.5);
 	float n = fbm(p) * fbm(p * 0.5 + vec2(TIME * speed * 0.6, 3.0));
-	float v = smoothstep(0.0, 0.35, UV.y) * smoothstep(1.0, 0.45, UV.y);
+	float v = smoothstep(0.0, 0.35, UV.y) * (1.0 - smoothstep(0.45, 1.0, UV.y));
 	ALBEDO = col.rgb;
 	ALPHA = clamp(n * 2.2 * v * density, 0.0, 1.0) * col.a;
 }
@@ -711,6 +711,14 @@ void fragment() {
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_mist_mats.append(m)
+
+
+## A dark forest floor behind the path, so the bamboo in the back stands on something.
+func _back_floor() -> void:
+	var p := PlaneMesh.new()
+	p.size = Vector2(_x1 - _x0 + 200.0, 80.0)
+	var m := _std(_col("mid") * 0.6, 1.0)
+	_mesh(p, m, Vector3((_x0 + _x1) * 0.5, -0.6, -44.5), Vector3.ZERO, Vector3.ONE, false)
 
 
 func _foreground() -> void:
