@@ -94,5 +94,5 @@ func _draw_art() -> void:
 		_art.draw_texture_rect(Game.tex("tiles/" + String(gw["gem"])), Rect2(p - Vector2(48, 48), Vector2(96, 96)), false)
 	var bp := c + Vector2(0, 120.0 + absf(sin(_t * 4.0)) * -30.0)
 	_art.draw_set_transform(bp, sin(_t * 4.0) * 0.1, Vector2(0.8, 0.8))
-	_art.draw_texture(Game.tex("chars/character_green_jump" if sin(_t * 4.0) > 0.0 else "chars/character_green_front"), Vector2(-64, -126))
+	_art.draw_texture(Game.tex("chars/character_%s_%s" % [Game.skin(), "jump" if sin(_t * 4.0) > 0.0 else "front"]), Vector2(-64, -126))
 	_art.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -177,7 +177,7 @@ class World:
 class P:
     __slots__ = ("x", "y", "vx", "vy", "facing", "on_floor", "on_ice", "plat", "wall_dir", "coyote", "buffer",
                  "wall_coyote", "last_wall", "wall_lock", "wall_stick", "jumping", "boost", "held", "t", "dead",
-                 "won", "fall_peak")
+                 "won", "fall_peak", "par")
 
     def copy(self):
         n = P()
@@ -203,6 +203,7 @@ def new_player(W):
     p.t = 0.0
     p.dead = p.won = False
     p.fall_peak = 0.0
+    p.par = None
     return p
 
 
@@ -469,6 +470,7 @@ def search(W, start, target, budget, weight, coarse, has_time):
         f, g, _, p = heapq.heappop(heap)
         for a in ACTIONS:
             q = p.copy()
+            q.par = p
             for _ in range(MACRO):
                 step(W, q, a[0], a[1], q.t)
                 if q.dead or q.won:

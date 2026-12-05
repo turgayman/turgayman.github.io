@@ -85,7 +85,7 @@ func _draw_hud() -> void:
 	var dc := drect.get_center()
 	var dr := Rect2(dc - drect.size * 0.5 * pop, drect.size * pop)
 	UI.pill(_c, dr, UI.CREAM.lerp(UI.RED, _death_pop * 0.6))
-	_c.draw_texture_rect(Game.tex("tiles/hud_player_helmet_green"), Rect2(dr.position + Vector2(10, 9), Vector2(40, 40)), false)
+	_c.draw_texture_rect(Game.tex("tiles/hud_player_helmet_" + Game.skin()), Rect2(dr.position + Vector2(10, 9), Vector2(40, 40)), false)
 	_c.draw_string(Game.font_title, Vector2(dr.position.x + 52, m + 42), str(level.deaths), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x - 60, 34, UI.INK)
 
 	# star slot
@@ -97,6 +97,16 @@ func _draw_hud() -> void:
 		var c := sr.get_center()
 		_c.draw_texture_rect(Game.tex("tiles/star"), Rect2(c - Vector2(24, 24) * sp, Vector2(48, 48) * sp), false,
 			Color(1, 1, 1, 1) if got else Color(0.3, 0.3, 0.4, 0.35))
+
+	# checkpoint toast
+	var ct: float = level.checkpoint_toast()
+	if ct > 0.0:
+		var ka := clampf(minf((1.6 - ct) / 0.15, ct / 0.4), 0.0, 1.0)
+		var msg := "KONTROL NOKTASI!"
+		var mw := Game.font_title.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x + 56.0
+		var mr := Rect2(vs.x * 0.5 - mw * 0.5, m + 76.0 - (1.0 - ka) * 90.0, mw, 54)
+		UI.pill(_c, mr, UI.GREEN)
+		_c.draw_string(Game.font_title, Vector2(mr.position.x, mr.position.y + 39), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 32, Color.WHITE)
 
 	# intro banner
 	var it: float = level._intro_t

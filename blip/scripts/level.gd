@@ -53,6 +53,10 @@ var springs: Array = []
 var platforms: Array = []
 var fireballs: Array = []
 var stars: Array = []
+var checkpoints: Array = []
+var _cp := -1  # index of the last flag touched, -1 = level start
+var _cp_star := false  # bonus star was taken before reaching that flag
+var _cp_toast := 0.0
 var goal
 var spawn_pos := Vector2.ZERO
 
@@ -237,6 +241,11 @@ func _build_objects() -> void:
 				var rl := Ents.RisingLava.new()
 				_add_obj(rl, pos, d)
 				hazards.append(rl)
+	for c in data.get("cps", []):
+		var cp := Ents.Checkpoint.new()
+		add_child(cp)
+		cp.setup(self, _cell_center(float(c[0]), float(c[1])), {})
+		checkpoints.append(cp)
 
 
 func has_object_near(x: int, y: int) -> bool:
@@ -437,7 +446,7 @@ func _physics_process(dt: float) -> void:
 	match state:
 		"play":
 			if Input.is_action_just_pressed("restart"):
-				_respawn(false)
+				_respawn(false, true)
 				return
 			if not _timer_on and player.any_input():
 				_timer_on = true
@@ -445,13 +454,14 @@ func _physics_process(dt: float) -> void:
 				time += dt
 			_tick_world(dt)
 			player.tick(dt)
+			_check_flags()
 			if state == "play" and goal != null and player.alive and goal.trigger_rect().intersects(player.rect()):
 				_on_clear()
 		"dead":
 			_tick_world(dt)
 			_dead_t -= dt
 			if _dead_t <= 0.0:
-				_respawn(false)
+				_respawn(false, false)
 		"clear":
 			_clear_t += dt
 			_tick_world(dt * 0.25)
@@ -463,6 +473,9 @@ func _physics_process(dt: float) -> void:
 
 
 func _tick_world(dt: float) -> void:
+	_cp_toast = maxf(0.0, _cp_toast - dt)
+	for c in checkpoints:
+		c.tick(dt)
 	for p in platforms:
 		p.tick(dt)
 	for o in objects:
@@ -499,24 +512,70 @@ func player_died() -> void:
 	Input.start_joy_vibration(0, 0.6, 0.9, 0.18)
 
 
-func _respawn(first: bool) -> void:
+## full: back to the level start (first spawn, restart key, pause menu). Otherwise (after a
+## death) Blip comes back at the last flag, the clock keeps running and a star taken before
+## that flag stays taken.
+func _respawn(first: bool, full: bool = true) -> void:
 	if not first and state == "play" and player.alive:
 		# manual restart: keep the attempt for the replay too
 		_attempts.append([player.rec_pos, player.rec_frame, true])
 	state = "play"
-	time = 0.0
-	_timer_on = false
-	_star_this_life = false
+	if full or _cp < 0:
+		if full:
+			_cp = -1
+			_cp_star = false
+			for c in checkpoints:
+				c.reset()
+			time = 0.0
+			_timer_on = false
+		_star_this_life = false
+	else:
+		_star_this_life = _cp_star
 	for o in objects:
 		o.reset()
+	if _star_this_life:
+		for st in stars:
+			st.taken = true
+			st.visible = false
 	for f in fireballs:
 		f.queue_free()
 	fireballs.clear()
-	player.spawn(spawn_pos)
+	var at := spawn_pos
+	if _cp >= 0:
+		at = checkpoints[_cp].spawn_point()
+	player.spawn(at)
 	if not first:
 		Sfx.play("portal", -12.0, 1.6)
-	fx.ring(spawn_pos, Color(1, 1, 1, 0.9), 70.0)
-	fx.puff(spawn_pos, 8, Color(1, 1, 1, 0.8))
+	fx.ring(at, Color(1, 1, 1, 0.9), 70.0)
+	fx.puff(at, 8, Color(1, 1, 1, 0.8))
+
+
+func _check_flags() -> void:
+	if not player.alive:
+		return
+	var r: Rect2 = player.rect()
+	for i in checkpoints.size():
+		var c = checkpoints[i]
+		if not c.trigger_rect().intersects(r):
+			continue
+		if i == _cp:
+			# came back through the current flag with the star: keep it from now on
+			_cp_star = _cp_star or _star_this_life
+			continue
+		if c.active:
+			continue  # an older flag, walking back past it does not move the respawn point
+		_cp = i
+		_cp_star = _star_this_life
+		c.activate()
+		_cp_toast = 1.6
+		Sfx.play("unlock", -6.0, 1.2)
+		fx.ring(c.home, Color(0.45, 0.95, 0.55), 90.0)
+		for k in 8:
+			fx.sparkle(c.home + Vector2(randf_range(-30, 30), randf_range(-50, 10)), Color(0.6, 1.0, 0.6))
+
+
+func checkpoint_toast() -> float:
+	return _cp_toast
 
 
 func _on_clear() -> void:
@@ -536,7 +595,9 @@ func _on_clear() -> void:
 
 func _show_results() -> void:
 	state = "results"
+	var stars_before := Game.total_stars()
 	var res: Dictionary = Game.record_clear(world_index, level_index, time, deaths, _star_this_life)
+	res["unlocks"] = Game.unlocks_between(stars_before, Game.total_stars())
 	Sfx.play("clear", -2.0)
 	Sfx.duck(true)
 	player.visible = false
@@ -581,7 +642,7 @@ func close_pause() -> void:
 
 func restart_from_menu() -> void:
 	close_pause()
-	_respawn(false)
+	_respawn(false, true)
 
 
 func _notification(what: int) -> void:

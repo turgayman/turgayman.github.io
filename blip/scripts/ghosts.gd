@@ -16,7 +16,7 @@ var _popped := {}
 func _ready() -> void:
 	z_index = 6
 	for f in FRAMES:
-		_tex[f] = Game.tex("chars/character_green_%s" % f)
+		_tex[f] = Game.tex("chars/character_%s_%s" % [Game.skin(), f])
 
 
 func start(attempts: Array) -> void:

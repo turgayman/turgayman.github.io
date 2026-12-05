@@ -179,6 +179,49 @@ func total_stars() -> int:
 	return n
 
 
+# ---------------------------------------------------------------- costumes
+
+## Blip colours and trails, unlocked by the total number of bonus stars.
+const SKINS := [
+	{"id": "green", "name": "Yeşil", "stars": 0},
+	{"id": "beige", "name": "Kum", "stars": 3},
+	{"id": "pink", "name": "Pembe", "stars": 6},
+	{"id": "purple", "name": "Mor", "stars": 10},
+	{"id": "yellow", "name": "Altın", "stars": 15},
+]
+const TRAILS := [
+	{"id": "none", "name": "İz yok", "stars": 0},
+	{"id": "sparkle", "name": "Yıldız Tozu", "stars": 20},
+	{"id": "rainbow", "name": "Gökkuşağı", "stars": 28},
+]
+
+
+func _pick(list: Array, key: String, def: String) -> String:
+	var id: String = get_setting(key, def)
+	for it in list:
+		if it["id"] == id:
+			return id if total_stars() >= int(it["stars"]) or capture_dir != "" else def
+	return def
+
+
+func skin() -> String:
+	return _pick(SKINS, "skin", "green")
+
+
+func trail() -> String:
+	return _pick(TRAILS, "trail", "none")
+
+
+## Names of costumes unlocked by going from `before` to `after` stars.
+static func unlocks_between(before: int, after: int) -> Array:
+	var out: Array = []
+	for it in SKINS + TRAILS:
+		var need := int(it["stars"])
+		if need > before and need <= after:
+			out.append(String(it["name"]))
+	return out
+
+
 ## Rank letter for a time against the level's par time.
 static func rank(time: float, par: float) -> String:
 	if time <= par:

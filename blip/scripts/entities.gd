@@ -540,3 +540,50 @@ class RisingLava extends Node2D:
 		for i in n + 1:
 			draw_texture_rect(Game.tex("tiles/lava_top"), Rect2(x0 + float(i) * 64.0 - off, top, 64, 64), false)
 		draw_rect(Rect2(x0, top - 90.0, width + 128.0, 90.0), Color(1.0, 0.45, 0.1, 0.08))
+
+
+## Checkpoint flag: grey until Blip runs past it, then it waves green and Blip comes back here
+## after a death (a manual restart goes back to the start of the level).
+class Checkpoint extends Node2D:
+	var level
+	var home := Vector2.ZERO
+	var active := false
+	var t := 0.0
+	var pop := 0.0
+
+	func setup(lv, pos: Vector2, _d: Dictionary) -> void:
+		level = lv
+		home = pos
+		position = pos
+		z_index = 2
+
+	func reset() -> void:
+		active = false
+		pop = 0.0
+		queue_redraw()
+
+	func spawn_point() -> Vector2:
+		return Vector2(home.x, home.y + T * 0.5 - 22.0)
+
+	func trigger_rect() -> Rect2:
+		return Rect2(home.x - 36.0, home.y - 96.0, 72.0, 128.0)
+
+	func activate() -> void:
+		active = true
+		pop = 1.0
+		queue_redraw()
+
+	func tick(dt: float) -> void:
+		t += dt
+		pop = maxf(0.0, pop - dt * 2.5)
+		queue_redraw()
+
+	func _draw() -> void:
+		var s := 1.0 + pop * 0.35
+		draw_set_transform(Vector2(0, 32), 0.0, Vector2(s, s))
+		if active:
+			var f := "tiles/flag_green_a" if int(t * 6.0) % 2 == 0 else "tiles/flag_green_b"
+			draw_texture_rect(Game.tex(f), Rect2(-32, -64, 64, 64), false)
+		else:
+			draw_texture_rect(Game.tex("tiles/flag_off"), Rect2(-32, -64, 64, 64), false, Color(1, 1, 1, 0.9))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

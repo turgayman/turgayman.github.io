@@ -70,7 +70,8 @@ def levels():
     L.ground(0, 4, 10).put(2, 9, "P")
     L.plat([(6, 9), (14, 9)], 3, 2.5)
     L.plat([(18, 10), (18, 5)], 3, 2.0, 0.72)
-    L.plat([(22, 5), (30, 5)], 3, 3.0, 1.86)
+    L.fill(21, 5, 22, 11, "#")  # stone pillar in the lava: the checkpoint
+    L.plat([(23, 5), (30, 5)], 3, 3.0, 1.86)
     L.plat([(33, 6), (33, 10)], 3, 2.5, 0.75)
     L.ground(38, 47, 9).cannon(47, 8, "l", 2.2)
     L.put(26, 3, "s").put(44, 8, "G")

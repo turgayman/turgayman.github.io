@@ -75,8 +75,18 @@ def color(c):
     return "Color(%s, %s, %s)" % tuple(repr(float(x)) for x in c)
 
 
+def load_checkpoints():
+    """Flags from tools/checkpoints.py (run it after changing a level)."""
+    path = os.path.join(os.path.dirname(__file__), "checkpoints.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
 def main():
     prev = sys.argv[1] if len(sys.argv) > 1 else None
+    cps = load_checkpoints()
     if prev:
         import preview
         os.makedirs(prev, exist_ok=True)
@@ -104,6 +114,7 @@ def main():
                 out.append('\t\t\t\t\t%s,' % gd_value(r))
             out.append('\t\t\t\t],')
             out.append('\t\t\t\t"ents": %s,' % gd_value(L.ents))
+            out.append('\t\t\t\t"cps": %s,' % gd_value(cps.get("%d-%d" % (wi + 1, li + 1), [])))
             out.append('\t\t\t},')
             if prev:
                 meta = dict(W)

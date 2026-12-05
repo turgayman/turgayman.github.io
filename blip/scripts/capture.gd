@@ -90,6 +90,25 @@ func _run() -> void:
 	await _wait(0.8)
 	await _shot("respawn_stains")
 
+	# checkpoint: run past the second flag, die on the next spikes, come back at the flag
+	if d.checkpoints.size() > 0:
+		var cp = d.checkpoints[d.checkpoints.size() - 1]
+		d.player.position = cp.spawn_point() + Vector2(-120, 0)
+		d.player.vel = Vector2.ZERO
+		_press("right", true)
+		await _wait(0.3)
+		_press("right", false)
+		await _wait(0.2)
+		await _shot("checkpoint")
+		print("checkpoint index=", d._cp, " time=", d.time)
+		d.player.position = cp.spawn_point() + Vector2(190, -40)
+		d.player.vel = Vector2(0, 300)
+		await _wait(1.4)
+		await _shot("respawn_at_flag")
+		print("respawned at ", d.player.position, " flag ", cp.spawn_point(), " time=", d.time)
+	else:
+		print("ERROR no checkpoints in 1-2")
+
 	# clear: walk into the goal after a couple of attempts
 	d.player.position = d.goal.home + Vector2(-80, 0)
 	_press("right", true)
@@ -116,6 +135,14 @@ func _run() -> void:
 	await _shot("pause")
 	p.close_pause()
 	Game.touch_enabled = false
+
+	var t2 = TitleScript.new()
+	main.set_screen_now(t2)
+	await _wait(0.8)
+	await _shot("title_menu")
+	t2._wardrobe()
+	await _wait(0.6)
+	await _shot("wardrobe")
 
 	var s = StoryScript.new()
 	s.kind = "world_clear"

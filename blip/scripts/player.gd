@@ -60,6 +60,8 @@ var _spawn_t := 0.0
 var _was_floor := false
 var _fall_peak := 0.0
 var _skin := "green"
+var _trail := "none"
+var _trail_t := 0.0
 var _tex := {}
 
 ## Replay recording of the current life: positions and packed frame/flip/scale per 1/60 s.
@@ -71,6 +73,8 @@ const FRAMES := ["idle", "walk_a", "walk_b", "jump", "duck", "hit", "front", "cl
 
 
 func _ready() -> void:
+	_skin = Game.skin()
+	_trail = Game.trail()
 	for f in FRAMES:
 		_tex[f] = Game.tex("chars/character_%s_%s" % [_skin, f])
 	z_index = 5
@@ -130,6 +134,7 @@ func _axis() -> float:
 func tick(dt: float) -> void:
 	if not alive or frozen:
 		return
+	_tick_trail(dt)
 	var ax := _axis()
 	var down := input_enabled and Input.is_action_pressed("down")
 	var jump_held := input_enabled and Input.is_action_pressed("jump")
@@ -465,3 +470,19 @@ func _draw() -> void:
 	draw_set_transform(feet, rot, Vector2(sq.x * facing, sq.y) * sc)
 	draw_texture(tx, Vector2(-64, -126))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Costume trail behind a moving Blip (unlocked with stars).
+func _tick_trail(dt: float) -> void:
+	if _trail == "none" or level == null or level.fx == null:
+		return
+	if vel.length() < 120.0:
+		return
+	_trail_t -= dt
+	if _trail_t > 0.0:
+		return
+	_trail_t = 0.035
+	var c := Color(1.0, 0.92, 0.45)
+	if _trail == "rainbow":
+		c = Color.from_hsv(fmod(Time.get_ticks_msec() / 900.0, 1.0), 0.65, 1.0)
+	level.fx.sparkle(position + Vector2(randf_range(-10, 10), randf_range(-6, 16)), c)

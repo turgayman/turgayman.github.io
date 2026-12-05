@@ -42,6 +42,7 @@ def levels():
     L.ground(0, 19, 20).row(5, 19, 19, "^").put(2, 19, "P")
     for (x0, y) in [(1, 17), (6, 15), (11, 13), (6, 11), (1, 9), (6, 7), (11, 5)]:
         L.row(x0, x0 + 2, y, "x")
+    L.row(1, 3, 9, "#")  # one solid ledge halfway up: the checkpoint
     L.saw([(4, 12), (14, 12)], 2.5)
     L.fill(14, 3, 19, 3).put(17, 2, "G")
     L.put(2, 4, "s")

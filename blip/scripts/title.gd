@@ -4,6 +4,7 @@ extends Node2D
 const UI = preload("res://scripts/ui.gd")
 const BackgroundScript = preload("res://scripts/background.gd")
 const SettingsScript = preload("res://scripts/settings.gd")
+const WardrobeScript = preload("res://scripts/wardrobe.gd")
 
 var _bg
 var _t := 0.0
@@ -52,15 +53,28 @@ func _ready() -> void:
 	_play = UI.button("OYNA", UI.GREEN, 46, 340)
 	_play.pressed.connect(func(): Game.main.show_select(-1))
 	box.add_child(_play)
-	var st := UI.button("Ayarlar", UI.CREAM, 32, 340)
+	var two := HBoxContainer.new()
+	two.add_theme_constant_override("separation", 16)
+	two.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(two)
+	var wb := UI.button("Kostümler", UI.YELLOW, 30, 230)
+	wb.pressed.connect(_wardrobe)
+	two.add_child(wb)
+	var st := UI.button("Ayarlar", UI.CREAM, 30, 200)
 	st.pressed.connect(_settings)
-	box.add_child(st)
+	two.add_child(st)
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		var q := UI.button("Çıkış", UI.RED, 28, 340)
 		q.pressed.connect(func(): get_tree().quit())
 		box.add_child(q)
 	_play.call_deferred("grab_focus")
 	Sfx.music("title")
+
+
+func _wardrobe() -> void:
+	var w = WardrobeScript.new()
+	w.closed.connect(func(): _play.grab_focus())
+	add_child(w)
 
 
 func _settings() -> void:
@@ -113,7 +127,7 @@ func _draw_scene() -> void:
 	if _blip_y < 0.0:
 		sq = Vector2(0.92, 1.08)
 	_scene.draw_set_transform(Vector2(_blip_x, gy + 2.0 + _blip_y), 0.0, Vector2(_blip_dir * sq.x, sq.y) * 0.7)
-	_scene.draw_texture(Game.tex("chars/character_green_" + frame), Vector2(-64, -126))
+	_scene.draw_texture(Game.tex("chars/character_%s_%s" % [Game.skin(), frame]), Vector2(-64, -126))
 	_scene.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
