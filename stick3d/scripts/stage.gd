@@ -202,11 +202,6 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
-	var frozen := _hitstop > 0.0
-	if not frozen:
-		player.sync_visual(dt)
-		for e in enemies:
-			e.sync_visual(dt)
 	_place_camera(dt)
 	# the moon turns red when the boss is enraged
 	if boss != null and is_instance_valid(boss) and boss.phase2 and boss.alive:
