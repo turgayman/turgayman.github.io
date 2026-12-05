@@ -521,13 +521,13 @@ func _respawn(first: bool, full: bool = true) -> void:
 		_attempts.append([player.rec_pos, player.rec_frame, true])
 	state = "play"
 	if full or _cp < 0:
-		if full:
-			_cp = -1
-			_cp_star = false
-			for c in checkpoints:
-				c.reset()
-			time = 0.0
-			_timer_on = false
+		# no flag yet: same as before, the level starts over
+		_cp = -1
+		_cp_star = false
+		for c in checkpoints:
+			c.reset()
+		time = 0.0
+		_timer_on = false
 		_star_this_life = false
 	else:
 		_star_this_life = _cp_star

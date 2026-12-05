@@ -90,28 +90,29 @@ func _run() -> void:
 	await _wait(0.8)
 	await _shot("respawn_stains")
 
-	# checkpoint: run past the second flag, die on the next spikes, come back at the flag
+	# checkpoint: stand on the second flag, then die on the next spikes and come back at the flag
 	if d.checkpoints.size() > 0:
 		var cp = d.checkpoints[d.checkpoints.size() - 1]
 		while d.state != "play":
-			await _wait(0.05)
-		d.player.position = cp.spawn_point() + Vector2(-120, 0)
+			await get_tree().physics_frame
+		d.player.position = cp.spawn_point()
 		d.player.vel = Vector2.ZERO
-		_press("right", true)
-		await _wait(0.3)
-		_press("right", false)
-		await _wait(0.2)
+		for i in 20:
+			await get_tree().physics_frame
 		await _shot("checkpoint")
-		print("checkpoint index=", d._cp, " time=", d.time)
+		print("checkpoint index=", d._cp, " active=", cp.active)
 		d.player.position = cp.spawn_point() + Vector2(190, -40)
 		d.player.vel = Vector2(0, 300)
-		while d.state == "play":
-			await _wait(0.05)
+		var n := 0
+		while d.state == "play" and n < 600:
+			await get_tree().physics_frame
+			n += 1
 		while d.state != "play":
-			await _wait(0.05)
-		await _wait(0.3)
+			await get_tree().physics_frame
+		for i in 30:
+			await get_tree().physics_frame
 		await _shot("respawn_at_flag")
-		print("respawned at ", d.player.position, " flag ", cp.spawn_point(), " time=", d.time)
+		print("respawned at ", d.player.position, " flag ", cp.spawn_point(), " deaths=", d.deaths)
 	else:
 		print("ERROR no checkpoints in 1-2")
 
