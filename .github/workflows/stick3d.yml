@@ -100,6 +100,40 @@ jobs:
           "$GODOT" --headless --verbose --export-debug "Android" build/android/StickKungFu3D.apk 2>&1 | grep -v "Storing File" | tail -60
           test -f build/android/StickKungFu3D.apk
 
+      - name: Export Android App Bundle for Google Play
+        id: aab
+        continue-on-error: true
+        env:
+          KEY_B64: ${{ secrets.STICK3D_KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.STICK3D_KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KEY_B64" ] || [ -z "$KEY_PASS" ]; then
+            echo "No upload key in the repository secrets yet - skipping the Play bundle."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/upload.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=upload
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEY_PASS"
+          mkdir -p build/play
+          "$GODOT" --headless --install-android-build-template --export-release "Android Play" build/play/StickKungFu3D.aab 2>&1 | grep -v "Storing File" | tail -80
+          rm -f "$RUNNER_TEMP/upload.keystore"
+          test -f build/play/StickKungFu3D.aab
+          ls -la build/play
+
+      - name: Publish the Play bundle (GitHub release)
+        if: steps.aab.outcome == 'success' && steps.aab.outputs.skipped != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=stick3d-play
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Stick Kung Fu Fight 3D - Google Play paketi (AAB)" \
+              --notes "Play Console'a yuklenecek imzali uygulama paketi (StickKungFu3D.aab)."
+          fi
+          gh release upload "$TAG" build/play/StickKungFu3D.aab --clobber
+
       - uses: actions/upload-artifact@v4
         if: steps.android.outcome == 'success'
         with:
