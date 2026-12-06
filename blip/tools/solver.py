@@ -21,6 +21,7 @@ GRAV, FALL_MULT, CUT_MULT, APEX_MULT = 3200.0, 1.25, 2.5, 0.55
 JUMP_V, MAX_FALL = 1080.0, 1150.0
 WALL_SLIDE = 230.0
 WALL_JUMP_X, WALL_JUMP_Y, WALL_LOCK = 600.0, 1000.0, 0.14
+CLIMB_X, CLIMB_Y, CLIMB_LOCK = 260.0, 1020.0, 0.05
 COYOTE, BUFFER, WALL_COYOTE, WALL_STICK = 0.1, 0.13, 0.1, 0.09
 CORNER, LEDGE = 18, 14.0
 DT = 1.0 / 120.0
@@ -310,8 +311,6 @@ def update_wall(W, p):
         p.wall_dir = 1
     elif left and not right:
         p.wall_dir = -1
-    elif left and right:
-        p.wall_dir = int(p.facing)
 
 
 def step(W, p, ax, held, timer_t):
@@ -386,12 +385,14 @@ def step(W, p, ax, held, timer_t):
             p.on_floor = False
             p.plat = -1
         elif p.wall_coyote > 0:
-            p.vx = -p.last_wall * WALL_JUMP_X
-            p.vy = -WALL_JUMP_Y
+            wcx = int((p.x + p.last_wall * (HW + 2.0)) // T)
+            climb = ax == p.last_wall and 0 <= wcx < W.w
+            p.vx = -p.last_wall * (CLIMB_X if climb else WALL_JUMP_X)
+            p.vy = -(CLIMB_Y if climb else WALL_JUMP_Y)
             p.jumping = True
             p.buffer = 0.0
             p.wall_coyote = 0.0
-            p.wall_lock = WALL_LOCK
+            p.wall_lock = CLIMB_LOCK if climb else WALL_LOCK
             p.facing = -p.last_wall
     move_x(W, p, p.vx * DT)
     move_y(W, p, p.vy * DT, True, plats_now, plats_prev)

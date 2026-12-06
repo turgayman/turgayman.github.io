@@ -60,12 +60,14 @@ def levels():
     out.append(L)
 
     # 1-6: climb a single wall next to a spiked wall
+    # hold toward the wall and jump to climb it; a ledge with a flag halfway up
     L = Level("Tek Duvar", 22, 22, 10.5)
     L.ground(0, 21, 20)
-    L.col(6, 2, 15).put(6, 1, "^").col(7, 6, 15, ">")
+    L.col(6, 2, 15).put(6, 1, "^").col(7, 8, 12, ">")
     L.col(11, 4, 19)
+    L.row(9, 10, 13, "-")
     L.row(12, 21, 19, "^")
-    L.fill(15, 10, 21, 10).put(19, 9, "G")
+    L.fill(12, 10, 21, 10).put(19, 9, "G")
     L.put(8, 8, "s")
     L.put(2, 19, "P")
     out.append(L)

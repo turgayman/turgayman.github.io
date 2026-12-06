@@ -124,6 +124,16 @@ func _draw_hud() -> void:
 		UI.pill(_c, mr, UI.GREEN)
 		_c.draw_string(Game.font_title, Vector2(mr.position.x, mr.position.y + 39), msg, HORIZONTAL_ALIGNMENT_CENTER, mw, 32, Color.WHITE)
 
+	# tip for this level
+	var ht: float = level.hint_t
+	if ht > 0.0 and level.state == "play":
+		var hk := clampf(minf(ht / 0.4, 1.0), 0.0, 1.0)
+		var hs: String = level.hint
+		var hw := Game.font_ui.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 60.0
+		var hr := Rect2(vs.x * 0.5 - hw * 0.5, vs.y * 0.6, hw, 54)
+		UI.pill(_c, hr, Color(UI.CREAM, hk))
+		_c.draw_string(Game.font_ui, Vector2(hr.position.x, hr.position.y + 36), hs, HORIZONTAL_ALIGNMENT_CENTER, hw, 26, Color(UI.INK, hk))
+
 	# intro banner
 	var it: float = level._intro_t
 	if it > 0.0:

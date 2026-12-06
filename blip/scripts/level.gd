@@ -78,6 +78,10 @@ var _clear_t := 0.0
 var _paused := false
 var _pause_menu
 var _intro_t := 1.6
+## Short tips for levels that teach a move, shown at the start and after a death.
+const HINTS := {"1-6": "İPUCU: Duvara doğru basılı tut ve zıpla, duvara tırmanırsın!"}
+var hint := ""
+var hint_t := 0.0
 
 
 func setup(wi: int, li: int) -> void:
@@ -86,6 +90,7 @@ func setup(wi: int, li: int) -> void:
 	world = Levels.WORLDS[wi]
 	data = world["levels"][li]
 	level_id = "%d-%d" % [wi + 1, li + 1]
+	hint = HINTS.get(level_id, "")
 	terrain = world["terrain"]
 	gem_color = world["gem_color"]
 
@@ -347,6 +352,10 @@ func oneway_below(r: Rect2):
 	return oneway_hit(Rect2(r.position, r.size + Vector2(0, 2)), r.end.y)
 
 
+func level_solids_empty(r: Rect2) -> bool:
+	return solids_in(r).is_empty()
+
+
 func hazard_at(r: Rect2) -> bool:
 	var x0 := int(floorf(r.position.x / T))
 	var x1 := int(floorf((r.end.x - 0.001) / T))
@@ -458,6 +467,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if _intro_t > 0.0:
 		_intro_t -= dt
+	elif hint_t > 0.0:
+		hint_t -= dt
 	if Input.is_action_just_pressed("pause") and state == "play" and not Game.is_changing():
 		open_pause()
 		return
@@ -567,6 +578,8 @@ func _respawn(first: bool, full: bool = true) -> void:
 	for f in fireballs:
 		f.queue_free()
 	fireballs.clear()
+	if hint != "":
+		hint_t = 6.0 if first else 3.5
 	var at := spawn_pos
 	if _cp >= 0:
 		at = checkpoints[_cp].spawn_point()

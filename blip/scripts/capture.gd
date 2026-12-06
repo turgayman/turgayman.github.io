@@ -313,3 +313,153 @@ func _only_results() -> void:
 	_press("right", false)
 	await _wait(3.5)
 	await _shot("results_chest")
+
+
+func _only_w16() -> void:
+	var d = LevelScript.new()
+	d.setup(0, 5)
+	Game.main.set_screen_now(d)
+	await _wait(1.6)
+	print("spawn ", d.player.position, " cps ", d.checkpoints.size())
+	var cp = d.checkpoints[0]
+	print("flag home ", cp.home, " spawn ", cp.spawn_point())
+	d.player.position = cp.spawn_point()
+	d.player.vel = Vector2.ZERO
+	for i in 30:
+		await get_tree().physics_frame
+	print("after flag: cp=", d._cp, " pos ", d.player.position, " state ", d.state)
+	await _shot("w16_flag")
+	# walk off the wall to the right (spikes) and to the left
+	for side in ["right", "left", "right"]:
+		_press(side, true)
+		for i in 60:
+			await get_tree().physics_frame
+		_press(side, false)
+		var n := 0
+		while n < 400:
+			await get_tree().physics_frame
+			n += 1
+			if n % 40 == 0:
+				print(side, " n=", n, " state=", d.state, " pos=", d.player.position, " alive=", d.player.alive, " vis=", d.player.visible, " deaths=", d.deaths)
+		await _shot("w16_after_" + side)
+
+
+## Random play on one level; reports when Blip ends up inside a solid block.
+func _only_fuzz() -> void:
+	var wi := 0
+	var li := 5
+	var ticks := 200000
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lv="):
+			var p := a.substr(5).split("-")
+			wi = int(p[0]) - 1
+			li = int(p[1]) - 1
+		if a.begins_with("--ticks="):
+			ticks = int(a.substr(8))
+	get_tree().root.content_scale_size = Vector2i(1560, 720)
+	get_tree().root.size = Vector2i(1560, 720)
+	var d = LevelScript.new()
+	d.setup(wi, li)
+	Game.main.set_screen_now(d)
+	for i in 200:
+		await get_tree().physics_frame
+	print("viewport ", d.get_viewport_rect().size)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 7
+	var hold := 0
+	var dir := ""
+	var jump_t := 0
+	var hist: Array = []
+	var found := 0
+	var clears := 0
+	var grace := 150
+	for k in ticks:
+		if hold <= 0:
+			if dir != "":
+				_press(dir, false)
+			dir = ["left", "right", "right", ""][rng.randi() % 4]
+			if dir != "":
+				_press(dir, true)
+			hold = rng.randi_range(5, 90)
+		hold -= 1
+		if jump_t > 0:
+			jump_t -= 1
+			if jump_t == 0:
+				_press("jump", false)
+		elif rng.randf() < 0.04:
+			_press("jump", true)
+			jump_t = rng.randi_range(2, 30)
+		await get_tree().physics_frame
+		if d.state == "results" or d.state == "clear":
+			clears += 1
+			d = LevelScript.new()
+			d.setup(wi, li)
+			Game.main.set_screen_now(d)
+			for i in 30:
+				await get_tree().physics_frame
+			continue
+		hist.append([d.player.position, dir, jump_t > 0, d.player.vel, d.player.wall_dir, d.player.on_floor])
+		if hist.size() > 40:
+			hist.pop_front()
+		var pp: Vector2 = d.player.position
+		var cam: Vector2 = d.camera.position
+		var hv: Vector2 = d.get_viewport_rect().size * 0.5
+		var off_view := absf(pp.x - cam.x) > hv.x + 10.0 or absf(pp.y - cam.y) > hv.y + 10.0
+		if d.state == "play" and d.player.alive and d.player.facing == 0.0:
+			print("FACING0 tick=", k, " pos=", pp)
+			found += 1
+		var bad: bool = is_nan(pp.x) or is_nan(pp.y) or pp.x < 0.0 or pp.x > d.width_px or off_view
+		if wi == 0 and li == 5 and d.state == "play" and d.player.alive and k % 600 == 0 and rng.randf() < 0.5:
+			d.player.position = Vector2(rng.randf_range(8.2, 10.8), rng.randf_range(5.0, 18.5)) * 64.0
+			d.player.vel = Vector2.ZERO
+			grace = 150
+		grace -= 1
+		if d.state != "play":
+			grace = 150
+		if d.state == "play" and d.player.alive and bad and grace <= 0:
+			print("OFFVIEW tick=", k, " pos=", pp, " cam=", cam)
+			for h in hist.slice(hist.size() - 8):
+				print("   ", h)
+			found += 1
+			if found >= 5:
+				break
+			d.player.position = d.spawn_pos
+			continue
+		if d.state == "play" and d.player.alive and not d.level_solids_empty(d.player.rect().grow(-2.0)):
+			found += 1
+			print("STUCK tick=", k, " pos=", d.player.position)
+			for h in hist.slice(hist.size() - 14):
+				print("   ", h)
+			if found >= 3:
+				break
+			d.player.position = d.spawn_pos
+	print("fuzz done ticks=", ticks, " found=", found, " clears=", clears, " deaths=", d.deaths)
+
+
+## Holds toward the wall and taps jump, the way a phone player would climb 1-6.
+func _only_climb() -> void:
+	var d = LevelScript.new()
+	d.setup(0, 5)
+	Game.main.set_screen_now(d)
+	await _wait(1.0)
+	Game.touch_enabled = true
+	await _wait(1.2)
+	await _shot("climb_hint")
+	d.player.position = Vector2(10.5 * 64.0, 19.5 * 64.0 - 10.0)
+	_press("right", true)
+	var top := 9999.0
+	for i in 600:
+		if i % 30 == 0:
+			_press("jump", true)
+		if i % 30 == 18:
+			_press("jump", false)
+		await get_tree().physics_frame
+		top = minf(top, d.player.position.y)
+		if i == 150:
+			await _shot("climb_mid")
+		if d.state == "clear" or d.state == "results":
+			print("CLEARED at tick ", i)
+			break
+	_press("right", false)
+	print("climb top y=", top, " (cells ", top / 64.0, ") pos=", d.player.position, " deaths=", d.deaths, " cp=", d._cp, " state=", d.state)
+	await _shot("climb_end")

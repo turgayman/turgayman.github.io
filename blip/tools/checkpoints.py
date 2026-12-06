@@ -197,7 +197,7 @@ def place(L, budget=40.0, check_budget=25.0):
 
 # Levels whose route only crosses moving or crumbling ground: flags placed by hand (still checked;
 # 3-3 and 3-6 time out in the solver, their flags sit on static ledges the route must cross).
-MANUAL = {"1-6": [[11, 3]], "2-4": [[2, 8]], "2-6": [[10, 8]], "3-3": [[19, 4]], "3-6": [[11, 10]], "4-6": [[22, 4]]}
+MANUAL = {"1-6": [[10, 12], [11, 3]], "2-4": [[2, 8]], "2-6": [[10, 8]], "3-3": [[19, 4]], "3-6": [[11, 10]], "4-6": [[22, 4]]}
 
 
 def save(tag, cps):

@@ -24,6 +24,9 @@ const WALL_SLIDE := 230.0
 const WALL_JUMP_X := 600.0
 const WALL_JUMP_Y := 1000.0
 const WALL_LOCK := 0.14
+const CLIMB_X := 260.0  # wall jump while holding toward the wall: small kick, comes back to it
+const CLIMB_Y := 1020.0
+const CLIMB_LOCK := 0.05
 const COYOTE := 0.1
 const BUFFER := 0.13
 const WALL_COYOTE := 0.1
@@ -223,7 +226,7 @@ func tick(dt: float) -> void:
 		if on_floor or _coyote > 0.0:
 			_do_jump()
 		elif _wall_coyote > 0.0:
-			_do_wall_jump(_last_wall)
+			_do_wall_jump(_last_wall, ax == float(_last_wall) and _inner_wall(_last_wall))
 
 	# --- move & collide
 	_was_floor = on_floor
@@ -254,8 +257,10 @@ func tick(dt: float) -> void:
 		facing = signf(vel.x) if absf(vel.x) > 20.0 else facing
 	if ax != 0.0 and on_floor:
 		facing = ax
-	if sliding:
+	if sliding and wall_dir != 0:
 		facing = -float(wall_dir)
+	if facing == 0.0:
+		facing = 1.0  # never draw Blip zero pixels wide
 
 	# effects while moving
 	_dust_t -= dt
@@ -299,13 +304,19 @@ func _do_jump() -> void:
 	level.fx.jump_puff(position + Vector2(0, HH))
 
 
-func _do_wall_jump(dir: int) -> void:
-	vel.x = -float(dir) * WALL_JUMP_X
-	vel.y = -WALL_JUMP_Y
+## The level's outer edges are not climbable (Blip would climb out of the picture).
+func _inner_wall(dir: int) -> bool:
+	var cx := int(floorf((position.x + float(dir) * (HW + 2.0)) / 64.0))
+	return cx >= 0 and cx < level.w
+
+
+func _do_wall_jump(dir: int, climb: bool = false) -> void:
+	vel.x = -float(dir) * (CLIMB_X if climb else WALL_JUMP_X)
+	vel.y = -(CLIMB_Y if climb else WALL_JUMP_Y)
 	_jumping = true
 	_buffer = 0.0
 	_wall_coyote = 0.0
-	_wall_lock = WALL_LOCK
+	_wall_lock = CLIMB_LOCK if climb else WALL_LOCK
 	facing = -float(dir)
 	_sq = Vector2(0.72, 1.3)
 	Sfx.play("walljump", -3.0, 1.05, 0.06)
