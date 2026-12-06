@@ -1,0 +1,117 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+libpulse.so.0: cannot open shared object file: No such file or directory
+libpulse.so.0: cannot open shared object file: No such file or directory
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:97)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio/audio_server.cpp:258)
+
+shot /home/runner/work/_temp/shots/001_title.png
+shot /home/runner/work/_temp/shots/002_select_w1.png
+shot /home/runner/work/_temp/shots/003_L1-1_intro.png
+shot /home/runner/work/_temp/shots/004_L1-1_run.png
+shot /home/runner/work/_temp/shots/005_L1-2_intro.png
+shot /home/runner/work/_temp/shots/006_L1-2_run.png
+shot /home/runner/work/_temp/shots/007_L1-3_intro.png
+shot /home/runner/work/_temp/shots/008_L1-3_run.png
+shot /home/runner/work/_temp/shots/009_L1-4_intro.png
+shot /home/runner/work/_temp/shots/010_L1-4_run.png
+shot /home/runner/work/_temp/shots/011_L1-5_intro.png
+shot /home/runner/work/_temp/shots/012_L1-5_run.png
+shot /home/runner/work/_temp/shots/013_L1-6_intro.png
+shot /home/runner/work/_temp/shots/014_L1-6_run.png
+shot /home/runner/work/_temp/shots/015_L1-7_intro.png
+shot /home/runner/work/_temp/shots/016_L1-7_run.png
+shot /home/runner/work/_temp/shots/017_L1-8_intro.png
+shot /home/runner/work/_temp/shots/018_L1-8_run.png
+shot /home/runner/work/_temp/shots/019_L2-1_intro.png
+shot /home/runner/work/_temp/shots/020_L2-1_run.png
+shot /home/runner/work/_temp/shots/021_L2-2_intro.png
+shot /home/runner/work/_temp/shots/022_L2-2_run.png
+shot /home/runner/work/_temp/shots/023_L2-3_intro.png
+shot /home/runner/work/_temp/shots/024_L2-3_run.png
+shot /home/runner/work/_temp/shots/025_L2-4_intro.png
+shot /home/runner/work/_temp/shots/026_L2-4_run.png
+shot /home/runner/work/_temp/shots/027_L2-5_intro.png
+shot /home/runner/work/_temp/shots/028_L2-5_run.png
+shot /home/runner/work/_temp/shots/029_L2-6_intro.png
+shot /home/runner/work/_temp/shots/030_L2-6_run.png
+shot /home/runner/work/_temp/shots/031_L2-7_intro.png
+shot /home/runner/work/_temp/shots/032_L2-7_run.png
+shot /home/runner/work/_temp/shots/033_L2-8_intro.png
+shot /home/runner/work/_temp/shots/034_L2-8_run.png
+shot /home/runner/work/_temp/shots/035_L3-1_intro.png
+shot /home/runner/work/_temp/shots/036_L3-1_run.png
+shot /home/runner/work/_temp/shots/037_L3-2_intro.png
+shot /home/runner/work/_temp/shots/038_L3-2_run.png
+shot /home/runner/work/_temp/shots/039_L3-3_intro.png
+shot /home/runner/work/_temp/shots/040_L3-3_run.png
+shot /home/runner/work/_temp/shots/041_L3-4_intro.png
+shot /home/runner/work/_temp/shots/042_L3-4_run.png
+shot /home/runner/work/_temp/shots/043_L3-5_intro.png
+shot /home/runner/work/_temp/shots/044_L3-5_run.png
+shot /home/runner/work/_temp/shots/045_L3-6_intro.png
+shot /home/runner/work/_temp/shots/046_L3-6_run.png
+shot /home/runner/work/_temp/shots/047_L3-7_intro.png
+shot /home/runner/work/_temp/shots/048_L3-7_run.png
+shot /home/runner/work/_temp/shots/049_L3-8_intro.png
+shot /home/runner/work/_temp/shots/050_L3-8_run.png
+shot /home/runner/work/_temp/shots/051_L4-1_intro.png
+shot /home/runner/work/_temp/shots/052_L4-1_run.png
+shot /home/runner/work/_temp/shots/053_L4-2_intro.png
+shot /home/runner/work/_temp/shots/054_L4-2_run.png
+shot /home/runner/work/_temp/shots/055_L4-3_intro.png
+shot /home/runner/work/_temp/shots/056_L4-3_run.png
+shot /home/runner/work/_temp/shots/057_L4-4_intro.png
+shot /home/runner/work/_temp/shots/058_L4-4_run.png
+shot /home/runner/work/_temp/shots/059_L4-5_intro.png
+shot /home/runner/work/_temp/shots/060_L4-5_run.png
+shot /home/runner/work/_temp/shots/061_L4-6_intro.png
+shot /home/runner/work/_temp/shots/062_L4-6_run.png
+shot /home/runner/work/_temp/shots/063_L4-7_intro.png
+shot /home/runner/work/_temp/shots/064_L4-7_run.png
+shot /home/runner/work/_temp/shots/065_L4-8_intro.png
+shot /home/runner/work/_temp/shots/066_L4-8_run.png
+shot /home/runner/work/_temp/shots/067_death.png
+shot /home/runner/work/_temp/shots/068_respawn_stains.png
+shot /home/runner/work/_temp/shots/069_checkpoint.png
+checkpoint index=1 active=true
+shot /home/runner/work/_temp/shots/070_respawn_at_flag.png
+respawned at (1696.0, 682.0) flag (1696.0, 682.0) deaths=5
+shot /home/runner/work/_temp/shots/071_results.png
+shot /home/runner/work/_temp/shots/072_results_replay.png
+shot /home/runner/work/_temp/shots/073_touch_controls.png
+shot /home/runner/work/_temp/shots/074_pause.png
+shot /home/runner/work/_temp/shots/075_title_menu.png
+shot /home/runner/work/_temp/shots/076_shop_skin.png
+shot /home/runner/work/_temp/shots/077_shop_hat.png
+shot /home/runner/work/_temp/shots/078_shop_bought.png
+shot /home/runner/work/_temp/shots/079_shop_trail.png
+shot /home/runner/work/_temp/shots/080_shop_death.png
+shot /home/runner/work/_temp/shots/081_hub.png
+shot /home/runner/work/_temp/shots/082_daily.png
+shot /home/runner/work/_temp/shots/083_daily_claimed.png
+shot /home/runner/work/_temp/shots/084_missions.png
+shot /home/runner/work/_temp/shots/085_badges.png
+shot /home/runner/work/_temp/shots/086_ship.png
+shot /home/runner/work/_temp/shots/087_ship_upgraded.png
+shot /home/runner/work/_temp/shots/088_chest.png
+shot /home/runner/work/_temp/shots/089_chest_shake.png
+shot /home/runner/work/_temp/shots/090_chest_open.png
+shot /home/runner/work/_temp/shots/091_wheel.png
+shot /home/runner/work/_temp/shots/092_wheel_spin.png
+shot /home/runner/work/_temp/shots/093_wheel_done.png
+shot /home/runner/work/_temp/shots/094_world_clear.png
+shot /home/runner/work/_temp/shots/095_ending.png
+capture done
