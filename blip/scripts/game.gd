@@ -179,6 +179,38 @@ func total_stars() -> int:
 	return n
 
 
+# ---------------------------------------------------------------- gold
+
+func gold() -> int:
+	return int(_save.get_value("stats", "gold", 0))
+
+
+func add_gold(n: int) -> void:
+	_save.set_value("stats", "gold", maxi(0, gold() + n))
+	_save.save(SAVE_PATH)
+
+
+## Pays out a cleared level and returns the breakdown for the results card:
+## {"lines": [[label, amount], ...], "total": n}.
+func level_payout(coins: int, res: Dictionary, rk: String, deaths: int) -> Dictionary:
+	var lines: Array = []
+	if coins > 0:
+		lines.append(["Toplanan altın", coins])
+	if bool(res.get("first", false)):
+		lines.append(["İlk kez bitirdin", 25])
+	if bool(res.get("star_new", false)):
+		lines.append(["Yeni yıldız", 20])
+	if rk == "S":
+		lines.append(["S derecesi", 15])
+	if deaths == 0:
+		lines.append(["Hiç ölmeden", 10])
+	var total := 0
+	for l in lines:
+		total += int(l[1])
+	add_gold(total)
+	return {"lines": lines, "total": total}
+
+
 # ---------------------------------------------------------------- costumes
 
 ## Blip colours and trails, unlocked by the total number of bonus stars.

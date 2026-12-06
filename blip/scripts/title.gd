@@ -161,6 +161,6 @@ func _draw_logo() -> void:
 	_logo.draw_string(f, Vector2(r.position.x, r.position.y + 44), sub, HORIZONTAL_ALIGNMENT_CENTER, sw, 40, UI.INK)
 	# footer
 	var stars := Game.total_stars()
-	var foot := "Yıldız: %d   ·   Toplam ölüm: %d" % [stars, Game.total_deaths()]
+	var foot := "Altın: %d   ·   Yıldız: %d   ·   Toplam ölüm: %d" % [Game.gold(), stars, Game.total_deaths()]
 	UI.text(_logo, Vector2(0, vs.y - 24.0), foot, 22, Color.WHITE, 1, vs.x, Game.font_ui)
 	_logo.draw_string(Game.font_ui, Vector2(vs.x - 16.0 - 600.0, 30), "Grafik ve ses: Kenney, Juhani Junkala (CC0)", HORIZONTAL_ALIGNMENT_RIGHT, 600.0, 16, Color(UI.INK, 0.55))

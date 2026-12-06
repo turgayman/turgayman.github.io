@@ -587,3 +587,41 @@ class Checkpoint extends Node2D:
 		else:
 			draw_texture_rect(Game.tex("tiles/flag_red_a"), Rect2(-32, -64, 64, 64), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+
+## Gold coin laid along a good route. Once taken it stays taken for this visit to the level,
+## even after a death, and is paid out when the level is cleared.
+class Coin extends Node2D:
+	var level
+	var home := Vector2.ZERO
+	var taken := false
+	var t := 0.0
+
+	func setup(lv, pos: Vector2, _d: Dictionary) -> void:
+		level = lv
+		home = pos
+		position = pos
+		t = pos.x * 0.004
+		z_index = 3
+
+	func tick(dt: float) -> void:
+		if taken:
+			return
+		t += dt
+		position = home + Vector2(0, sin(t * 3.2) * 3.0)
+		var pr: Rect2 = level.player_rect()
+		if level.player_alive() and pr.grow(10.0).has_point(position):
+			taken = true
+			visible = false
+			level.coin_taken(position)
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var spin := cos(t * 5.0)
+		var w := maxf(absf(spin), 0.18)
+		var tex := Game.tex("tiles/coin_gold") if absf(spin) > 0.35 else Game.tex("tiles/coin_gold_side")
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(w if absf(spin) > 0.35 else 1.0, 1.0))
+		draw_texture_rect(tex, Rect2(-22, -22, 44, 44), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

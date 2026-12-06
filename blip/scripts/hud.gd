@@ -9,6 +9,7 @@ var _c: Control
 var _t := 0.0
 var _death_pop := 0.0
 var _star_pop := 0.0
+var _coin_pop := 0.0
 var _pause_rect := Rect2()
 
 
@@ -29,10 +30,15 @@ func flash_star() -> void:
 	_star_pop = 1.0
 
 
+func on_coin() -> void:
+	_coin_pop = 1.0
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	_death_pop = maxf(0.0, _death_pop - dt * 3.0)
 	_star_pop = maxf(0.0, _star_pop - dt * 2.0)
+	_coin_pop = maxf(0.0, _coin_pop - dt * 4.0)
 	_c.queue_redraw()
 
 
@@ -59,6 +65,16 @@ func _draw_hud() -> void:
 	UI.pill(_c, Rect2(m, m, 88, 58), UI.YELLOW)
 	UI.text(_c, Vector2(m, m + 41), level.level_id, 32, Color.WHITE, 1, 88.0)
 	_c.draw_string(Game.font_title, Vector2(m + 98, m + 40), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, UI.INK)
+
+	# coins picked up in this level
+	if not level.coins.is_empty():
+		var cr := Rect2(m, m + 70.0, 150, 50)
+		var cp := 1.0 + _coin_pop * 0.12
+		var crr := Rect2(cr.get_center() - cr.size * 0.5 * cp, cr.size * cp)
+		UI.pill(_c, crr, UI.CREAM.lerp(UI.YELLOW, _coin_pop * 0.5))
+		_c.draw_texture_rect(Game.tex("tiles/hud_coin"), Rect2(crr.position + Vector2(8, 5), Vector2(40, 40)), false)
+		_c.draw_string(Game.font_title, Vector2(crr.position.x + 50, crr.position.y + 37),
+			"%d/%d" % [level.coins_got, level.coins.size()], HORIZONTAL_ALIGNMENT_CENTER, crr.size.x - 58, 28, UI.INK)
 
 	# pause button
 	_pause_rect = Rect2(vs.x - m - 62, m, 62, 58)

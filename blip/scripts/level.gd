@@ -54,6 +54,10 @@ var platforms: Array = []
 var fireballs: Array = []
 var stars: Array = []
 var checkpoints: Array = []
+var coins: Array = []
+var coins_got := 0
+var _coin_combo := 0
+var _coin_combo_t := 0.0
 var _cp := -1  # index of the last flag touched, -1 = level start
 var _cp_star := false  # bonus star was taken before reaching that flag
 var _cp_toast := 0.0
@@ -241,6 +245,11 @@ func _build_objects() -> void:
 				var rl := Ents.RisingLava.new()
 				_add_obj(rl, pos, d)
 				hazards.append(rl)
+	for cn2 in data.get("coins", []):
+		var coin := Ents.Coin.new()
+		add_child(coin)
+		coin.setup(self, Vector2(float(cn2[0]) * T, float(cn2[1]) * T), {})
+		coins.append(coin)
 	for c in data.get("cps", []):
 		var cp := Ents.Checkpoint.new()
 		add_child(cp)
@@ -421,6 +430,17 @@ func spawn_fireball(pos: Vector2, vel: Vector2) -> void:
 	fireballs.append(f)
 
 
+func coin_taken(pos: Vector2) -> void:
+	coins_got += 1
+	# quick pickups climb in pitch, like a little tune
+	_coin_combo = mini(_coin_combo + 1, 12)
+	_coin_combo_t = 0.45
+	Sfx.play("tick", -6.0, 1.3 + float(_coin_combo) * 0.06)
+	fx.sparkle(pos, Color(1.0, 0.85, 0.3))
+	fx.sparkle(pos + Vector2(randf_range(-10, 10), randf_range(-10, 10)), Color(1.0, 0.95, 0.6))
+	hud.on_coin()
+
+
 func star_taken(pos: Vector2) -> void:
 	_star_this_life = true
 	Sfx.play("star", -2.0)
@@ -474,8 +494,13 @@ func _physics_process(dt: float) -> void:
 
 func _tick_world(dt: float) -> void:
 	_cp_toast = maxf(0.0, _cp_toast - dt)
+	_coin_combo_t -= dt
+	if _coin_combo_t <= 0.0:
+		_coin_combo = 0
 	for c in checkpoints:
 		c.tick(dt)
+	for cn in coins:
+		cn.tick(dt)
 	for p in platforms:
 		p.tick(dt)
 	for o in objects:
@@ -598,6 +623,7 @@ func _show_results() -> void:
 	var stars_before := Game.total_stars()
 	var res: Dictionary = Game.record_clear(world_index, level_index, time, deaths, _star_this_life)
 	res["unlocks"] = Game.unlocks_between(stars_before, Game.total_stars())
+	res["gold"] = Game.level_payout(coins_got, res, Game.rank(time, float(data.get("par", 10.0))), deaths)
 	Sfx.play("clear", -2.0)
 	Sfx.duck(true)
 	player.visible = false

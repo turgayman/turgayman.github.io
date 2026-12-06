@@ -91,6 +91,42 @@ func _ready() -> void:
 	tw.tween_property(rank_box, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func(): Sfx.play("star" if rk == "S" else "tick", -4.0, 0.8 if rk != "S" else 1.0))
 
+	# gold: the breakdown, then the total counting up with a coin jingle
+	var gd: Dictionary = res.get("gold", {})
+	if int(gd.get("total", 0)) > 0:
+		var parts := PackedStringArray()
+		for l in gd["lines"]:
+			parts.append("%s +%d" % [String(l[0]), int(l[1])])
+		var gl := UI.label("  ·  ".join(parts), 20, Color(UI.INK, 0.7), false, 0)
+		gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(gl)
+		var gh := HBoxContainer.new()
+		gh.alignment = BoxContainer.ALIGNMENT_CENTER
+		gh.add_theme_constant_override("separation", 10)
+		var gi := TextureRect.new()
+		gi.texture = Game.tex("tiles/hud_coin")
+		gi.custom_minimum_size = Vector2(48, 48)
+		gi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		gh.add_child(gi)
+		var gv := UI.label("+0", 40, UI.YELLOW)
+		gh.add_child(gv)
+		var gt := UI.label("   Toplam: %d" % (Game.gold() - int(gd["total"])), 24, Color(UI.INK, 0.75), true, 0)
+		gh.add_child(gt)
+		v.add_child(gh)
+		var total := int(gd["total"])
+		var before := Game.gold() - total
+		var tw4 := create_tween()
+		tw4.tween_interval(0.6)
+		tw4.tween_method(func(x: float):
+			var n := int(round(x))
+			if n != int(gv.get_meta("n", -1)):
+				gv.set_meta("n", n)
+				gv.text = "+%d" % n
+				gt.text = "   Toplam: %d" % (before + n)
+				if n % 3 == 0:
+					Sfx.play("tick", -12.0, 1.4 + 0.4 * x / maxf(1.0, float(total))), 0.0, float(total), clampf(float(total) * 0.025, 0.6, 1.6))
+
 	var unl: Array = res.get("unlocks", [])
 	if not unl.is_empty():
 		var ul := UI.label("YENİ KOSTÜM: %s!  (Ana menü › Kostümler)" % ", ".join(PackedStringArray(unl)), 24, UI.PURPLE, true, 0)

@@ -84,9 +84,19 @@ def load_checkpoints():
         return json.load(f)
 
 
+def load_coins():
+    """Coins from tools/coins.py."""
+    path = os.path.join(os.path.dirname(__file__), "coins.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
 def main():
     prev = sys.argv[1] if len(sys.argv) > 1 else None
     cps = load_checkpoints()
+    coins = load_coins()
     if prev:
         import preview
         os.makedirs(prev, exist_ok=True)
@@ -115,6 +125,7 @@ def main():
             out.append('\t\t\t\t],')
             out.append('\t\t\t\t"ents": %s,' % gd_value(L.ents))
             out.append('\t\t\t\t"cps": %s,' % gd_value(cps.get("%d-%d" % (wi + 1, li + 1), [])))
+            out.append('\t\t\t\t"coins": %s,' % gd_value(coins.get("%d-%d" % (wi + 1, li + 1), [])))
             out.append('\t\t\t},')
             if prev:
                 meta = dict(W)
