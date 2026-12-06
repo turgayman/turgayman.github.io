@@ -3,6 +3,7 @@ extends Node2D
 ## coyote time, jump buffering, variable jump height, apex hang, wall slide / wall jump,
 ## corner correction and ledge assist. Runs at the physics tick rate (120 Hz).
 
+const Cosmetics = preload("res://scripts/cosmetics.gd")
 const HW := 15.0  # half width of the hitbox
 const HH := 22.0  # half height
 const RUN := 540.0
@@ -60,7 +61,8 @@ var _spawn_t := 0.0
 var _was_floor := false
 var _fall_peak := 0.0
 var _skin := "green"
-var _trail := "none"
+var _trail := "trail_none"
+var _hat := "hat_none"
 var _trail_t := 0.0
 var _tex := {}
 
@@ -75,6 +77,7 @@ const FRAMES := ["idle", "walk_a", "walk_b", "jump", "duck", "hit", "front", "cl
 func _ready() -> void:
 	_skin = Game.skin()
 	_trail = Game.trail()
+	_hat = Game.hat()
 	for f in FRAMES:
 		_tex[f] = Game.tex("chars/character_%s_%s" % [_skin, f])
 	z_index = 5
@@ -469,20 +472,34 @@ func _draw() -> void:
 		feet.x = float(wall_dir) * 3.0
 	draw_set_transform(feet, rot, Vector2(sq.x * facing, sq.y) * sc)
 	draw_texture(tx, Vector2(-64, -126))
+	if _hat != "hat_none":
+		Cosmetics.draw_hat(self, _hat, Vector2(0, float(Cosmetics.HEAD_TOP.get(_frame, 31.0)) - 126.0), _anim_t)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Costume trail behind a moving Blip (unlocked with stars).
+## Costume trail behind a moving Blip (bought in the shop or unlocked with stars).
 func _tick_trail(dt: float) -> void:
-	if _trail == "none" or level == null or level.fx == null:
+	if _trail == "trail_none" or level == null or level.fx == null:
 		return
 	if vel.length() < 120.0:
 		return
 	_trail_t -= dt
 	if _trail_t > 0.0:
 		return
-	_trail_t = 0.035
-	var c := Color(1.0, 0.92, 0.45)
-	if _trail == "rainbow":
-		c = Color.from_hsv(fmod(Time.get_ticks_msec() / 900.0, 1.0), 0.65, 1.0)
-	level.fx.sparkle(position + Vector2(randf_range(-10, 10), randf_range(-6, 16)), c)
+	var at := position + Vector2(randf_range(-10, 10), randf_range(-6, 16))
+	match _trail:
+		"trail_bubbles":
+			_trail_t = 0.07
+			level.fx.bubble(at)
+		"trail_hearts":
+			_trail_t = 0.09
+			level.fx.heart(at, Color(1.0, 0.45, 0.6))
+		"trail_fire":
+			_trail_t = 0.025
+			level.fx.flame(at + Vector2(0, 6))
+		"trail_rainbow":
+			_trail_t = 0.035
+			level.fx.sparkle(at, Color.from_hsv(fmod(Time.get_ticks_msec() / 900.0, 1.0), 0.65, 1.0))
+		_:
+			_trail_t = 0.035
+			level.fx.sparkle(at, Color(1.0, 0.92, 0.45))

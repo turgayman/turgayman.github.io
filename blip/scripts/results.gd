@@ -129,12 +129,22 @@ func _ready() -> void:
 
 	var unl: Array = res.get("unlocks", [])
 	if not unl.is_empty():
-		var ul := UI.label("YENİ KOSTÜM: %s!  (Ana menü › Kostümler)" % ", ".join(PackedStringArray(unl)), 24, UI.PURPLE, true, 0)
+		var ul := UI.label("YENİ: %s!  (Ana menü › Mağaza)" % ", ".join(PackedStringArray(unl)), 24, UI.PURPLE, true, 0)
 		ul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(ul)
 		var tw3 := create_tween()
 		tw3.tween_interval(0.8)
 		tw3.tween_callback(func(): Sfx.play("unlock", -3.0))
+	if bool(res.get("chest", false)):
+		var cl := UI.label("HAZİNE SANDIĞI KAZANDIN!  (Ana menü › Sandık)", 24, UI.PURPLE, true, 0)
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(cl)
+		cl.pivot_offset = Vector2(300, 14)
+		cl.scale = Vector2(0.01, 0.01)
+		var tw5 := create_tween()
+		tw5.tween_interval(1.2)
+		tw5.tween_callback(func(): Sfx.play("unlock", -2.0, 0.9))
+		tw5.tween_property(cl, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var att := UI.label("Tüm %d deneme aynı anda oynatılıyor" % int(info["attempts"]), 20, Color(UI.INK, 0.65), false, 0)
 	att.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(att)

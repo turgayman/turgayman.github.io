@@ -12,7 +12,7 @@ Durum işaretleri: ✅ bitti · 🔨 yapılıyor · ⏳ sırada
 - 4 dünya × 8 bölüm = 32 bölüm (Yeşil Vadi, Altın Çöl, Buzul Tepeleri, Mantar Mağarası)
 - Her bölümde kontrol noktası bayrakları (48 bayrak), ölünce bayraktan devam
 - Bonus yıldızlar, süre derecesi (S/A/B/C), rekor süre, tüm denemelerin tekrar oynatılması
-- Yıldızlarla açılan 5 renk + 2 iz efekti (Kostümler ekranı)
+- Mağaza: 5 renk, 10 şapka, 5 iz, 4 ölüm efekti (renkler ve 2 iz yıldızla da açılır)
 - Dokunmatik, klavye ve oyun kumandası desteği
 
 ---
@@ -23,13 +23,15 @@ Oyunun parası: **Altın** (dönen altın paralar). Her şey bununla alınır, g
 
 | Adım | Ne yapılacak | Neden |
 |---|---|---|
-| 1.1 🔨 | **Altın** toplama: her bölümde 20-45 altın, iyi zıplama yayını boyunca dizili. Ölünce toplananlar gitmez. Sonuç ekranında sayaçla akan ödül: ilk bitiriş, yeni yıldız, S derecesi, ölmeden bitirme bonusları | Her bölüm bir şey kazandırsın |
-| 1.2 ⏳ | **Mağaza**: renkler, şapkalar (taç, korsan şapkası, kask, çiçek…), iz efektleri, ölüm efektleri (konfeti, ses balonu, yıldız patlaması), bayrak desenleri. Yıldızla açılanlar da kalır | Satılan şeylerin çoğu kozmetik: oyunu bozmadan para kazandırır |
-| 1.3 ⏳ | **Günlük ödül takvimi** (7 gün, 7. gün sandık) + **günlük 3 görev** ("5 bölümü ölmeden bitir", "3 yıldız topla"…) | Her gün geri gelme sebebi |
-| 1.4 ⏳ | **Başarımlar / rozetler** (40+): "100 kez öl", "Bir dünyayı S ile bitir", "Hiç bayrak kullanmadan bitir" | Uzun vadeli hedef |
-| 1.5 ⏳ | **Blip'in Gemisi** (ayrı ekran): düşen uzay gemisini altınla onar ve süsle. Kokpit, motor, kanatlar, bahçe, oda; her parça yeni görüntü + küçük bonus (ör. mıknatıs: altınları uzaktan çeker) | Kazandığını harcayacağı, büyüyen kendi dünyası |
-| 1.6 ⏳ | **Hazine sandıkları**: dünya sonunda ve görevlerden ücretsiz sandık (içinde altın + rastgele kozmetik). Gerçek parayla rastgele sandık **satılmayacak** (bkz. kurallar) | Sürpriz ve heyecan |
-| 1.7 ⏳ | **Şans çarkı**: günde 1 ücretsiz, 1 tane de reklam izleyerek | Günlük alışkanlık |
+| 1.1 ✅ | **Altın** toplama: her bölümde 20-45 altın, iyi zıplama yayını boyunca dizili. Ölünce toplananlar gitmez. Sonuç ekranında sayaçla akan ödül: ilk bitiriş, yeni yıldız, S derecesi, ölmeden bitirme bonusları | Her bölüm bir şey kazandırsın |
+| 1.2 ✅ | **Mağaza**: renkler, şapkalar (taç, korsan şapkası, kask, çiçek…), iz efektleri, ölüm efektleri (konfeti, ses balonu, yıldız patlaması), bayrak desenleri. Yıldızla açılanlar da kalır | Satılan şeylerin çoğu kozmetik: oyunu bozmadan para kazandırır |
+| 1.3 ✅ | **Günlük ödül takvimi** (7 gün, 7. gün sandık) + **günlük 3 görev** ("5 bölümü ölmeden bitir", "3 yıldız topla"…) | Her gün geri gelme sebebi |
+| 1.4 ✅ | **Başarımlar / rozetler** (40+): "100 kez öl", "Bir dünyayı S ile bitir", "Hiç bayrak kullanmadan bitir" | Uzun vadeli hedef |
+| 1.5 ✅ | **Blip'in Gemisi** (ayrı ekran): düşen uzay gemisini altınla onar ve süsle. Kokpit, motor, kanatlar, bahçe, oda; her parça yeni görüntü + küçük bonus (ör. mıknatıs: altınları uzaktan çeker) | Kazandığını harcayacağı, büyüyen kendi dünyası |
+| 1.6 ✅ | **Hazine sandıkları**: dünya sonunda ve görevlerden ücretsiz sandık (içinde altın + rastgele kozmetik). Gerçek parayla rastgele sandık **satılmayacak** (bkz. kurallar) | Sürpriz ve heyecan |
+| 1.7 ✅ | **Şans çarkı**: günde 1 ücretsiz (reklam izleyerek ikinci çevirme Faz 4'te) | Günlük alışkanlık |
+
+Faz 1'de yapılanlar: 973 altın (32 bölüm), mağaza (24 eşya, canlı önizleme), 7 günlük ödül takvimi, günde 3 görev + bonus sandık, 32 rozet, 6 parçalı gemi (motor: +%10 altın, anten: altın mıknatısı, kokpit: +%25 günlük ödül), sandıklar (dünya sonu, görevler, çark), şans çarkı, her ekranda rozet/görev bildirimleri, yeni ana menü.
 
 ## FAZ 2 — Bosslar ve "vay be" anları
 

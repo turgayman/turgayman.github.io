@@ -99,6 +99,29 @@ func _setup_input() -> void:
 
 # ---------------------------------------------------------------- save data
 
+## Generic save access for Meta; writes are batched and flushed about once a second.
+var _dirty := false
+var _dirty_t := 0.0
+
+
+func save_get(section: String, key: String, def: Variant) -> Variant:
+	return _save.get_value(section, key, def)
+
+
+func save_put(section: String, key: String, v: Variant) -> void:
+	_save.set_value(section, key, v)
+	_dirty = true
+
+
+func _process(dt: float) -> void:
+	if _dirty:
+		_dirty_t += dt
+		if _dirty_t > 1.0:
+			_dirty = false
+			_dirty_t = 0.0
+			_save.save(SAVE_PATH)
+
+
 func get_setting(key: String, def: Variant) -> Variant:
 	return _save.get_value("settings", key, def)
 
@@ -160,6 +183,7 @@ func total_deaths() -> int:
 
 
 func flush() -> void:
+	_dirty = false
 	_save.save(SAVE_PATH)
 
 
@@ -188,6 +212,7 @@ func gold() -> int:
 func add_gold(n: int) -> void:
 	_save.set_value("stats", "gold", maxi(0, gold() + n))
 	_save.save(SAVE_PATH)
+	Meta.changed.emit()
 
 
 ## Pays out a cleared level and returns the breakdown for the results card:
@@ -207,51 +232,43 @@ func level_payout(coins: int, res: Dictionary, rk: String, deaths: int) -> Dicti
 	var total := 0
 	for l in lines:
 		total += int(l[1])
+	var pct: int = Meta.gold_bonus_pct()
+	if pct > 0 and total > 0:
+		var extra := int(ceil(float(total) * float(pct) / 100.0))
+		lines.append(["Gemi motoru %%%d" % pct, extra])
+		total += extra
 	add_gold(total)
 	return {"lines": lines, "total": total}
 
 
 # ---------------------------------------------------------------- costumes
 
-## Blip colours and trails, unlocked by the total number of bonus stars.
-const SKINS := [
-	{"id": "green", "name": "Yeşil", "stars": 0},
-	{"id": "beige", "name": "Kum", "stars": 3},
-	{"id": "pink", "name": "Pembe", "stars": 6},
-	{"id": "purple", "name": "Mor", "stars": 10},
-	{"id": "yellow", "name": "Altın", "stars": 15},
-]
-const TRAILS := [
-	{"id": "none", "name": "İz yok", "stars": 0},
-	{"id": "sparkle", "name": "Yıldız Tozu", "stars": 20},
-	{"id": "rainbow", "name": "Gökkuşağı", "stars": 28},
-]
-
-
-func _pick(list: Array, key: String, def: String) -> String:
-	var id: String = get_setting(key, def)
-	for it in list:
-		if it["id"] == id:
-			return id if total_stars() >= int(it["stars"]) or capture_dir != "" else def
-	return def
-
-
 func skin() -> String:
-	return _pick(SKINS, "skin", "green")
+	return Meta.equipped("skin")
+
+
+func hat() -> String:
+	return Meta.equipped("hat")
 
 
 func trail() -> String:
-	return _pick(TRAILS, "trail", "none")
+	return Meta.equipped("trail")
 
 
-## Names of costumes unlocked by going from `before` to `after` stars.
-static func unlocks_between(before: int, after: int) -> Array:
-	var out: Array = []
-	for it in SKINS + TRAILS:
-		var need := int(it["stars"])
-		if need > before and need <= after:
-			out.append(String(it["name"]))
-	return out
+func death_fx() -> String:
+	return Meta.equipped("death")
+
+
+## Levels finished within their par time (S rank).
+func s_rank_count() -> int:
+	var n := 0
+	for w in Levels.WORLDS.size():
+		var lv: Array = Levels.WORLDS[w]["levels"]
+		for i in lv.size():
+			var r := level_record(w, i)
+			if not r.is_empty() and float(r.get("time", 999.0)) <= float(lv[i].get("par", 10.0)):
+				n += 1
+	return n
 
 
 ## Rank letter for a time against the level's par time.

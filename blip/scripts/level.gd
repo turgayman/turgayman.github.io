@@ -432,6 +432,7 @@ func spawn_fireball(pos: Vector2, vel: Vector2) -> void:
 
 func coin_taken(pos: Vector2) -> void:
 	coins_got += 1
+	Meta.on_coin()
 	# quick pickups climb in pitch, like a little tune
 	_coin_combo = mini(_coin_combo + 1, 12)
 	_coin_combo_t = 0.45
@@ -526,7 +527,8 @@ func player_died() -> void:
 	player.alive = false
 	player.queue_redraw()
 	_attempts.append([player.rec_pos, player.rec_frame, true])
-	fx.splat(player.position, player.vel)
+	fx.death_effect(Game.death_fx(), player.position, player.vel)
+	Meta.on_death()
 	fx.corpse(player.position, Game.tex("chars/character_%s_hit" % player.skin()), player.facing)
 	Sfx.play("death", -1.0, 1.0, 0.08)
 	Sfx.play("splat", -3.0, 0.9, 0.1)
@@ -592,6 +594,7 @@ func _check_flags() -> void:
 		_cp = i
 		_cp_star = _star_this_life
 		c.activate()
+		Meta.on_flag()
 		_cp_toast = 1.6
 		Sfx.play("unlock", -6.0, 1.2)
 		fx.ring(c.home, Color(0.45, 0.95, 0.55), 90.0)
@@ -622,8 +625,12 @@ func _show_results() -> void:
 	state = "results"
 	var stars_before := Game.total_stars()
 	var res: Dictionary = Game.record_clear(world_index, level_index, time, deaths, _star_this_life)
-	res["unlocks"] = Game.unlocks_between(stars_before, Game.total_stars())
-	res["gold"] = Game.level_payout(coins_got, res, Game.rank(time, float(data.get("par", 10.0))), deaths)
+	res["unlocks"] = Meta.star_unlocks(stars_before, Game.total_stars())
+	var rk := Game.rank(time, float(data.get("par", 10.0)))
+	res["gold"] = Game.level_payout(coins_got, res, rk, deaths)
+	var mres: Dictionary = Meta.on_level_clear(coins_got, _star_this_life, rk, deaths, bool(res.get("first", false)),
+		world_index, level_index)
+	res["chest"] = bool(mres.get("chest", false))
 	Sfx.play("clear", -2.0)
 	Sfx.duck(true)
 	player.visible = false

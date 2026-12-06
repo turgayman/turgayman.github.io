@@ -72,6 +72,11 @@ func ember(pos: Vector2) -> void:
 		"r": randf_range(3.0, 5.0), "c": Color(1.0, randf_range(0.5, 0.8), 0.2), "g": -100.0})
 
 
+func flame(pos: Vector2) -> void:
+	_add({"k": "dot", "p": pos, "v": Vector2(randf_range(-25, 25), randf_range(-120, -50)), "life": randf_range(0.3, 0.45),
+		"r": randf_range(6.0, 10.0), "c": Color(1.0, randf_range(0.45, 0.75), 0.15), "g": -160.0})
+
+
 func debris(pos: Vector2, tex: Texture2D, n: int) -> void:
 	for i in n:
 		var src := Rect2(randi_range(0, 2) * 21, randi_range(0, 2) * 21, 21, 21)
@@ -104,6 +109,52 @@ func corpse(pos: Vector2, tex: Texture2D, facing: float) -> void:
 	_add({"k": "corpse", "p": pos, "v": Vector2(-facing * 160.0, -950.0), "life": 1.3, "r": 0.0,
 		"rot": 0.0, "w": -facing * 9.0, "tex": tex, "g": 2600.0, "c": Color.WHITE, "f": facing})
 	_add({"k": "flash", "p": pos, "v": Vector2.ZERO, "life": 0.22, "r": 70.0, "c": Color(1, 1, 1)})
+
+
+func bubble(pos: Vector2) -> void:
+	_add({"k": "bubble", "p": pos, "v": Vector2(randf_range(-25, 25), randf_range(-90, -40)), "life": randf_range(0.6, 0.9),
+		"r": randf_range(4.0, 8.0), "c": Color(0.7, 0.9, 1.0), "g": -40.0})
+
+
+func heart(pos: Vector2, c: Color, v: Vector2 = Vector2(0, -60), g: float = -30.0, life: float = 0.8) -> void:
+	_add({"k": "heart", "p": pos, "v": v + Vector2(randf_range(-20, 20), 0), "life": life,
+		"r": randf_range(6.0, 9.0), "c": c, "g": g})
+
+
+## Shop death effects, played instead of the goo splatter (the body still flies off).
+func death_effect(id: String, pos: Vector2, v: Vector2) -> void:
+	match id:
+		"death_confetti":
+			for i in 46:
+				var a := randf_range(-PI * 0.95, -PI * 0.05)
+				var sp := randf_range(300, 900)
+				_add({"k": "confetti", "p": pos, "v": Vector2(cos(a), sin(a)) * sp + v * 0.2, "life": randf_range(1.1, 1.6),
+					"r": randf_range(5.0, 8.0), "rot": randf() * TAU, "w": randf_range(-16, 16), "g": 1300.0,
+					"c": Color.from_hsv(randf(), 0.7, 1.0)})
+			ring(pos, Color(1, 1, 1, 0.9), 110.0)
+		"death_stars":
+			for i in 18:
+				var a2 := TAU * float(i) / 18.0
+				_add({"k": "star", "p": pos, "v": Vector2(cos(a2), sin(a2)) * randf_range(350, 650), "life": 0.9,
+					"r": randf_range(8.0, 13.0), "rot": randf() * TAU, "w": randf_range(-8, 8), "g": 300.0,
+					"c": Color(1.0, randf_range(0.75, 0.92), 0.25)})
+			ring(pos, Color(1.0, 0.9, 0.4), 140.0)
+			ring(pos, Color(1, 1, 1), 80.0)
+		"death_hearts":
+			for i in 22:
+				var a3 := randf() * TAU
+				heart(pos, Color(1.0, randf_range(0.3, 0.55), randf_range(0.5, 0.65)),
+					Vector2(cos(a3), sin(a3)) * randf_range(150, 450) + Vector2(0, -150), 500.0, randf_range(0.9, 1.3))
+			ring(pos, Color(1.0, 0.6, 0.75), 110.0)
+		"death_coins":
+			var tx: Texture2D = Game.tex("tiles/coin_gold")
+			for i in 22:
+				_add({"k": "coin", "p": pos, "v": Vector2(randf_range(-420, 420), randf_range(-950, -350)), "life": 1.3,
+					"r": randf_range(14.0, 20.0), "rot": randf() * TAU, "w": randf_range(-10, 10), "g": 2400.0, "tex": tx,
+					"c": Color.WHITE})
+			ring(pos, Color(1.0, 0.85, 0.3), 120.0)
+		_:
+			splat(pos, v)
 
 
 func _stick(pos: Vector2, r: float) -> void:
@@ -179,6 +230,33 @@ func _draw() -> void:
 			"chunk":
 				draw_set_transform(p, d["rot"], Vector2.ONE)
 				draw_texture_rect_region(d["tex"], Rect2(-10, -10, 20, 20), d["src"], Color(1, 1, 1, 1.0 - k * k))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"bubble":
+				var br: float = d["r"] * (0.7 + k * 0.6)
+				draw_arc(p, br, 0.0, TAU, 20, Color(c, 0.9 * (1.0 - k)), 2.0, true)
+				draw_circle(p + Vector2(-br * 0.35, -br * 0.35), br * 0.25, Color(1, 1, 1, 0.8 * (1.0 - k)))
+			"heart":
+				var hr: float = d["r"] * (1.0 - k * 0.4)
+				var hc := Color(c, 1.0 - k * k)
+				draw_circle(p + Vector2(-hr * 0.5, 0), hr * 0.58, hc)
+				draw_circle(p + Vector2(hr * 0.5, 0), hr * 0.58, hc)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-hr * 1.05, hr * 0.15), p + Vector2(hr * 1.05, hr * 0.15), p + Vector2(0, hr * 1.25)]), hc)
+			"confetti":
+				var cr: float = d["r"]
+				draw_set_transform(p, d["rot"], Vector2(1.0, absf(sin(d["age"] * 9.0 + cr))))
+				draw_rect(Rect2(-cr, -cr * 0.5, cr * 2.0, cr), Color(c, 1.0 - k * k))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"star":
+				var sr2: float = d["r"]
+				var pts := PackedVector2Array()
+				for j in 10:
+					var a := float(d["rot"]) + PI * float(j) / 5.0
+					pts.append(p + Vector2(cos(a), sin(a)) * (sr2 if j % 2 == 0 else sr2 * 0.45))
+				draw_colored_polygon(pts, Color(c, 1.0 - k * k))
+			"coin":
+				var cw := absf(cos(float(d["rot"]))) * 0.8 + 0.2
+				draw_set_transform(p, 0.0, Vector2(cw, 1.0))
+				draw_texture_rect(d["tex"], Rect2(-d["r"], -d["r"], d["r"] * 2.0, d["r"] * 2.0), false, Color(1, 1, 1, 1.0 - k * k))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"shard":
 				var sr: float = d["r"]

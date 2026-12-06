@@ -597,9 +597,11 @@ class Coin extends Node2D:
 	var home := Vector2.ZERO
 	var taken := false
 	var t := 0.0
+	var reach := 0.0
 
 	func setup(lv, pos: Vector2, _d: Dictionary) -> void:
 		level = lv
+		reach = Meta.magnet_reach()
 		home = pos
 		position = pos
 		t = pos.x * 0.004
@@ -611,6 +613,12 @@ class Coin extends Node2D:
 		t += dt
 		position = home + Vector2(0, sin(t * 3.2) * 3.0)
 		var pr: Rect2 = level.player_rect()
+		if reach > 0.0 and level.player_alive():
+			# ship antenna: coins near Blip fly to it
+			var to: Vector2 = pr.get_center() - home
+			if to.length() < 40.0 + reach:
+				home += to * minf(1.0, dt * 9.0)
+				position = home
 		if level.player_alive() and pr.grow(10.0).has_point(position):
 			taken = true
 			visible = false

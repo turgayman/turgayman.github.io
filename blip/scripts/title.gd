@@ -2,9 +2,16 @@ extends Node2D
 ## Title screen: animated logo over the first world, Blip hopping along the ground, menu.
 
 const UI = preload("res://scripts/ui.gd")
+const Cosmetics = preload("res://scripts/cosmetics.gd")
 const BackgroundScript = preload("res://scripts/background.gd")
 const SettingsScript = preload("res://scripts/settings.gd")
-const WardrobeScript = preload("res://scripts/wardrobe.gd")
+const ShopScript = preload("res://scripts/shop.gd")
+const ShipScript = preload("res://scripts/ship.gd")
+const WheelScript = preload("res://scripts/wheel.gd")
+const MissionsScript = preload("res://scripts/missions.gd")
+const BadgesScript = preload("res://scripts/badges.gd")
+const ChestScript = preload("res://scripts/chest.gd")
+const DailyScript = preload("res://scripts/daily.gd")
 
 var _bg
 var _t := 0.0
@@ -17,6 +24,9 @@ var _blip_dir := 1.0
 var _blip_y := 0.0
 var _blip_vy := 0.0
 var _jump_t := 1.0
+var _gold: Label
+var _open = null
+var _badges: Array = []
 
 
 func _ready() -> void:
@@ -43,38 +53,116 @@ func _ready() -> void:
 	_ui.add_child(_logo)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
+	box.add_theme_constant_override("separation", 14)
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.anchor_top = 0.56
-	box.anchor_bottom = 0.56
+	box.anchor_top = 0.53
+	box.anchor_bottom = 0.53
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_END
 	_ui.add_child(box)
-	_play = UI.button("OYNA", UI.GREEN, 46, 340)
+	_play = UI.button("OYNA", UI.GREEN, 46, 360)
 	_play.pressed.connect(func(): Game.main.show_select(-1))
-	box.add_child(_play)
-	var two := HBoxContainer.new()
-	two.add_theme_constant_override("separation", 16)
-	two.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(two)
-	var wb := UI.button("Kostümler", UI.YELLOW, 30, 230)
-	wb.pressed.connect(_wardrobe)
-	two.add_child(wb)
-	var st := UI.button("Ayarlar", UI.CREAM, 30, 200)
+	var pc := CenterContainer.new()
+	pc.add_child(_play)
+	box.add_child(pc)
+	var row1 := HBoxContainer.new()
+	row1.add_theme_constant_override("separation", 14)
+	row1.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row1)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 14)
+	row2.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row2)
+	_menu_btn(row1, "Mağaza", UI.YELLOW, ShopScript, "", 230)
+	_menu_btn(row1, "Gemi", UI.BLUE, ShipScript, "", 200)
+	_menu_btn(row1, "Şans Çarkı", UI.RED, WheelScript, "wheel", 230)
+	_menu_btn(row2, "Görevler", UI.CREAM, MissionsScript, "missions", 190)
+	_menu_btn(row2, "Rozetler", UI.PURPLE, BadgesScript, "ach", 190)
+	_menu_btn(row2, "Sandık", UI.CREAM, ChestScript, "chests", 170)
+	_menu_btn(row2, "Ödül", UI.GREEN, DailyScript, "daily", 150)
+	var st := UI.button("Ayarlar", UI.CREAM, 26, 160)
 	st.pressed.connect(_settings)
-	two.add_child(st)
+	row2.add_child(st)
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
-		var q := UI.button("Çıkış", UI.RED, 28, 340)
+		var q := UI.button("Çıkış", UI.RED, 26, 140)
 		q.pressed.connect(func(): get_tree().quit())
-		box.add_child(q)
+		row1.add_child(q)
+	# gold, top left
+	var gp := PanelContainer.new()
+	var gsb := UI.box(UI.CREAM, 26, 5, 5)
+	gsb.content_margin_top = 4
+	gsb.content_margin_bottom = 6
+	gp.add_theme_stylebox_override("panel", gsb)
+	gp.position = Vector2(16, 14)
+	_ui.add_child(gp)
+	var gh := HBoxContainer.new()
+	gh.add_theme_constant_override("separation", 6)
+	gp.add_child(gh)
+	var gi := TextureRect.new()
+	gi.texture = Game.tex("tiles/hud_coin")
+	gi.custom_minimum_size = Vector2(40, 40)
+	gi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gh.add_child(gi)
+	_gold = UI.label(str(Game.gold()), 32, UI.YELLOW)
+	gh.add_child(_gold)
+	Meta.changed.connect(_on_meta)
+	_on_meta()
+	if Meta.daily_ready() and not Meta.daily_prompted and Game.capture_dir == "":
+		Meta.daily_prompted = true
+		get_tree().create_timer(0.7).timeout.connect(func():
+			if is_inside_tree() and _open == null:
+				_open_screen(DailyScript))
 	_play.call_deferred("grab_focus")
 	Sfx.music("title")
 
 
-func _wardrobe() -> void:
-	var w = WardrobeScript.new()
-	w.closed.connect(func(): _play.grab_focus())
+func _shop() -> void:
+	_open_screen(ShopScript)
+
+
+func _menu_btn(row: HBoxContainer, text: String, col: Color, scr: Script, badge: String, w: float) -> void:
+	var b := UI.button(text, col, 26, w)
+	b.pressed.connect(func(): _open_screen(scr))
+	row.add_child(b)
+	if badge != "":
+		var dot := Control.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.anchor_left = 1.0
+		dot.anchor_right = 1.0
+		dot.offset_left = -12.0
+		dot.offset_right = -12.0
+		dot.offset_top = -8.0
+		dot.offset_bottom = -8.0
+		dot.draw.connect(func(): _draw_badge(dot, badge))
+		b.add_child(dot)
+		_badges.append(dot)
+
+
+func _draw_badge(dot: Control, key: String) -> void:
+	var v = Meta.badges().get(key, 0)
+	var n := int(v) if not (v is bool) else (1 if v else 0)
+	if n <= 0:
+		return
+	var p := Vector2(0, 4 + sin(_t * 6.0) * 2.0)
+	dot.draw_circle(p, 17.0, UI.INK)
+	dot.draw_circle(p, 13.0, UI.RED)
+	var txt := "!" if v is bool else str(n)
+	dot.draw_string(Game.font_title, p + Vector2(-20, 8), txt, HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color.WHITE)
+
+
+func _open_screen(scr: Script) -> void:
+	if _open != null and is_instance_valid(_open):
+		return
+	var w = scr.new()
+	_open = w
+	w.closed.connect(func():
+		_open = null
+		_play.grab_focus())
 	add_child(w)
+
+
+func _on_meta() -> void:
+	_gold.text = str(Game.gold())
 
 
 func _settings() -> void:
@@ -103,6 +191,8 @@ func _process(dt: float) -> void:
 		_blip_vy = 0.0
 	_scene.queue_redraw()
 	_logo.queue_redraw()
+	for d in _badges:
+		d.queue_redraw()
 
 
 func _draw_scene() -> void:
@@ -128,6 +218,7 @@ func _draw_scene() -> void:
 		sq = Vector2(0.92, 1.08)
 	_scene.draw_set_transform(Vector2(_blip_x, gy + 2.0 + _blip_y), 0.0, Vector2(_blip_dir * sq.x, sq.y) * 0.7)
 	_scene.draw_texture(Game.tex("chars/character_%s_%s" % [Game.skin(), frame]), Vector2(-64, -126))
+	Cosmetics.draw_hat(_scene, Game.hat(), Vector2(0, float(Cosmetics.HEAD_TOP.get(frame, 31.0)) - 126.0), _t)
 	_scene.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -161,6 +252,6 @@ func _draw_logo() -> void:
 	_logo.draw_string(f, Vector2(r.position.x, r.position.y + 44), sub, HORIZONTAL_ALIGNMENT_CENTER, sw, 40, UI.INK)
 	# footer
 	var stars := Game.total_stars()
-	var foot := "Altın: %d   ·   Yıldız: %d   ·   Toplam ölüm: %d" % [Game.gold(), stars, Game.total_deaths()]
+	var foot := "Yıldız: %d   ·   Toplam ölüm: %d" % [stars, Game.total_deaths()]
 	UI.text(_logo, Vector2(0, vs.y - 24.0), foot, 22, Color.WHITE, 1, vs.x, Game.font_ui)
 	_logo.draw_string(Game.font_ui, Vector2(vs.x - 16.0 - 600.0, 30), "Grafik ve ses: Kenney, Juhani Junkala (CC0)", HORIZONTAL_ALIGNMENT_RIGHT, 600.0, 16, Color(UI.INK, 0.55))
