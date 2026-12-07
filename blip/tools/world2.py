@@ -1,5 +1,5 @@
 """World 2 - Altın Çöl: crumbling blocks, saws on rails, springs."""
-from lvl import Level
+from lvl import Level, boss_arena
 
 
 def levels():
@@ -95,4 +95,6 @@ def levels():
     L.fill(37, 13, 38, 15).put(38, 12, "o")
     L.fill(41, 8, 53, 15).saw([(45, 5), (45, 7)], 3.0).put(51, 7, "G")
     out.append(L)
+    # boss
+    out.append(boss_arena("Kum Kurdu", "worm"))
     return out

@@ -105,6 +105,16 @@ static func star_unlocks(before: int, after: int) -> Array:
 	return out
 
 
+static func star_unlock_ids(before: int, after: int) -> Array:
+	var out: Array = []
+	for it in Catalog.ITEMS:
+		if it.has("stars"):
+			var need := int(it["stars"])
+			if need > before and need <= after:
+				out.append(String(it["id"]))
+	return out
+
+
 # ---------------------------------------------------------------- stats and achievements
 
 func stat(key: String) -> int:

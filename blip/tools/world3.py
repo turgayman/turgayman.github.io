@@ -1,5 +1,5 @@
 """World 3 - Buzul Tepeleri: slippery ice, falling icicles, moving platforms."""
-from lvl import Level
+from lvl import Level, boss_arena
 
 
 def levels():
@@ -100,4 +100,6 @@ def levels():
     L.fill(36, 2, 40, 3).put(37, 4, "i").put(39, 4, "i")
     L.ground(37, 53, 9).put(51, 8, "G")
     out.append(L)
+    # boss
+    out.append(boss_arena("Kraliçe Arı", "bee"))
     return out

@@ -157,6 +157,28 @@ func death_effect(id: String, pos: Vector2, v: Vector2) -> void:
 			splat(pos, v)
 
 
+## Paper confetti shot out of `pos` between two angles (radians, 0 = right, -PI/2 = up).
+func confetti(pos: Vector2, n: int, a0: float = -PI * 0.95, a1: float = -PI * 0.05, sp0: float = 300.0, sp1: float = 900.0) -> void:
+	for i in n:
+		var a := randf_range(a0, a1)
+		_add({"k": "confetti", "p": pos, "v": Vector2(cos(a), sin(a)) * randf_range(sp0, sp1), "life": randf_range(1.4, 2.2),
+			"r": randf_range(5.0, 9.0), "rot": randf() * TAU, "w": randf_range(-16, 16), "g": 1100.0, "drag": 1.6,
+			"c": Color.from_hsv(randf(), 0.7, 1.0)})
+
+
+## One shiny crystal that tumbles down.
+func crystal(pos: Vector2, v: Vector2, c: Color, life: float = 2.0) -> void:
+	_add({"k": "gem", "p": pos, "v": v, "life": life, "r": randf_range(9.0, 15.0), "rot": randf_range(-0.4, 0.4),
+		"w": randf_range(-3, 3), "g": 700.0, "c": c.lerp(Color.WHITE, randf_range(0.0, 0.3))})
+
+
+## Crystals falling over the whole view, arriving one after another.
+func crystal_rain(view: Rect2, c: Color, n: int) -> void:
+	for i in n:
+		var p := Vector2(randf_range(view.position.x + 30.0, view.end.x - 30.0), view.position.y - randf_range(20.0, 520.0))
+		crystal(p, Vector2(randf_range(-40, 40), randf_range(0, 120)), c, 2.6)
+
+
 func _stick(pos: Vector2, r: float) -> void:
 	if decals == null:
 		return
@@ -180,6 +202,9 @@ func _process(dt: float) -> void:
 		v.y += g * dt
 		if d["k"] == "dust":
 			v *= exp(-dt * 6.0)
+		elif d.has("drag"):
+			v.x *= exp(-dt * float(d["drag"]))
+			v.y = minf(v.y, 260.0) if v.y > 0.0 else v.y * exp(-dt * float(d["drag"]) * 0.5)
 		var np: Vector2 = d["p"] + v * dt
 		if d["k"] == "goo" and level != null and level.point_solid(np):
 			_stick(d["p"], d["r"])
@@ -257,6 +282,20 @@ func _draw() -> void:
 				var cw := absf(cos(float(d["rot"]))) * 0.8 + 0.2
 				draw_set_transform(p, 0.0, Vector2(cw, 1.0))
 				draw_texture_rect(d["tex"], Rect2(-d["r"], -d["r"], d["r"] * 2.0, d["r"] * 2.0), false, Color(1, 1, 1, 1.0 - k * k))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"gem":
+				var gr2: float = d["r"]
+				var ga := 1.0 - maxf(0.0, k - 0.8) * 5.0
+				draw_set_transform(p, d["rot"], Vector2.ONE)
+				var gp := PackedVector2Array([Vector2(0, -gr2 * 1.3), Vector2(gr2, -gr2 * 0.2), Vector2(0, gr2 * 1.3), Vector2(-gr2, -gr2 * 0.2)])
+				draw_colored_polygon(gp, Color(c, ga))
+				draw_colored_polygon(PackedVector2Array([Vector2(0, -gr2 * 1.3), Vector2(gr2, -gr2 * 0.2), Vector2(0, -gr2 * 0.05)]), Color(1, 1, 1, 0.45 * ga))
+				var gl := gp.duplicate()
+				gl.append(gp[0])
+				draw_polyline(gl, Color(0.16, 0.16, 0.23, ga), 2.5, true)
+				var tw := sin(d["age"] * 7.0 + gr2) * 0.5 + 0.5
+				if tw > 0.8:
+					draw_circle(Vector2(-gr2 * 0.3, -gr2 * 0.5), 2.5, Color(1, 1, 1, ga))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"shard":
 				var sr: float = d["r"]

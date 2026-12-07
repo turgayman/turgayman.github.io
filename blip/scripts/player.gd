@@ -281,6 +281,18 @@ func tick(dt: float) -> void:
 	queue_redraw()
 
 
+## Jumped on something (a boss or one of its minions): fly back up like off a spring.
+func bounce(v: float) -> void:
+	vel.y = -v
+	_boost = true
+	_jumping = false
+	on_floor = false
+	platform = null
+	_coyote = 0.0
+	_sq = Vector2(0.62, 1.4)
+	level.fx.puff(position + Vector2(0, HH), 6, Color(1, 1, 1, 0.9))
+
+
 func _standing_on_oneway() -> bool:
 	var r := rect()
 	if not level.solids_in(Rect2(r.position.x, r.end.y, r.size.x, 2.0)).is_empty():

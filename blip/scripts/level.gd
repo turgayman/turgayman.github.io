@@ -17,6 +17,7 @@ const TouchScript = preload("res://scripts/touch.gd")
 const GhostsScript = preload("res://scripts/ghosts.gd")
 const ResultsScript = preload("res://scripts/results.gd")
 const PauseScript = preload("res://scripts/pause_menu.gd")
+const BossesScript = preload("res://scripts/bosses.gd")
 
 signal finished(action: String)
 
@@ -82,6 +83,13 @@ var _intro_t := 1.6
 const HINTS := {"1-6": "İPUCU: Duvara doğru basılı tut ve zıpla, duvara tırmanırsın!"}
 var hint := ""
 var hint_t := 0.0
+
+var boss = null  # the boss of a boss level
+var boss_intro := 0.0  # seconds of the boss's entrance left (Blip waits, camera on the boss)
+var boss_win_t := 0.0  # "beaten!" banner
+var boss_bar := 0.0  # shown health, eases toward the real one
+var _boss_first := false
+var _slow := 0.0  # slow-motion seconds left
 
 
 func setup(wi: int, li: int) -> void:
@@ -202,6 +210,10 @@ func _build_objects() -> void:
 				"G":
 					goal = Ents.Goal.new()
 					_add_obj(goal, c, {"gem": world["gem"]})
+				"B":
+					boss = BossesScript.make(String(data.get("boss", "slime")))
+					_add_obj(boss, Vector2(c.x, (y + 1) * T), {})
+					hazards.append(boss)
 				"*", "O":
 					var s := Ents.Saw.new()
 					_add_obj(s, c, {"r": 2 if ch == "O" else 1})
@@ -458,6 +470,7 @@ func star_taken(pos: Vector2) -> void:
 	for i in 10:
 		fx.sparkle(pos + Vector2(randf_range(-26, 26), randf_range(-26, 26)), Color(1.0, 0.85, 0.2))
 	hud.flash_star()
+	Game.vibrate(40, 0.5)
 
 
 # ------------------------------------------------------------------ loop
@@ -475,12 +488,21 @@ func _physics_process(dt: float) -> void:
 	if _hitstop > 0.0:
 		_hitstop -= dt
 		return
+	boss_win_t = maxf(0.0, boss_win_t - dt)
+	if boss != null:
+		boss_bar = move_toward(boss_bar, boss.health_frac(), dt * 0.8)
+	if _slow > 0.0:
+		_slow -= dt
+		dt *= 0.3
 	match state:
 		"play":
 			if Input.is_action_just_pressed("restart"):
 				_respawn(false, true)
 				return
-			if not _timer_on and player.any_input():
+			if boss_intro > 0.0:
+				boss_intro -= dt
+				player.frozen = boss_intro > 0.0
+			elif not _timer_on and player.any_input():
 				_timer_on = true
 			if _timer_on:
 				time += dt
@@ -497,7 +519,7 @@ func _physics_process(dt: float) -> void:
 		"clear":
 			_clear_t += dt
 			_tick_world(dt * 0.25)
-			if _clear_t > 0.9:
+			if _clear_t > 1.2:
 				_show_results()
 		"results":
 			_tick_world(dt)
@@ -547,7 +569,7 @@ func player_died() -> void:
 	_shake = 14.0
 	_dead_t = 0.75
 	hud.on_death()
-	Input.start_joy_vibration(0, 0.6, 0.9, 0.18)
+	Game.vibrate(90, 0.6)
 
 
 ## full: back to the level start (first spawn, restart key, pause menu). Otherwise (after a
@@ -580,6 +602,8 @@ func _respawn(first: bool, full: bool = true) -> void:
 	fireballs.clear()
 	if hint != "":
 		hint_t = 6.0 if first else 3.5
+	if boss != null:
+		_boss_respawn(first, full)
 	var at := spawn_pos
 	if _cp >= 0:
 		at = checkpoints[_cp].spawn_point()
@@ -588,6 +612,66 @@ func _respawn(first: bool, full: bool = true) -> void:
 		Sfx.play("portal", -12.0, 1.6)
 	fx.ring(at, Color(1, 1, 1, 0.9), 70.0)
 	fx.puff(at, 8, Color(1, 1, 1, 0.8))
+
+
+func _boss_respawn(first: bool, full: bool) -> void:
+	if first:
+		_intro_t = 0.0
+		boss_intro = boss.intro_len()
+		boss_bar = 1.0
+		player.frozen = true
+		Sfx.play("cannon", -4.0, 0.5)
+	elif full:
+		if boss.defeated and goal != null:
+			objects.erase(goal)
+			goal.queue_free()
+			goal = null
+		boss.full_reset()
+		boss_win_t = 0.0
+		_slow = 0.0
+
+
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+
+
+## Blip landed a hit on the boss: a short freeze, slow motion and a lot of noise.
+func boss_hit(b, at: Vector2) -> void:
+	_hitstop = 0.07
+	_slow = 0.5
+	_shake = 18.0
+	fx.ring(at, Color(1, 1, 1), 150.0)
+	fx.ring(at, Color(1.0, 0.85, 0.3), 100.0)
+	for i in 14:
+		fx.sparkle(at + Vector2(randf_range(-70, 70), randf_range(-40, 40)), Color(1.0, 0.9, 0.4))
+	fx.puff(at, 10, Color(1, 1, 1, 0.9))
+	Sfx.play("splat", 0.0, 0.7)
+	Sfx.play("switch", -2.0, 0.8)
+	if b.hp > 0:
+		Sfx.play("star", -6.0, 0.7)
+	Game.vibrate(250, 1.0)
+
+
+## The boss is down: the crystal falls into the middle of the arena.
+func boss_defeated(b) -> void:
+	_slow = 1.0
+	_shake = 24.0
+	boss_win_t = 3.0
+	Sfx.play("world_clear", -2.0)
+	Game.vibrate(400, 1.0)
+	call_deferred("_spawn_boss_goal", Vector2(width_px * 0.5, float(b.ground()) - 100.0))
+
+
+func _spawn_boss_goal(p: Vector2) -> void:
+	if goal != null or state != "play":
+		return
+	goal = Ents.Goal.new()
+	_add_obj(goal, p, {"gem": world["gem"]})
+	fx.ring(p, Color(1, 1, 1), 200.0)
+	fx.ring(p, gem_color, 140.0)
+	for i in 30:
+		fx.sparkle(p + Vector2(randf_range(-90, 90), randf_range(-90, 90)), gem_color)
+	Sfx.play("crystal", -2.0, 1.2)
 
 
 func _check_flags() -> void:
@@ -609,6 +693,7 @@ func _check_flags() -> void:
 		c.activate()
 		Meta.on_flag()
 		_cp_toast = 1.6
+		Game.vibrate(40, 0.4)
 		Sfx.play("unlock", -6.0, 1.2)
 		fx.ring(c.home, Color(0.45, 0.95, 0.55), 90.0)
 		for k in 8:
@@ -630,8 +715,16 @@ func _on_clear() -> void:
 	fx.ring(goal.position, gem_color, 110.0)
 	for i in 24:
 		fx.sparkle(goal.position + Vector2(randf_range(-60, 60), randf_range(-60, 60)), gem_color)
+	# party: confetti from the crystal and both bottom corners, crystals raining down
+	var vs := get_viewport_rect().size
+	var view := Rect2(_cam_pos - vs * 0.5, vs)
+	fx.confetti(goal.position, 50)
+	fx.confetti(Vector2(view.position.x, view.end.y), 34, -PI * 0.42, -PI * 0.22, 900.0, 1500.0)
+	fx.confetti(view.end, 34, -PI * 0.78, -PI * 0.58, 900.0, 1500.0)
+	fx.crystal_rain(view, gem_color, 22)
+	Sfx.play("star", -8.0, 1.3)
 	_shake = 8.0
-	Input.start_joy_vibration(0, 0.3, 0.5, 0.2)
+	Game.vibrate(200, 0.5)
 
 
 func _show_results() -> void:
@@ -639,7 +732,9 @@ func _show_results() -> void:
 	var stars_before := Game.total_stars()
 	var res: Dictionary = Game.record_clear(world_index, level_index, time, deaths, _star_this_life)
 	res["unlocks"] = Meta.star_unlocks(stars_before, Game.total_stars())
+	res["unlock_ids"] = Meta.star_unlock_ids(stars_before, Game.total_stars())
 	var rk := Game.rank(time, float(data.get("par", 10.0)))
+	res["boss"] = boss != null and bool(res.get("first", false))
 	res["gold"] = Game.level_payout(coins_got, res, rk, deaths)
 	var mres: Dictionary = Meta.on_level_clear(coins_got, _star_this_life, rk, deaths, bool(res.get("first", false)),
 		world_index, level_index)
@@ -718,6 +813,12 @@ func _cam_target(_snap: bool) -> Vector2:
 		t.y = maxy
 	else:
 		t.y = clampf(t.y, miny, maxy)
+	if boss != null:
+		# the whole arena height stays in view; during the entrance the camera looks at the boss
+		t.y = float(boss.ground()) - half.y + (200.0 if Game.touch_enabled else 120.0)
+		t.y = maxf(miny, minf(t.y, p.y + half.y - 150.0))  # Blip high up on a wall: look up
+		if boss_intro > 0.0 and maxx >= minx:
+			t.x = clampf(boss.home.x, minx, maxx)
 	return t
 
 

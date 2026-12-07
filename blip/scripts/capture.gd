@@ -135,7 +135,9 @@ func _run() -> void:
 	_press("right", true)
 	await _wait(0.6)
 	_press("right", false)
-	await _wait(2.0)
+	await _wait(0.6)
+	await _shot("clear_party")
+	await _wait(1.6)
 	await _shot("results")
 	await _wait(1.5)
 	await _shot("results_replay")
@@ -163,18 +165,22 @@ func _run() -> void:
 	await _shot("title_menu")
 	await _only_shop()
 	await _only_menus()
+	await _only_boss()
+	await _only_unlock()
 
 	var s = StoryScript.new()
 	s.kind = "world_clear"
 	s.world = 0
 	main.set_screen_now(s)
-	await _wait(1.0)
+	await _wait(1.15)
+	await _shot("world_clear_drop")
+	await _wait(0.9)
 	await _shot("world_clear")
 	var e = StoryScript.new()
 	e.kind = "ending"
 	e.world = 3
 	main.set_screen_now(e)
-	await _wait(1.0)
+	await _wait(2.0)
 	await _shot("ending")
 	print("capture done")
 	get_tree().quit()
@@ -389,6 +395,13 @@ func _only_fuzz() -> void:
 		elif rng.randf() < 0.04:
 			_press("jump", true)
 			jump_t = rng.randi_range(2, 30)
+		# boss bot: whenever the boss can be hit, drop Blip onto it (tests the whole fight flow)
+		if d.boss != null and OS.get_environment("BOSSBOT") != "" and d.state == "play" and d.player.alive \
+				and d.boss.vulnerable() and d.boss.inv <= 0.0 and rng.randf() < 0.02:
+			var sr: Rect2 = d.boss.stomp_rect()
+			d.player.position = Vector2(sr.get_center().x, sr.position.y - 40.0)
+			d.player.vel = Vector2(0, 300)
+			grace = 150
 		await get_tree().physics_frame
 		if d.state == "results" or d.state == "clear":
 			clears += 1
@@ -433,7 +446,8 @@ func _only_fuzz() -> void:
 			if found >= 3:
 				break
 			d.player.position = d.spawn_pos
-	print("fuzz done ticks=", ticks, " found=", found, " clears=", clears, " deaths=", d.deaths)
+	print("fuzz done ticks=", ticks, " found=", found, " clears=", clears, " deaths=", d.deaths,
+		(" boss_hp=%d state=%s" % [d.boss.hp, d.boss.state]) if d.boss != null else "")
 
 
 ## Holds toward the wall and taps jump, the way a phone player would climb 1-6.
@@ -463,3 +477,110 @@ func _only_climb() -> void:
 	_press("right", false)
 	print("climb top y=", top, " (cells ", top / 64.0, ") pos=", d.player.position, " deaths=", d.deaths, " cp=", d._cp, " state=", d.state)
 	await _shot("climb_end")
+
+
+## Each boss: entrance, the fight, a hit, and the win.
+func _only_boss() -> void:
+	var which := [0, 1, 2, 3]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--w="):
+			which = [int(a.substr(4)) - 1]
+	for wi in which:
+		await _boss_tour(wi)
+
+
+func _boss_tour(wi: int) -> void:
+	var lv: Array = Levels.WORLDS[wi]["levels"]
+	var d = LevelScript.new()
+	d.setup(wi, lv.size() - 1)
+	Game.main.set_screen_now(d)
+	await _wait(1.3)
+	await _shot("boss%d_intro" % (wi + 1))
+	await _wait(2.0)
+	await _shot("boss%d_fight_a" % (wi + 1))
+	_press("right", true)
+	await _wait(0.6)
+	_press("right", false)
+	await _wait(0.9)
+	await _shot("boss%d_fight_b" % (wi + 1))
+	# wait until it can be hit, then land on it
+	var t := 0.0
+	while not d.boss.vulnerable() and t < 14.0:
+		d.player.position = Vector2(120.0, d.boss.ground() - 420.0)  # parked out of reach
+		d.player.vel = Vector2.ZERO
+		d.player.frozen = true
+		await get_tree().physics_frame
+		t += 1.0 / 120.0
+	print("boss ", wi + 1, " vulnerable after ", t, "s state=", d.boss.state)
+	await _shot("boss%d_tired" % (wi + 1))
+	var hits := 0
+	for k in 40:
+		if d.boss.defeated:
+			break
+		t = 0.0
+		while (not d.boss.vulnerable() or d.boss.inv > 0.0) and t < 14.0:
+			if d.player.alive:
+				d.player.position = Vector2(120.0, d.boss.ground() - 420.0)
+				d.player.vel = Vector2.ZERO
+				d.player.frozen = true
+			await get_tree().physics_frame
+			t += 1.0 / 120.0
+		var sr: Rect2 = d.boss.stomp_rect()
+		d.player.frozen = false
+		d.player.position = Vector2(sr.get_center().x, sr.position.y - 30.0)
+		d.player.vel = Vector2(0, 400)
+		var dd: int = d.deaths
+		for i in 12:
+			await get_tree().physics_frame
+		hits += 1
+		print("  stomp ", hits, " hp=", d.boss.hp, " state=", d.boss.state, " died=", d.deaths > dd, " ppos=", d.player.position, " bpos=", d.boss.pos)
+		if hits == 1:
+			await _wait(0.1)
+			await _shot("boss%d_hit" % (wi + 1))
+	d.player.frozen = false
+	print("boss ", wi + 1, " defeated=", d.boss.defeated, " after ", hits, " stomps, deaths=", d.deaths)
+	await _wait(0.8)
+	await _shot("boss%d_win" % (wi + 1))
+	await _wait(2.5)
+	if d.goal != null:
+		d.player.position = d.goal.position
+		await _wait(2.5)
+		await _shot("boss%d_results" % (wi + 1))
+	print("boss ", wi + 1, " final state=", d.state)
+
+
+func _only_party() -> void:
+	var d = LevelScript.new()
+	d.setup(0, 0)
+	Game.main.set_screen_now(d)
+	await _wait(1.8)
+	d.player.position = d.goal.home + Vector2(-80, 0)
+	_press("right", true)
+	await _wait(0.6)
+	_press("right", false)
+	await _wait(0.5)
+	await _shot("clear_party")
+	await _wait(0.6)
+	await _shot("clear_party2")
+	var s = StoryScript.new()
+	s.kind = "world_clear"
+	s.world = 1
+	Game.main.set_screen_now(s)
+	await _wait(1.15)
+	await _shot("world_clear_drop")
+	await _wait(0.9)
+	await _shot("world_clear")
+
+
+func _only_unlock() -> void:
+	var t = TitleScript.new()
+	Game.main.set_screen_now(t)
+	await _wait(0.8)
+	for id in ["pink", "trail_sparkle"]:
+		var u = preload("res://scripts/unlock.gd").new()
+		u.item_id = id
+		t.add_child(u)
+		await _wait(0.5)
+		await _shot("unlock_" + id)
+		u.close()
+		await _wait(0.2)

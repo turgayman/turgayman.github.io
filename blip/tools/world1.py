@@ -1,5 +1,5 @@
 """World 1 - Yeşil Vadi: running, jumping, spikes, wall jumps, saws, clouds."""
-from lvl import Level
+from lvl import Level, boss_arena
 
 
 def levels():
@@ -99,4 +99,6 @@ def levels():
     L.ground(42, 51, 10).row(45, 46, 9, "^")
     L.fill(48, 8, 51, 9).put(50, 7, "G")
     out.append(L)
+    # boss
+    out.append(boss_arena("Kral Sümük", "slime"))
     return out

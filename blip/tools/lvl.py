@@ -10,6 +10,7 @@ class Level:
         self.par = par
         self.g = [["." for _ in range(w)] for _ in range(h)]
         self.ents = []
+        self.boss = None
 
     def fill(self, x0, y0, x1, y1, ch="#"):
         for y in range(min(y0, y1), max(y0, y1) + 1):
@@ -70,3 +71,15 @@ class Level:
                 if c == ch:
                     out.append((x, y))
         return out
+
+
+def boss_arena(name, kind, par=45.0):
+    """A boss fight: a walled room 22x14, floor at row 10, two one-way ledges, Blip on the left and
+    the boss ("B") on the right. There is no G: the crystal appears when the boss is beaten."""
+    L = Level(name, 22, 14, par)
+    L.boss = kind
+    L.ground(0, 21, 10)
+    L.col(0, 0, 9).col(21, 0, 9).row(0, 21, 0, "#")
+    L.row(3, 5, 6, "-").row(16, 18, 6, "-")
+    L.put(3, 9, "P").put(16, 9, "B")
+    return L

@@ -9,7 +9,7 @@ Durum işaretleri: ✅ bitti · 🔨 yapılıyor · ⏳ sırada
 
 ## Şu an oyunda olanlar ✅
 
-- 4 dünya × 8 bölüm = 32 bölüm (Yeşil Vadi, Altın Çöl, Buzul Tepeleri, Mantar Mağarası)
+- 4 dünya × 8 bölüm = 32 bölüm (Yeşil Vadi, Altın Çöl, Buzul Tepeleri, Mantar Mağarası) + her dünyada bir boss
 - Her bölümde kontrol noktası bayrakları (48 bayrak), ölünce bayraktan devam
 - Bonus yıldızlar, süre derecesi (S/A/B/C), rekor süre, tüm denemelerin tekrar oynatılması
 - Mağaza: 5 renk, 10 şapka, 5 iz, 4 ölüm efekti (renkler ve 2 iz yıldızla da açılır)
@@ -37,12 +37,14 @@ Faz 1'de yapılanlar: 973 altın (32 bölüm), mağaza (24 eşya, canlı önizle
 
 | Adım | Ne yapılacak |
 |---|---|
-| 2.1 ⏳ | Boss altyapısı: boss arenası, can barı, sinematik giriş, yavaş çekim vuruşları, ekran sarsıntısı |
-| 2.2 ⏳ | **Yeşil Vadi bossu — Kral Sümük**: zıplayınca şok dalgası yapar, vurdukça küçük sümüklere bölünür. Duvara çarpıp sersemleyince kafasına zıpla |
-| 2.3 ⏳ | **Altın Çöl bossu — Kum Kurdu**: kumdan çıkıp kemer çizer, arkasında çöken zemin bırakır |
-| 2.4 ⏳ | **Buzul bossu — Kraliçe Arı**: tavandan sarkıt düşürür, buz mermisi atar, buz zemini kaydırır |
-| 2.5 ⏳ | **Mağara bossu — Ateş Sümüğü Lordu**: lav yükselirken yukarı kovalamaca, son vuruşta kristal |
-| 2.6 ⏳ | Efekt paketi: bölüm geçişlerinde konfeti ve kristal yağmuru, dünya bitince sinematik, kostüm açılınca özel ekran, titreşim, daha zengin parçacıklar, ses efektleri |
+| 2.1 ✅ | Boss altyapısı: her dünyanın 9. bölümü boss arenası, can barı, sinematik giriş (siyah bantlar + isim), vuruşta yavaş çekim ve ekran sarsıntısı, zafer yazısı |
+| 2.2 ✅ | **Yeşil Vadi bossu — Kral Sümük**: sana doğru zıplar, her inişte yerde şok dalgası. Yorulunca (sarmal gözler) tacına zıpla; her vuruşta küçük sümükler fırlar |
+| 2.3 ✅ | **Altın Çöl bossu — Kum Kurdu**: kumun altında seni kovalar (tümsek görünür), durup titrer, sonra kemer çizerek fırlar. Başını çıkarıp sersemleyince kafasına zıpla |
+| 2.4 ✅ | **Buzul bossu — Kraliçe Arı**: tepede uçar, buz mermisi atar, sarkıt düşürür; yanıp sönünce sana dalar ve iğnesi buza saplanır: o an üstüne zıpla |
+| 2.5 ✅ | **Mağara bossu — Ateş Sümüğü Lordu**: inişlerde ateş topları saçar, yorulunca soğuyup taşa döner: o an vur (5 can) |
+| 2.6 ✅ | Efekt paketi: bölüm sonunda konfeti ve kristal yağmuru, dünya bitince kristalin düştüğü sinematik, yıldızla kostüm açılınca özel "YENİ KOSTÜM!" kartı, telefonda titreşim (Ayarlar'dan kapatılabilir) |
+
+Boss kuralları (tatlı zorluk): ölünce boss'un kaybettiği can geri gelmez; boss'un tepesine yanlış anda zıplamak öldürmez, sadece seker. Boss bonus bölümdür: sonraki dünya 8. bölümle açılır. İlk yenişte +100 altın, dünya sandığı ve rozet.
 
 ## FAZ 3 — Hiç bitmeyen içerik
 

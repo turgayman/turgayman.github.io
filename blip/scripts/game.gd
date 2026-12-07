@@ -122,6 +122,15 @@ func _process(dt: float) -> void:
 			_save.save(SAVE_PATH)
 
 
+## A short buzz on phones and gamepads (strength 0..1), unless turned off in the settings.
+func vibrate(ms: int, strength: float = 0.6) -> void:
+	if capture_dir != "" or not bool(get_setting("vibrate", true)):
+		return
+	Input.start_joy_vibration(0, strength * 0.7, strength, float(ms) / 1000.0)
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms, clampf(strength, 0.05, 1.0))
+
+
 func get_setting(key: String, def: Variant) -> Variant:
 	return _save.get_value("settings", key, def)
 
@@ -152,8 +161,12 @@ func is_unlocked(w: int, l: int) -> bool:
 func world_unlocked(w: int) -> bool:
 	if w == 0 or capture_dir != "":
 		return true
+	# the boss is a bonus fight: the last normal level opens the next world
 	var prev: Array = Levels.WORLDS[w - 1]["levels"]
-	return not level_record(w - 1, prev.size() - 1).is_empty()
+	var last := prev.size() - 1
+	while last > 0 and (prev[last] as Dictionary).has("boss"):
+		last -= 1
+	return not level_record(w - 1, last).is_empty()
 
 
 ## Stores a finished run. Returns flags about new records.
@@ -229,6 +242,8 @@ func level_payout(coins: int, res: Dictionary, rk: String, deaths: int) -> Dicti
 		lines.append(["S derecesi", 15])
 	if deaths == 0:
 		lines.append(["Hiç ölmeden", 10])
+	if bool(res.get("boss", false)):
+		lines.append(["Boss yenildi!", 100])
 	var total := 0
 	for l in lines:
 		total += int(l[1])

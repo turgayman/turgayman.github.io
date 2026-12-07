@@ -134,6 +134,9 @@ func _draw_hud() -> void:
 		UI.pill(_c, hr, Color(UI.CREAM, hk))
 		_c.draw_string(Game.font_ui, Vector2(hr.position.x, hr.position.y + 36), hs, HORIZONTAL_ALIGNMENT_CENTER, hw, 26, Color(UI.INK, hk))
 
+	if level.boss != null:
+		_draw_boss(vs, m)
+
 	# intro banner
 	var it: float = level._intro_t
 	if it > 0.0:
@@ -146,3 +149,52 @@ func _draw_hud() -> void:
 			var wname: String = level.world["name"]
 			UI.text(_c, Vector2(0, cy - 8), "%s  ·  %s" % [wname, level.level_id], 26, Color(1, 1, 1, k), 1, vs.x, Game.font_ui)
 			UI.text(_c, Vector2(0, cy + 42), name_s.to_upper(), 50, Color(1, 1, 1, k), 1, vs.x)
+
+
+func _draw_boss(vs: Vector2, m: float) -> void:
+	var b = level.boss
+	var bi: float = level.boss_intro
+	var total: float = b.intro_len()
+	# health bar under the top row
+	if bi <= 0.0 and b.state != "gone":
+		var bw := minf(560.0, vs.x - 2.0 * m)
+		var r := Rect2(vs.x * 0.5 - bw * 0.5, m + 74.0, bw, 50)
+		UI.pill(_c, r, UI.CREAM)
+		var nm: String = b.title
+		_c.draw_string(Game.font_title, Vector2(r.position.x + 18, r.position.y + 35), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UI.RED.darkened(0.2))
+		var nw := Game.font_title.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var bar := Rect2(r.position.x + 32.0 + nw, r.position.y + 13.0, r.size.x - nw - 50.0, 24.0)
+		_c.draw_rect(bar, Color(UI.INK, 0.8))
+		var inner := bar.grow(-4.0)
+		var shown: float = level.boss_bar
+		var real: float = b.health_frac()
+		_c.draw_rect(Rect2(inner.position, Vector2(inner.size.x * shown, inner.size.y)), Color(1.0, 0.95, 0.7))
+		_c.draw_rect(Rect2(inner.position, Vector2(inner.size.x * real, inner.size.y)), UI.RED.lerp(Color.WHITE, b.flash * 0.6))
+		# one notch per hit
+		for k in range(1, b.max_hp):
+			var x := inner.position.x + inner.size.x * float(k) / float(b.max_hp)
+			_c.draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y), Color(UI.INK, 0.8), 3.0)
+	# entrance: letterbox and the boss's name
+	if bi > 0.0:
+		var k := clampf(minf((total - bi) / 0.3, bi / 0.3), 0.0, 1.0)
+		var lb := 84.0 * k
+		_c.draw_rect(Rect2(0, 0, vs.x, lb), UI.INK)
+		_c.draw_rect(Rect2(0, vs.y - lb, vs.x, lb), UI.INK)
+		var nk := clampf((total - bi - 0.7) / 0.35, 0.0, 1.0) * clampf(bi / 0.3, 0.0, 1.0)
+		if nk > 0.0:
+			var cy := vs.y * 0.3
+			var sc := 1.0 + (1.0 - nk) * 0.6
+			var col := Color(1, 1, 1, nk)
+			UI.text(_c, Vector2(0, cy - 30), "BOSS", int(30 * sc), Color(UI.RED.lightened(0.3), nk), 1, vs.x, Game.font_ui)
+			UI.text(_c, Vector2(0, cy + 34), String(b.title), int(64 * sc), col, 1, vs.x)
+			UI.text(_c, Vector2(0, cy + 78), String(b.subtitle), 26, Color(1, 1, 1, nk * 0.9), 1, vs.x, Game.font_ui)
+	# victory banner
+	var wt: float = level.boss_win_t
+	if wt > 0.0:
+		var k2 := clampf(minf((3.0 - wt) / 0.25, wt / 0.4), 0.0, 1.0)
+		var bh := 104.0 * k2
+		var cy2 := vs.y * 0.3
+		_c.draw_rect(Rect2(0, cy2 - bh * 0.5 - 6.0, vs.x, bh + 12.0), Color(UI.INK, 0.9 * k2))
+		_c.draw_rect(Rect2(0, cy2 - bh * 0.5, vs.x, bh), Color(UI.GREEN, 0.95 * k2))
+		if k2 > 0.6:
+			UI.text(_c, Vector2(0, cy2 + 20), "%s YENİLDİ!" % String(b.title), 50, Color(1, 1, 1, k2), 1, vs.x)

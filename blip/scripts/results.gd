@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Next / Retry / Levels buttons. The replay of all attempts plays behind it.
 
 const UI = preload("res://scripts/ui.gd")
+const UnlockScript = preload("res://scripts/unlock.gd")
 
 var level
 var info: Dictionary
@@ -135,6 +136,11 @@ func _ready() -> void:
 		var tw3 := create_tween()
 		tw3.tween_interval(0.8)
 		tw3.tween_callback(func(): Sfx.play("unlock", -3.0))
+		# then a big "new costume" card for each one
+		var ids: Array = res.get("unlock_ids", [])
+		if not ids.is_empty():
+			tw3.tween_interval(1.4)
+			tw3.tween_callback(func(): _show_unlock(ids, 0))
 	if bool(res.get("chest", false)):
 		var cl := UI.label("HAZİNE SANDIĞI KAZANDIN!  (Ana menü › Sandık)", 24, UI.PURPLE, true, 0)
 		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -184,6 +190,16 @@ func _stat(parent: Control, k: String, val: String, extra: String) -> void:
 		var c := UI.label(extra, 22, UI.RED, true, 0)
 		h.add_child(c)
 	parent.add_child(h)
+
+
+func _show_unlock(ids: Array, i: int) -> void:
+	if i >= ids.size() or not is_inside_tree():
+		_next_btn.call_deferred("grab_focus")
+		return
+	var u = UnlockScript.new()
+	u.item_id = String(ids[i])
+	u.closed.connect(func(): _show_unlock(ids, i + 1))
+	add_child(u)
 
 
 func _next() -> void:

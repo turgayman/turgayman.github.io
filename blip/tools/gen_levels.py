@@ -40,7 +40,10 @@ def validate(L, tag):
     errs = []
     if len(L.find("P")) != 1:
         errs.append("needs exactly one P")
-    if len(L.find("G")) != 1:
+    if getattr(L, "boss", None):
+        if L.find("G") or len(L.find("B")) != 1:
+            errs.append("boss level needs one B and no G")
+    elif len(L.find("G")) != 1:
         errs.append("needs exactly one G")
     if len(L.find("s")) > 1:
         errs.append("more than one star")
@@ -124,6 +127,8 @@ def main():
                 out.append('\t\t\t\t\t%s,' % gd_value(r))
             out.append('\t\t\t\t],')
             out.append('\t\t\t\t"ents": %s,' % gd_value(L.ents))
+            if getattr(L, "boss", None):
+                out.append('\t\t\t\t"boss": %s,' % gd_value(L.boss))
             out.append('\t\t\t\t"cps": %s,' % gd_value(cps.get("%d-%d" % (wi + 1, li + 1), [])))
             out.append('\t\t\t\t"coins": %s,' % gd_value(coins.get("%d-%d" % (wi + 1, li + 1), [])))
             out.append('\t\t\t},')

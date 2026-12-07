@@ -8,6 +8,7 @@ signal closed
 var _music: HSlider
 var _sfx: HSlider
 var _touch_btn: Button
+var _vib_btn: Button
 var _back: Button
 
 
@@ -34,6 +35,10 @@ func _ready() -> void:
 	_touch_btn.pressed.connect(_cycle_touch)
 	v.add_child(_touch_btn)
 	_update_touch_text()
+	_vib_btn = UI.button("", UI.CREAM, 28, 420)
+	_vib_btn.pressed.connect(_toggle_vib)
+	v.add_child(_vib_btn)
+	_update_vib_text()
 	_back = UI.button("Tamam", UI.GREEN, 32, 420)
 	_back.pressed.connect(_close)
 	v.add_child(_back)
@@ -99,6 +104,16 @@ func _cycle_touch() -> void:
 	else:
 		Game.touch_enabled = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	_update_touch_text()
+
+
+func _update_vib_text() -> void:
+	_vib_btn.text = "Titreşim: " + ("Açık" if bool(Game.get_setting("vibrate", true)) else "Kapalı")
+
+
+func _toggle_vib() -> void:
+	Game.set_setting("vibrate", not bool(Game.get_setting("vibrate", true)))
+	_update_vib_text()
+	Game.vibrate(60, 0.7)
 
 
 func _close() -> void:

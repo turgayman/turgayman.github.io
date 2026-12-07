@@ -1,5 +1,5 @@
 """World 4 - Mantar Mağarası: lava, fireball cannons, rising lava."""
-from lvl import Level
+from lvl import Level, boss_arena
 
 
 def levels():
@@ -109,4 +109,6 @@ def levels():
     L.row(48, 50, 5, "#")
     L.fill(53, 3, 59, 17).put(57, 2, "G")
     out.append(L)
+    # boss
+    out.append(boss_arena("Ateş Lordu", "lava"))
     return out

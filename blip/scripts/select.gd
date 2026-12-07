@@ -72,7 +72,7 @@ func _ready() -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(center)
 	_level_grid = GridContainer.new()
-	_level_grid.columns = 4
+	_level_grid.columns = 5
 	_level_grid.add_theme_constant_override("h_separation", 20)
 	_level_grid.add_theme_constant_override("v_separation", 20)
 	center.add_child(_level_grid)
@@ -126,8 +126,12 @@ func _level_card(w: int, li: int) -> Button:
 	var ld: Dictionary = wd["levels"][li]
 	var unlocked := Game.is_unlocked(w, li)
 	var rec := Game.level_record(w, li)
-	var b := UI.button("", UI.CREAM if unlocked else UI.GREY, 30, 230)
-	b.custom_minimum_size = Vector2(230, 150)
+	var is_boss := ld.has("boss")
+	var bg := UI.CREAM
+	if is_boss:
+		bg = Color(0.95, 0.42, 0.42)
+	var b := UI.button("", bg if unlocked else UI.GREY, 30, 210)
+	b.custom_minimum_size = Vector2(210, 150)
 	b.disabled = not unlocked
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -136,10 +140,13 @@ func _level_card(w: int, li: int) -> Button:
 	v.add_theme_constant_override("separation", -2)
 	b.add_child(v)
 	var num := UI.label("%d-%d" % [w + 1, li + 1] if unlocked else "?", 46, wd["color"] if unlocked else Color.WHITE)
+	if is_boss:
+		num.text = "BOSS"
+		num.add_theme_color_override("font_color", Color(1.0, 0.92, 0.4) if unlocked else Color.WHITE)
 	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(num)
-	var nm := UI.label(String(ld.get("name", "")) if unlocked else "Kilitli", 20, UI.INK, true, 0)
+	var nm := UI.label(String(ld.get("name", "")) if unlocked else "Kilitli", 20, Color.WHITE if is_boss else UI.INK, true, 0)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(nm)
@@ -149,7 +156,11 @@ func _level_card(w: int, li: int) -> Button:
 		info = "%s  %s" % [Game.fmt_time(t), Game.rank(t, float(ld.get("par", 10.0)))]
 		if rec.get("star", false):
 			info += "  +yıldız"
-	var il := UI.label(info, 18, Color(UI.INK, 0.7), false, 0)
+		if is_boss:
+			info = "YENİLDİ  " + info
+	elif is_boss and unlocked:
+		info = "+100 altın, sandık"
+	var il := UI.label(info, 18, Color(1, 1, 1, 0.9) if is_boss else Color(UI.INK, 0.7), false, 0)
 	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	il.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(il)

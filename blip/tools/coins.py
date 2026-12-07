@@ -91,6 +91,8 @@ def main():
             tag = "%d-%d" % (wi + 1, li + 1)
             if want and tag not in want:
                 continue
+            if getattr(L, "boss", None):
+                continue
             t0 = time.time()
             c = lay(L, budget)
             if c is None:
