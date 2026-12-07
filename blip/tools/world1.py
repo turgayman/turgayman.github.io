@@ -99,6 +99,49 @@ def levels():
     L.ground(42, 51, 10).row(45, 46, 9, "^")
     L.fill(48, 8, 51, 9).put(50, 7, "G")
     out.append(L)
+    # 1-9: a road of clouds over a spike bed
+    L = Level("Bulut Yolu", 44, 14, 9.5)
+    L.ground(0, 5, 12).put(2, 11, "P")
+    L.row(6, 37, 13, "^")
+    L.row(8, 10, 10, "-").row(13, 15, 8, "-").row(18, 20, 10, "-")
+    L.row(23, 25, 8, "-").orbit(24, 4, 1.5, 1.6)
+    L.row(28, 30, 9, "-").row(33, 35, 7, "-").put(34, 4, "s")
+    L.ground(38, 43, 9).put(41, 8, "G")
+    out.append(L)
+
+    # 1-10: a garden of blades
+    L = Level("Testere Bahçesi", 46, 12, 10.0)
+    L.ground(0, 45, 10).put(1, 9, "P")
+    L.put(8, 9, "*")
+    L.fill(13, 8, 14, 9)
+    L.orbit(19, 6, 1.8, 1.6)
+    L.row(23, 24, 9, "^")
+    L.fill(27, 7, 29, 9).put(28, 5, "s")
+    L.saw([(32, 9), (37, 9)], 3.0)
+    L.fill(41, 8, 45, 9).put(43, 7, "G")
+    out.append(L)
+
+    # 1-11: chimney with thorns on one side
+    L = Level("Dikenli Baca", 24, 20, 5.0)
+    L.ground(0, 23, 18).put(2, 17, "P")
+    L.col(6, 5, 15).col(10, 2, 17).col(5, 5, 15, "<")
+    L.col(9, 9, 10, "<")
+    L.row(1, 5, 4, "#").put(3, 3, "G")
+    L.put(8, 1, "s")
+    out.append(L)
+
+    # 1-12: the long road home: gaps, clouds, a blade and a wall to climb
+    L = Level("Vadi Yolculuğu", 58, 16, 13.0)
+    L.ground(0, 6, 14).put(2, 13, "P")
+    L.row(7, 57, 15, "^")
+    L.ground(10, 13, 13)
+    L.row(16, 18, 11, "-")
+    L.ground(21, 25, 12).orbit(23, 8, 1.6, 1.8)
+    L.row(28, 30, 10, "-").row(33, 35, 8, "-").put(34, 5, "s")
+    L.ground(38, 57, 11).row(41, 42, 10, "^")
+    L.fill(45, 6, 57, 10).put(54, 5, "G")
+    L.wp((22, 11), (34, 7), (43, 10))
+    out.append(L)
     # boss
     out.append(boss_arena("Kral Sümük", "slime"))
     return out

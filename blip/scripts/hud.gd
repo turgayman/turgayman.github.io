@@ -74,7 +74,7 @@ func _draw_hud() -> void:
 		UI.pill(_c, crr, UI.CREAM.lerp(UI.YELLOW, _coin_pop * 0.5))
 		_c.draw_texture_rect(Game.tex("tiles/hud_coin"), Rect2(crr.position + Vector2(8, 5), Vector2(40, 40)), false)
 		_c.draw_string(Game.font_title, Vector2(crr.position.x + 50, crr.position.y + 37),
-			"%d/%d" % [level.coins_got, level.coins.size()], HORIZONTAL_ALIGNMENT_CENTER, crr.size.x - 58, 28, UI.INK)
+			("%d" % level.coins_got) if level.mode == "endless" else "%d/%d" % [level.coins_got, level.coins.size()], HORIZONTAL_ALIGNMENT_CENTER, crr.size.x - 58, 28, UI.INK)
 
 	# pause button
 	_pause_rect = Rect2(vs.x - m - 62, m, 62, 58)
@@ -136,6 +136,8 @@ func _draw_hud() -> void:
 
 	if level.boss != null:
 		_draw_boss(vs, m)
+	if level.mode == "endless":
+		_draw_run(vs, m)
 
 	# intro banner
 	var it: float = level._intro_t
@@ -198,3 +200,29 @@ func _draw_boss(vs: Vector2, m: float) -> void:
 		_c.draw_rect(Rect2(0, cy2 - bh * 0.5, vs.x, bh), Color(UI.GREEN, 0.95 * k2))
 		if k2 > 0.6:
 			UI.text(_c, Vector2(0, cy2 + 20), "%s YENİLDİ!" % String(b.title), 50, Color(1, 1, 1, k2), 1, vs.x)
+
+
+func _draw_run(vs: Vector2, m: float) -> void:
+	var d: int = level.distance()
+	var best := int(Meta._sg("runs", "endless_best", 0))
+	var txt := "%d m" % d
+	var w := 200.0
+	var r := Rect2(vs.x * 0.5 - w * 0.5, m + 76.0, w, 58)
+	UI.pill(_c, r, UI.CREAM.lerp(UI.PURPLE, 0.25 if d > best and best > 0 else 0.0))
+	_c.draw_string(Game.font_title, Vector2(r.position.x, r.position.y + 42), txt, HORIZONTAL_ALIGNMENT_CENTER, w, 38, UI.PURPLE.darkened(0.2))
+	if best > 0:
+		_c.draw_string(Game.font_ui, Vector2(r.position.x, r.end.y + 26), "En iyi: %d m" % best, HORIZONTAL_ALIGNMENT_CENTER, w, 20, Color(UI.INK, 0.8))
+	# the storm is close: red glow on the left edge
+	var st = level.storm
+	if st != null and level.state == "play":
+		var gap: float = st.gap()
+		var k := clampf(1.0 - (gap - 250.0) / 600.0, 0.0, 1.0)
+		if k > 0.0:
+			var pulse := 0.6 + 0.4 * sin(_t * 10.0)
+			for i in 6:
+				var a := k * pulse * 0.16 * (1.0 - float(i) / 6.0)
+				_c.draw_rect(Rect2(float(i) * 22.0, 0, 22.0, vs.y), Color(0.9, 0.2, 0.4, a))
+			var ec := Vector2(150, vs.y * 0.5)
+			_c.draw_circle(ec, 38.0 * (0.9 + 0.1 * pulse), Color(UI.INK, k))
+			_c.draw_circle(ec, 31.0 * (0.9 + 0.1 * pulse), Color(UI.RED, k))
+			UI.text(_c, ec + Vector2(-40, 18), "!", 50, Color(1, 1, 1, k), 1, 80.0)

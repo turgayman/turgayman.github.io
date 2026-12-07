@@ -29,6 +29,7 @@ func _ready() -> void:
 	font_title = _font("lilita")
 	font_ui = _font("fredoka")
 	_save.load(SAVE_PATH)
+	_migrate()
 	touch_enabled = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	var tm: String = get_setting("touch", "auto")
 	if tm == "on":
@@ -144,6 +145,20 @@ static func level_key(w: int, l: int) -> String:
 	return "w%d_l%d" % [w, l]
 
 
+## Saves from before the 12-level worlds kept the boss at slot 8: move it to its new slot.
+func _migrate() -> void:
+	if int(_save.get_value("meta", "layout", 1)) >= 2:
+		return
+	for w in Levels.WORLDS.size():
+		var lv: Array = Levels.WORLDS[w]["levels"]
+		var k8 := level_key(w, 8)
+		if _save.has_section_key("levels", k8) and not (lv[8] as Dictionary).has("boss"):
+			_save.set_value("levels", level_key(w, lv.size() - 1), _save.get_value("levels", k8))
+			_save.erase_section_key("levels", k8)
+	_save.set_value("meta", "layout", 2)
+	_save.save(SAVE_PATH)
+
+
 func level_record(w: int, l: int) -> Dictionary:
 	return _save.get_value("levels", level_key(w, l), {})
 
@@ -161,12 +176,8 @@ func is_unlocked(w: int, l: int) -> bool:
 func world_unlocked(w: int) -> bool:
 	if w == 0 or capture_dir != "":
 		return true
-	# the boss is a bonus fight: the last normal level opens the next world
-	var prev: Array = Levels.WORLDS[w - 1]["levels"]
-	var last := prev.size() - 1
-	while last > 0 and (prev[last] as Dictionary).has("boss"):
-		last -= 1
-	return not level_record(w - 1, last).is_empty()
+	# level 8 opens the next world; levels 9-12 and the boss are extra
+	return not level_record(w - 1, mini(7, (Levels.WORLDS[w - 1]["levels"] as Array).size() - 1)).is_empty()
 
 
 ## Stores a finished run. Returns flags about new records.

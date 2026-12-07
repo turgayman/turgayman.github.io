@@ -6,6 +6,7 @@ const TitleScript = preload("res://scripts/title.gd")
 const SelectScript = preload("res://scripts/select.gd")
 const StoryScript = preload("res://scripts/story.gd")
 const CaptureScript = preload("res://scripts/capture.gd")
+const Runs = preload("res://scripts/runs.gd")
 
 var current: Node = null
 
@@ -41,6 +42,16 @@ func play_level(w: int, l: int) -> void:
 	Game.change(func():
 		var lv = LevelScript.new()
 		lv.setup(w, l)
+		_set_screen(lv))
+
+
+## mode "daily" or "endless"; seed -1 picks today's level / a fresh run.
+func play_run(mode: String, seed: int = -1) -> void:
+	if seed < 0:
+		seed = Runs.today_seed() if mode == "daily" else randi() % 1000000
+	Game.change(func():
+		var lv = LevelScript.new()
+		lv.setup_run(mode, seed)
 		_set_screen(lv))
 
 

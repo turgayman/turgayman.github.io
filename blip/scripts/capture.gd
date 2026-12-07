@@ -365,11 +365,18 @@ func _only_fuzz() -> void:
 	get_tree().root.content_scale_size = Vector2i(1560, 720)
 	get_tree().root.size = Vector2i(1560, 720)
 	var d = LevelScript.new()
-	d.setup(wi, li)
+	var run := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--run="):
+			run = a.substr(6)
+	if run != "":
+		d.setup_run(run, int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 20261207)
+	else:
+		d.setup(wi, li)
 	Game.main.set_screen_now(d)
 	for i in 200:
 		await get_tree().physics_frame
-	print("viewport ", d.get_viewport_rect().size)
+	print("viewport ", d.get_viewport_rect().size, " w ", d.data["map"][0].length())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 7
 	var hold := 0
@@ -422,7 +429,7 @@ func _only_fuzz() -> void:
 			print("FACING0 tick=", k, " pos=", pp)
 			found += 1
 		var bad: bool = is_nan(pp.x) or is_nan(pp.y) or pp.x < 0.0 or pp.x > d.width_px or off_view
-		if wi == 0 and li == 5 and d.state == "play" and d.player.alive and k % 600 == 0 and rng.randf() < 0.5:
+		if run == "" and wi == 0 and li == 5 and d.state == "play" and d.player.alive and k % 600 == 0 and rng.randf() < 0.5:
 			d.player.position = Vector2(rng.randf_range(8.2, 10.8), rng.randf_range(5.0, 18.5)) * 64.0
 			d.player.vel = Vector2.ZERO
 			grace = 150
@@ -584,3 +591,60 @@ func _only_unlock() -> void:
 		await _shot("unlock_" + id)
 		u.close()
 		await _wait(0.2)
+
+
+func _only_runs() -> void:
+	Game.add_gold(1500 - Game.gold())
+	var sel = SelectScript.new()
+	sel.world = 1
+	Game.main.set_screen_now(sel)
+	await _wait(1.0)
+	await _shot("select_w2")
+	var t2 = TitleScript.new()
+	Game.main.set_screen_now(t2)
+	await _wait(0.8)
+	await _shot("title_runs")
+	# season road and weekly event, with some progress
+	Meta.season_xp(560)
+	Meta._weekly_event(String(Meta.weekly()["kind"]), int(Meta.weekly()["n"]) / 2)
+	var o = load("res://scripts/season.gd").new()
+	t2.add_child(o)
+	await _wait(0.6)
+	await _shot("season")
+	o._claim_week(o._ev.get_child(0).find_children("*", "Button", true, false)[0])
+	await _wait(0.6)
+	await _shot("season_week_claimed")
+	o.close()
+	await _wait(0.2)
+	# the daily level
+	var d = LevelScript.new()
+	d.setup_run("daily", 20261207)
+	Game.main.set_screen_now(d)
+	await _wait(1.0)
+	await _shot("daily_intro")
+	await _wait(1.0)
+	_press("right", true)
+	await _wait(1.2)
+	_press("right", false)
+	await _shot("daily_play")
+	d.time = 31.4
+	d._show_run_results(true)
+	await _wait(1.2)
+	await _shot("daily_results")
+	# the endless run with the storm close behind
+	var e = LevelScript.new()
+	e.setup_run("endless", 4242)
+	Game.main.set_screen_now(e)
+	await _wait(1.8)
+	_press("right", true)
+	await _wait(0.4)
+	_press("right", false)
+	e.player.position.x += 64.0 * 20.0
+	e.best_x = e.player.position.x
+	await _wait(0.1)
+	e.storm.x = e.player.position.x - 420.0
+	await _wait(0.4)
+	await _shot("endless_storm")
+	e._show_run_results(false)
+	await _wait(1.2)
+	await _shot("endless_results")

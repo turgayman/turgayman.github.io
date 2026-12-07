@@ -10,6 +10,7 @@ const ShipScript = preload("res://scripts/ship.gd")
 const WheelScript = preload("res://scripts/wheel.gd")
 const MissionsScript = preload("res://scripts/missions.gd")
 const BadgesScript = preload("res://scripts/badges.gd")
+const SeasonScript = preload("res://scripts/season.gd")
 const ChestScript = preload("res://scripts/chest.gd")
 const DailyScript = preload("res://scripts/daily.gd")
 
@@ -62,8 +63,14 @@ func _ready() -> void:
 	_ui.add_child(box)
 	_play = UI.button("OYNA", UI.GREEN, 46, 360)
 	_play.pressed.connect(func(): Game.main.show_select(-1))
-	var pc := CenterContainer.new()
+	var pc := HBoxContainer.new()
+	pc.add_theme_constant_override("separation", 18)
+	pc.alignment = BoxContainer.ALIGNMENT_CENTER
+	var db := _menu_btn(pc, "Günün Bölümü", UI.ORANGE, null, "run_daily", 250)
+	db.pressed.connect(func(): Game.main.play_run("daily", -1))
 	pc.add_child(_play)
+	var eb := _menu_btn(pc, "Sonsuz Koşu", UI.PURPLE, null, "", 250)
+	eb.pressed.connect(func(): Game.main.play_run("endless", -1))
 	box.add_child(pc)
 	var row1 := HBoxContainer.new()
 	row1.add_theme_constant_override("separation", 14)
@@ -75,6 +82,7 @@ func _ready() -> void:
 	box.add_child(row2)
 	_menu_btn(row1, "Mağaza", UI.YELLOW, ShopScript, "", 230)
 	_menu_btn(row1, "Gemi", UI.BLUE, ShipScript, "", 200)
+	_menu_btn(row1, "Sezon", UI.ORANGE, SeasonScript, "season", 190)
 	_menu_btn(row1, "Şans Çarkı", UI.RED, WheelScript, "wheel", 230)
 	_menu_btn(row2, "Görevler", UI.CREAM, MissionsScript, "missions", 190)
 	_menu_btn(row2, "Rozetler", UI.PURPLE, BadgesScript, "ach", 190)
@@ -120,9 +128,10 @@ func _shop() -> void:
 	_open_screen(ShopScript)
 
 
-func _menu_btn(row: HBoxContainer, text: String, col: Color, scr: Script, badge: String, w: float) -> void:
+func _menu_btn(row: HBoxContainer, text: String, col: Color, scr: Script, badge: String, w: float) -> Button:
 	var b := UI.button(text, col, 26, w)
-	b.pressed.connect(func(): _open_screen(scr))
+	if scr != null:
+		b.pressed.connect(func(): _open_screen(scr))
 	row.add_child(b)
 	if badge != "":
 		var dot := Control.new()
@@ -136,6 +145,7 @@ func _menu_btn(row: HBoxContainer, text: String, col: Color, scr: Script, badge:
 		dot.draw.connect(func(): _draw_badge(dot, badge))
 		b.add_child(dot)
 		_badges.append(dot)
+	return b
 
 
 func _draw_badge(dot: Control, key: String) -> void:

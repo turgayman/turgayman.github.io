@@ -73,8 +73,8 @@ func _ready() -> void:
 	v.add_child(center)
 	_level_grid = GridContainer.new()
 	_level_grid.columns = 5
-	_level_grid.add_theme_constant_override("h_separation", 20)
-	_level_grid.add_theme_constant_override("v_separation", 20)
+	_level_grid.add_theme_constant_override("h_separation", 14)
+	_level_grid.add_theme_constant_override("v_separation", 14)
 	center.add_child(_level_grid)
 
 	_pick_world(world)
@@ -107,6 +107,7 @@ func _pick_world(i: int) -> void:
 		return
 	for c in _level_grid.get_children():
 		c.queue_free()
+	_level_grid.columns = 7 if lv.size() > 10 else 5
 	for li in lv.size():
 		_level_grid.add_child(_level_card(i, li))
 
@@ -130,8 +131,10 @@ func _level_card(w: int, li: int) -> Button:
 	var bg := UI.CREAM
 	if is_boss:
 		bg = Color(0.95, 0.42, 0.42)
-	var b := UI.button("", bg if unlocked else UI.GREY, 30, 210)
-	b.custom_minimum_size = Vector2(210, 150)
+	var small: bool = (wd["levels"] as Array).size() > 10
+	var cw := 158.0 if small else 210.0
+	var b := UI.button("", bg if unlocked else UI.GREY, 30, cw)
+	b.custom_minimum_size = Vector2(cw, 140 if small else 150)
 	b.disabled = not unlocked
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -139,14 +142,16 @@ func _level_card(w: int, li: int) -> Button:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", -2)
 	b.add_child(v)
-	var num := UI.label("%d-%d" % [w + 1, li + 1] if unlocked else "?", 46, wd["color"] if unlocked else Color.WHITE)
+	var num := UI.label("%d-%d" % [w + 1, li + 1] if unlocked else "?", 40 if small else 46, wd["color"] if unlocked else Color.WHITE)
 	if is_boss:
 		num.text = "BOSS"
 		num.add_theme_color_override("font_color", Color(1.0, 0.92, 0.4) if unlocked else Color.WHITE)
 	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(num)
-	var nm := UI.label(String(ld.get("name", "")) if unlocked else "Kilitli", 20, Color.WHITE if is_boss else UI.INK, true, 0)
+	var nm := UI.label(String(ld.get("name", "")) if unlocked else "Kilitli", 17 if small else 20, Color.WHITE if is_boss else UI.INK, true, 0)
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.custom_minimum_size.x = cw - 12.0
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(nm)
@@ -160,7 +165,7 @@ func _level_card(w: int, li: int) -> Button:
 			info = "YENİLDİ  " + info
 	elif is_boss and unlocked:
 		info = "+100 altın, sandık"
-	var il := UI.label(info, 18, Color(1, 1, 1, 0.9) if is_boss else Color(UI.INK, 0.7), false, 0)
+	var il := UI.label(info, 15 if small else 18, Color(1, 1, 1, 0.9) if is_boss else Color(UI.INK, 0.7), false, 0)
 	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	il.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(il)

@@ -233,6 +233,7 @@ func missions() -> Array:
 
 
 func mission_event(kind: String, amount: int = 1) -> void:
+	_weekly_event(kind, amount)
 	var list := missions()
 	var hit := false
 	for m in list:
@@ -258,6 +259,7 @@ func claim_mission(i: int) -> int:
 	_sp("missions", "list", list)
 	Game.add_gold(int(m["reward"]))
 	inc("missions", 1)
+	season_xp(20)
 	changed.emit()
 	return int(m["reward"])
 
@@ -397,11 +399,174 @@ func gold_bonus_pct() -> int:
 	return 10 * ship_level("engine")
 
 
+# ---------------------------------------------------------------- weekly event
+
+## One goal a week, the same for everyone, with three reward steps along the way.
+const WEEKLY := [
+	{"kind": "coins", "title": "Altın Avı Haftası", "text": "Bu hafta %d altın topla", "n": 400},
+	{"kind": "endless_m", "title": "Fırtına Haftası", "text": "Sonsuz Koşu'da toplam %d metre koş", "n": 1200},
+	{"kind": "rank_s", "title": "Şampiyon Haftası", "text": "Bu hafta %d bölümü S derecesiyle bitir", "n": 8},
+	{"kind": "clear", "title": "Maceracı Haftası", "text": "Bu hafta %d bölüm bitir", "n": 25},
+	{"kind": "daily", "title": "Günlük Kahraman", "text": "Bu hafta Günün Bölümü'nü %d kez bitir", "n": 4},
+]
+const WEEKLY_STEPS := [0.34, 0.67, 1.0]
+const WEEKLY_PAY := [150, 250, 400]  # the last step also gives a chest
+
+
+static func _day_number() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+
+static func week_number() -> int:
+	# weeks start on Monday (1970-01-01 was a Thursday)
+	return int((_day_number() + 3) / 7)
+
+
+static func week_days_left() -> int:
+	return 7 - (_day_number() + 3) % 7
+
+
+func weekly() -> Dictionary:
+	var wk := week_number()
+	if int(_sg("weekly", "week", -1)) != wk:
+		_sp("weekly", "week", wk)
+		_sp("weekly", "p", 0)
+		_sp("weekly", "claimed", 0)
+	var e: Dictionary = WEEKLY[wk % WEEKLY.size()]
+	return {"kind": e["kind"], "title": e["title"], "text": String(e["text"]) % int(e["n"]), "n": int(e["n"]),
+		"p": int(_sg("weekly", "p", 0)), "claimed": int(_sg("weekly", "claimed", 0))}
+
+
+func _weekly_event(kind: String, amount: int) -> void:
+	var w := weekly()
+	if w["kind"] != kind or int(w["p"]) >= int(w["n"]):
+		return
+	var before := weekly_reached(w)
+	_sp("weekly", "p", mini(int(w["n"]), int(w["p"]) + amount))
+	if weekly_reached(weekly()) > before:
+		_toast("Haftalık etkinlik: yeni ödül!")
+
+
+## How many reward steps the progress has reached (0-3).
+func weekly_reached(w: Dictionary) -> int:
+	var n := 0
+	for f in WEEKLY_STEPS:
+		if int(w["p"]) >= int(ceil(float(w["n"]) * f)):
+			n += 1
+	return n
+
+
+func weekly_ready() -> int:
+	var w := weekly()
+	return weekly_reached(w) - int(w["claimed"])
+
+
+func claim_weekly() -> Dictionary:
+	var w := weekly()
+	var i := int(w["claimed"])
+	if i >= weekly_reached(w):
+		return {}
+	_sp("weekly", "claimed", i + 1)
+	var g: int = WEEKLY_PAY[i]
+	Game.add_gold(g)
+	var chest := i == WEEKLY_STEPS.size() - 1
+	if chest:
+		add_chest()
+	season_xp(60)
+	changed.emit()
+	return {"gold": g, "chest": chest}
+
+
+# ---------------------------------------------------------------- season road
+
+## Four-week seasons. Playing gives XP; every 100 XP is a tier with a reward. The second row
+## (Altın Bilet) is shown but not for sale yet.
+const SEASON_TIERS := 30
+const SEASON_XP := 100
+const SEASON_DAYS := 28
+
+
+static func season_number() -> int:
+	return int((_day_number() - 20787) / SEASON_DAYS) + 1  # 20787 = 2026-11-30, the first season
+
+
+static func season_days_left() -> int:
+	return SEASON_DAYS - (_day_number() - 20787) % SEASON_DAYS
+
+
+func _season_fresh() -> void:
+	var sn := season_number()
+	if int(_sg("season", "n", -1)) != sn:
+		_sp("season", "n", sn)
+		_sp("season", "xp", 0)
+		_sp("season", "claimed", 0)
+
+
+func season_xp_total() -> int:
+	_season_fresh()
+	return int(_sg("season", "xp", 0))
+
+
+func season_tier() -> int:
+	return mini(SEASON_TIERS, season_xp_total() / SEASON_XP)
+
+
+func season_claimed() -> int:
+	_season_fresh()
+	return int(_sg("season", "claimed", 0))
+
+
+func season_xp(n: int) -> void:
+	if n <= 0:
+		return
+	var before := season_tier()
+	_sp("season", "xp", mini(SEASON_TIERS * SEASON_XP, season_xp_total() + n))
+	var after := season_tier()
+	if after > before:
+		_toast("Sezon Yolu: Kademe %d!" % after)
+	changed.emit()
+
+
+## The free reward of tier t (1-30): gold, every fifth tier a chest, the last one a big prize.
+static func season_reward(t: int) -> Dictionary:
+	if t == SEASON_TIERS:
+		return {"gold": 1000, "chests": 3}
+	if t % 5 == 0:
+		return {"gold": 100, "chests": 1}
+	return {"gold": 40 + t * 10, "chests": 0}
+
+
+static func season_premium(t: int) -> String:
+	if t % 10 == 0:
+		return "Özel kostüm"
+	if t % 5 == 0:
+		return "2 sandık"
+	return "+%d" % (80 + t * 20)
+
+
+func season_ready() -> int:
+	return season_tier() - season_claimed()
+
+
+func claim_season() -> Dictionary:
+	var c := season_claimed()
+	if c >= season_tier():
+		return {}
+	var r := season_reward(c + 1)
+	_sp("season", "claimed", c + 1)
+	Game.add_gold(int(r["gold"]))
+	if int(r["chests"]) > 0:
+		add_chest(int(r["chests"]))
+	changed.emit()
+	return r
+
+
 # ---------------------------------------------------------------- events from levels
 
 func on_level_clear(coins: int, star: bool, rank: String, deaths: int, first: bool, wi: int, li: int) -> Dictionary:
 	var out := {"chest": false}
 	inc("clears", 1)
+	season_xp(10 + (15 if first else 0) + (5 if rank == "S" else 0) + (5 if star else 0))
 	mission_event("clear", 1)
 	if star:
 		mission_event("star", 1)
@@ -444,7 +609,15 @@ func on_flag() -> void:
 ## Anything waiting to be collected on the menus (for the badge dots).
 func badges() -> Dictionary:
 	return {"daily": daily_ready(), "missions": missions_ready(), "ach": achievements_ready(),
-		"wheel": wheel_ready(), "chests": chests()}
+		"wheel": wheel_ready(), "chests": chests(), "run_daily": run_daily_ready(),
+		"season": season_ready() + weekly_ready()}
+
+
+## The daily level has not been finished today.
+func run_daily_ready() -> bool:
+	var d := Time.get_date_dict_from_system()
+	var today := int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
+	return int(_sg("runs", "daily_day", 0)) != today
 
 
 # ---------------------------------------------------------------- toasts

@@ -18,6 +18,8 @@ const GhostsScript = preload("res://scripts/ghosts.gd")
 const ResultsScript = preload("res://scripts/results.gd")
 const PauseScript = preload("res://scripts/pause_menu.gd")
 const BossesScript = preload("res://scripts/bosses.gd")
+const Runs = preload("res://scripts/runs.gd")
+const RunResultsScript = preload("res://scripts/run_results.gd")
 
 signal finished(action: String)
 
@@ -91,6 +93,12 @@ var boss_bar := 0.0  # shown health, eases toward the real one
 var _boss_first := false
 var _slow := 0.0  # slow-motion seconds left
 
+var mode := "story"  # story, daily, endless
+var run_seed := 0
+var storm = null  # the endless run's chaser
+var start_x := 0.0
+var best_x := 0.0
+
 
 func setup(wi: int, li: int) -> void:
 	world_index = wi
@@ -101,6 +109,24 @@ func setup(wi: int, li: int) -> void:
 	hint = HINTS.get(level_id, "")
 	terrain = world["terrain"]
 	gem_color = world["gem_color"]
+
+
+## The daily level or the endless run, built from pieces (see runs.gd).
+func setup_run(m: String, seed: int) -> void:
+	mode = m
+	run_seed = seed
+	world_index = Runs.daily_theme(seed) if m == "daily" else seed % Levels.WORLDS.size()
+	level_index = 0
+	world = Levels.WORLDS[world_index]
+	data = Runs.build(m, seed)
+	level_id = "GÜN" if m == "daily" else "∞"
+	hint = ""
+	terrain = world["terrain"]
+	gem_color = world["gem_color"]
+
+
+func distance() -> int:
+	return maxi(0, int((best_x - start_x) / T))
 
 
 func _ready() -> void:
@@ -267,6 +293,12 @@ func _build_objects() -> void:
 		add_child(coin)
 		coin.setup(self, Vector2(float(cn2[0]) * T, float(cn2[1]) * T), {})
 		coins.append(coin)
+	if mode == "endless":
+		storm = Runs.Storm.new()
+		_add_obj(storm, spawn_pos, {})
+		hazards.append(storm)
+	start_x = spawn_pos.x
+	best_x = start_x
 	for c in data.get("cps", []):
 		var cp := Ents.Checkpoint.new()
 		add_child(cp)
@@ -497,6 +529,9 @@ func _physics_process(dt: float) -> void:
 	match state:
 		"play":
 			if Input.is_action_just_pressed("restart"):
+				if mode != "story":
+					restart_from_menu()
+					return
 				_respawn(false, true)
 				return
 			if boss_intro > 0.0:
@@ -508,6 +543,8 @@ func _physics_process(dt: float) -> void:
 				time += dt
 			_tick_world(dt)
 			player.tick(dt)
+			if player.alive:
+				best_x = maxf(best_x, player.position.x)
 			_check_flags()
 			if state == "play" and goal != null and player.alive and goal.trigger_rect().intersects(player.rect()):
 				_on_clear()
@@ -515,7 +552,10 @@ func _physics_process(dt: float) -> void:
 			_tick_world(dt)
 			_dead_t -= dt
 			if _dead_t <= 0.0:
-				_respawn(false, false)
+				if mode == "endless":
+					_show_run_results(false)
+				else:
+					_respawn(false, false)
 		"clear":
 			_clear_t += dt
 			_tick_world(dt * 0.25)
@@ -728,6 +768,9 @@ func _on_clear() -> void:
 
 
 func _show_results() -> void:
+	if mode != "story":
+		_show_run_results(true)
+		return
 	state = "results"
 	var stars_before := Game.total_stars()
 	var res: Dictionary = Game.record_clear(world_index, level_index, time, deaths, _star_this_life)
@@ -783,7 +826,23 @@ func close_pause() -> void:
 
 func restart_from_menu() -> void:
 	close_pause()
+	if mode != "story":
+		Game.main.play_run(mode, run_seed if mode == "daily" else -1)
+		return
 	_respawn(false, true)
+
+
+func _show_run_results(cleared: bool) -> void:
+	state = "results"
+	Sfx.duck(true)
+	hud.visible = false
+	touch.visible = false
+	if cleared:
+		Sfx.play("clear", -2.0)
+	var r = RunResultsScript.new()
+	r.level = self
+	r.cleared = cleared
+	add_child(r)
 
 
 func _notification(what: int) -> void:

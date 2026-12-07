@@ -8,6 +8,17 @@ const TL = preload("res://scripts/tiles.gd")
 var level
 var deco: Array = []  # [texture_key, Rect2, flip]
 var _lava_t := 0.0
+var _strips: Array = []  # long levels are drawn in column strips, so off-screen parts are skipped
+const STRIP := 24
+
+
+class Strip extends Node2D:
+	var painter
+	var x0 := 0
+	var x1 := 0
+
+	func _draw() -> void:
+		painter.paint(self, x0, x1)
 
 
 func _ready() -> void:
@@ -31,6 +42,19 @@ func build() -> void:
 				var key: String = pool[rng.randi() % pool.size()]
 				var r := Rect2(x * T + rng.randf_range(-6, 6), (y - 1) * T + 4.0, T, T)
 				deco.append([key, r, rng.randf() < 0.5])
+	for st in _strips:
+		st.queue_free()
+	_strips.clear()
+	if level.w > 80:
+		var x := 0
+		while x < level.w:
+			var sp := Strip.new()
+			sp.painter = self
+			sp.x0 = x
+			sp.x1 = mini(level.w, x + STRIP)
+			add_child(sp)
+			_strips.append(sp)
+			x += STRIP
 	queue_redraw()
 
 
@@ -39,6 +63,8 @@ func _process(dt: float) -> void:
 		_lava_t += dt
 		if fmod(_lava_t, 0.1) < dt:
 			queue_redraw()
+			for st in _strips:
+				st.queue_redraw()
 
 
 func _piece(x: int, y: int, kind: int) -> String:
@@ -91,26 +117,32 @@ func _tile_name(terr: String, pc: String) -> String:
 
 
 func _draw() -> void:
-	if level == null:
+	if level == null or not _strips.is_empty():
 		return
+	paint(self, 0, level.w)
+
+
+func paint(ci: CanvasItem, x0: int, x1: int) -> void:
 	var terr: String = level.terrain
 	for d in deco:
 		var dr: Rect2 = d[1]
+		if dr.position.x < x0 * T - T or dr.position.x >= x1 * T:
+			continue
 		if d[2]:
 			dr = Rect2(dr.position.x + dr.size.x, dr.position.y, -dr.size.x, dr.size.y)
-		draw_texture_rect(Game.tex("tiles/" + d[0]), dr, false)
+		ci.draw_texture_rect(Game.tex("tiles/" + d[0]), dr, false)
 	for y in level.h + 5:
-		for x in level.w:
+		for x in range(x0, x1):
 			var c: int = level.cell(x, y)
 			var r := Rect2(x * T, y * T, T, T)
 			if c == TL.SOLID:
-				draw_texture_rect(Game.tex(_tile_name(terr, _piece(x, y, c))), r, false)
+				ci.draw_texture_rect(Game.tex(_tile_name(terr, _piece(x, y, c))), r, false)
 			elif c == TL.ICE:
-				draw_texture_rect(Game.tex(_tile_name("snow", _piece(x, y, c))), r, false, Color(0.72, 0.9, 1.0))
+				ci.draw_texture_rect(Game.tex(_tile_name("snow", _piece(x, y, c))), r, false, Color(0.72, 0.9, 1.0))
 				if level.cell(x, y - 1) != TL.ICE:
-					draw_rect(Rect2(r.position + Vector2(10, 16), Vector2(16, 4)), Color(1, 1, 1, 0.6))
+					ci.draw_rect(Rect2(r.position + Vector2(10, 16), Vector2(16, 4)), Color(1, 1, 1, 0.6))
 			elif c == TL.METAL:
-				draw_texture_rect(Game.tex("tiles/block_strong_empty"), r, false)
+				ci.draw_texture_rect(Game.tex("tiles/block_strong_empty"), r, false)
 			elif c == TL.ONEWAY:
 				var l2: bool = level.cell(x - 1, y) == c
 				var r2: bool = level.cell(x + 1, y) == c
@@ -121,16 +153,16 @@ func _draw() -> void:
 					n = "_left"
 				elif not r2:
 					n = "_right"
-				draw_texture_rect(Game.tex("tiles/terrain_%s_cloud%s" % [terr, n]), r, false)
+				ci.draw_texture_rect(Game.tex("tiles/terrain_%s_cloud%s" % [terr, n]), r, false)
 			elif c >= TL.SPIKE_U and c <= TL.SPIKE_L:
 				var ang: float = [0.0, PI, PI * 0.5, -PI * 0.5][c - TL.SPIKE_U]
-				draw_set_transform(r.get_center(), ang, Vector2.ONE)
-				draw_texture_rect(Game.tex("tiles/spikes"), Rect2(-32, -32, 64, 64), false)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				ci.draw_set_transform(r.get_center(), ang, Vector2.ONE)
+				ci.draw_texture_rect(Game.tex("tiles/spikes"), Rect2(-32, -32, 64, 64), false)
+				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			elif c == TL.LAVA:
 				if level.cell(x, y - 1) != TL.LAVA:
 					var bob := sin(_lava_t * 3.0 + float(x) * 0.9) * 3.0
-					draw_rect(Rect2(r.position + Vector2(0, 40), Vector2(64, 24)), Color(0.93, 0.42, 0.13))
-					draw_texture_rect(Game.tex("tiles/lava_top"), Rect2(r.position + Vector2(0, bob), r.size), false)
+					ci.draw_rect(Rect2(r.position + Vector2(0, 40), Vector2(64, 24)), Color(0.93, 0.42, 0.13))
+					ci.draw_texture_rect(Game.tex("tiles/lava_top"), Rect2(r.position + Vector2(0, bob), r.size), false)
 				else:
-					draw_texture_rect(Game.tex("tiles/lava"), r, false)
+					ci.draw_texture_rect(Game.tex("tiles/lava"), r, false)

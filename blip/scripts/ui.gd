@@ -9,6 +9,7 @@ const YELLOW := Color(1.0, 0.8, 0.26)
 const BLUE := Color(0.36, 0.66, 0.96)
 const RED := Color(0.95, 0.38, 0.36)
 const PURPLE := Color(0.62, 0.48, 0.92)
+const ORANGE := Color(1.0, 0.6, 0.25)
 const GREY := Color(0.72, 0.74, 0.8)
 
 

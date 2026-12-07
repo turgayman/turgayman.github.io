@@ -37,7 +37,7 @@ Faz 1'de yapılanlar: 973 altın (32 bölüm), mağaza (24 eşya, canlı önizle
 
 | Adım | Ne yapılacak |
 |---|---|
-| 2.1 ✅ | Boss altyapısı: her dünyanın 9. bölümü boss arenası, can barı, sinematik giriş (siyah bantlar + isim), vuruşta yavaş çekim ve ekran sarsıntısı, zafer yazısı |
+| 2.1 ✅ | Boss altyapısı: her dünyanın son (13.) bölümü boss arenası, can barı, sinematik giriş (siyah bantlar + isim), vuruşta yavaş çekim ve ekran sarsıntısı, zafer yazısı |
 | 2.2 ✅ | **Yeşil Vadi bossu — Kral Sümük**: sana doğru zıplar, her inişte yerde şok dalgası. Yorulunca (sarmal gözler) tacına zıpla; her vuruşta küçük sümükler fırlar |
 | 2.3 ✅ | **Altın Çöl bossu — Kum Kurdu**: kumun altında seni kovalar (tümsek görünür), durup titrer, sonra kemer çizerek fırlar. Başını çıkarıp sersemleyince kafasına zıpla |
 | 2.4 ✅ | **Buzul bossu — Kraliçe Arı**: tepede uçar, buz mermisi atar, sarkıt düşürür; yanıp sönünce sana dalar ve iğnesi buza saplanır: o an üstüne zıpla |
@@ -50,12 +50,12 @@ Boss kuralları (tatlı zorluk): ölünce boss'un kaybettiği can geri gelmez; b
 
 | Adım | Ne yapılacak |
 |---|---|
-| 3.1 ⏳ | Her dünya 8 → **12 bölüm** (+16 bölüm, toplam 48 + 4 boss) |
-| 3.2 ⏳ | **Yeni dünyalar** güncellemelerle: 5 Gökyüzü Adaları (rüzgar, bulutlar), 6 Fabrika (konveyör bantlar, presler), 7 Su Altı (yüzme), 8 Uzay (düşük yerçekimi). Her biri 12 bölüm + boss |
-| 3.3 ⏳ | **Günün Bölümü**: her gün herkes için aynı yeni bölüm, ödüllü |
-| 3.4 ⏳ | **Sonsuz Koşu modu**: doğrulanmış parçalardan otomatik kurulan, giderek hızlanan sonsuz parkur, en iyi mesafe rekoru |
-| 3.5 ⏳ | **Haftalık etkinlik** ve **Sezon Yolu** (30 kademe ücretsiz + premium ödüller) |
-| 3.6 ⏳ | Skor tabloları (Google Play Games / Game Center) |
+| 3.1 ✅ | Her dünya 8 → **12 bölüm** (+16 bölüm, toplam 48 + 4 boss); bölüm seçme ekranı 7 sütun |
+| 3.2 ⏳ | **Yeni dünyalar** yayından sonra güncellemelerle (Faz 6): 5 Gökyüzü Adaları (rüzgar, bulutlar), 6 Fabrika (konveyör bantlar, presler), 7 Su Altı (yüzme), 8 Uzay (düşük yerçekimi). Her biri 12 bölüm + boss |
+| 3.3 ✅ | **Günün Bölümü**: her gün herkes için aynı yeni bölüm (8 parça, kontrol noktalı); günün ilk bitirişi +100 altın, günün en iyi süresi |
+| 3.4 ✅ | **Sonsuz Koşu modu**: çözücüyle doğrulanmış 22 parçadan kurulan parkur; arkadan giderek hızlanan mor fırtına kovalar; en iyi mesafe rekoru, metre başına altın |
+| 3.5 ✅ | **Haftalık etkinlik** (her hafta yeni hedef, 3 ödül basamağı) ve **Sezon Yolu** (4 haftalık sezon, 30 kademe ücretsiz ödül; Altın Bilet sırası Faz 4'te satışa açılacak) |
+| 3.6 ➡️ | Skor tabloları (Google Play Games / Game Center) → Faz 5'e taşındı (yayın hesabı gerekiyor) |
 
 Her yeni bölüm, bitirilebildiği otomatik olarak doğrulandıktan sonra eklenir (kendi çözücümüz var). Zorluk eğrisi yumuşak kalır: her dünyanın ilk 3 bölümü kolay.
 

@@ -56,6 +56,8 @@ const MISSIONS := [
 	{"kind": "rank_s", "n": [1, 2], "reward": [60, 100], "text": "%d bölümde S derecesi al"},
 	{"kind": "flag", "n": [5, 10], "reward": [30, 60], "text": "%d kontrol noktası geç"},
 	{"kind": "spend", "n": [100, 300], "reward": [30, 60], "text": "Mağazada %d altın harca"},
+	{"kind": "daily", "n": [1, 1], "reward": [60, 80], "text": "Günün Bölümü'nü %d kez bitir"},
+	{"kind": "endless_m", "n": [150, 300], "reward": [50, 90], "text": "Sonsuz Koşu'da toplam %d metre koş"},
 ]
 const MISSION_BONUS := "chest"  # finishing all three of the day
 
@@ -65,6 +67,11 @@ const ACHIEVEMENTS := [
 	{"id": "clear10", "stat": "clears", "n": 10, "gold": 80, "name": "Yolcu", "desc": "10 bölüm bitir"},
 	{"id": "clear32", "stat": "clears", "n": 32, "gold": 200, "name": "Gezgin", "desc": "32 bölüm bitir"},
 	{"id": "clear100", "stat": "clears", "n": 100, "gold": 500, "name": "Usta Gezgin", "desc": "100 bölüm bitir"},
+	{"id": "daily1", "stat": "dailies", "n": 1, "gold": 50, "name": "Günaydın", "desc": "Günün Bölümü'nü bitir"},
+	{"id": "daily7", "stat": "dailies", "n": 7, "gold": 200, "name": "Her Gün Buradayım", "desc": "7 farklı günün bölümünü bitir"},
+	{"id": "run100", "stat": "endless_best", "n": 100, "gold": 60, "name": "Koşucu", "desc": "Sonsuz Koşu'da 100 metre"},
+	{"id": "run300", "stat": "endless_best", "n": 300, "gold": 150, "name": "Fırtınadan Hızlı", "desc": "Sonsuz Koşu'da 300 metre"},
+	{"id": "run600", "stat": "endless_best", "n": 600, "gold": 400, "name": "Durdurulamaz", "desc": "Sonsuz Koşu'da 600 metre"},
 	{"id": "world1", "stat": "worlds", "n": 1, "gold": 150, "name": "Vadi Kurtarıldı", "desc": "Kral Sümük'ü yen"},
 	{"id": "world2", "stat": "worlds", "n": 2, "gold": 200, "name": "Çölün Efendisi", "desc": "Kum Kurdu'nu yen"},
 	{"id": "world3", "stat": "worlds", "n": 3, "gold": 250, "name": "Buz Kıran", "desc": "Kraliçe Arı'yı yen"},
