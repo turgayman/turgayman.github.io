@@ -5,8 +5,10 @@ extends Node3D
 ## ribbon), straw hat, shield, iron gauntlets, prayer beads.
 
 const BLEND_KEYS := ["lean", "head", "ua_f", "la_f", "ua_b", "la_b", "th_f", "sh_f", "th_b", "sh_b",
-	"ft_f", "ft_b", "hip_y", "hip_x", "twist", "spin", "roll"]
-const WRAP_KEYS := ["spin", "roll"]  # full turns: blend the short way round
+	"ft_f", "ft_b", "hip_y", "hip_x", "twist", "spin", "roll", "yaw", "sq"]
+const WRAP_KEYS := ["spin", "roll", "yaw"]
+## Follow-through: the ends of the limbs settle a little after the body leads.
+const LAG := {"la_f": 0.72, "la_b": 0.72, "sh_f": 0.8, "sh_b": 0.8, "ft_f": 0.65, "ft_b": 0.65, "head": 0.6}  # full turns: blend the short way round
 
 const SCARF_N := 12
 const SCARF_SEG := 0.11
@@ -103,7 +105,7 @@ func _mat(c: Color, rough: float, metal: float) -> StandardMaterial3D:
 static func pose_default() -> Dictionary:
 	return {"lean": 4.0, "head": 0.0, "ua_f": 10.0, "la_f": 20.0, "ua_b": -8.0, "la_b": 20.0,
 		"th_f": 8.0, "sh_f": -10.0, "th_b": -6.0, "sh_b": -8.0, "ft_f": 90.0, "ft_b": 90.0,
-		"hip_y": 0.0, "hip_x": 0.0, "twist": 0.0, "spin": 0.0, "roll": 0.0}
+		"hip_y": 0.0, "hip_x": 0.0, "twist": 0.0, "spin": 0.0, "roll": 0.0, "yaw": 0.0, "sq": 0.0}
 
 
 # ---------------------------------------------------------------- construction
@@ -344,8 +346,9 @@ func glow(v: float) -> void:
 
 
 func tick(dt: float) -> void:
-	var k := 1.0 - exp(-dt * blend)
+	var k0 := 1.0 - exp(-dt * blend)
 	for key in BLEND_KEYS:
+		var k := k0 if not LAG.has(key) else 1.0 - exp(-dt * blend * float(LAG[key]))
 		var a: float = cur.get(key, 0.0)
 		var b: float = target.get(key, 90.0 if key.begins_with("ft") else 0.0)
 		if key in WRAP_KEYS:
@@ -376,7 +379,10 @@ func tick(dt: float) -> void:
 func _apply() -> void:
 	var s := size
 	_pivot.position = Vector3(float(cur["hip_x"]) * s, (0.95 + float(cur["hip_y"])) * s, 0)
-	_pivot.rotation = Vector3(deg_to_rad(float(cur["roll"])), 0.0, -deg_to_rad(float(cur["spin"])))
+	_pivot.rotation = Vector3(deg_to_rad(float(cur["roll"])), deg_to_rad(float(cur["yaw"])), -deg_to_rad(float(cur["spin"])))
+	# squash and stretch along the body
+	var sq := clampf(float(cur["sq"]), -0.3, 0.3)
+	_pivot.scale = Vector3(1.0 - sq * 0.45, 1.0 + sq, 1.0 - sq * 0.45)
 	_spine.rotation = Vector3(0, deg_to_rad(float(cur["twist"])), -deg_to_rad(float(cur["lean"])))
 	_head.rotation.z = -deg_to_rad(float(cur["head"]))
 	for key in ["ua_f", "la_f", "ua_b", "la_b", "th_f", "sh_f", "th_b", "sh_b"]:

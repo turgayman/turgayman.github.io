@@ -29,7 +29,7 @@ const POGO_V := 13.8
 const CHI_MAX := 9
 const CHI_PALM := 3
 const HEAL_T := 0.95
-const FLIP_T := 0.42
+const FLIP_T := 0.5
 const FLIPS := ["front", "front", "twist"]
 
 const ATTACKS := {
@@ -79,6 +79,9 @@ var last_safe := Vector2.ZERO
 var sliding := false
 var _recoil_t := 0.0
 var _flip_kind := "front"
+var _flip_len := FLIP_T
+var _air_t := 0.0  # seconds since leaving the ground
+var _air_run := 0.0  # how much the jump is a running leap
 var _land_hero := false
 var dash_age := 9.0
 var _was_heal := false
@@ -281,11 +284,12 @@ func _tick_move(dt: float, e_dash: bool, e_chi: bool, chi_held: bool) -> void:
 		elif air_jumps > 0:
 			air_jumps -= 1
 			_jump(DJUMP_V)
-			_flip_t = FLIP_T
 			if stage.cinema.flip_cam(self, stage.enemy_near(pos, 8.0)):
-				_flip_kind = "cork"
+				_flip_kind = "tornado"
 			else:
 				_flip_kind = FLIPS[randi() % FLIPS.size()]
+			_flip_len = FLIP_T * (1.35 if _flip_kind == "tornado" else (1.15 if _flip_kind == "twist" else 1.0))
+			_flip_t = _flip_len
 			Sfx.play("djump", -4.0)
 			stage.fx.ring(Vector3(pos.x, pos.y + 0.2, 0), Color(1, 1, 1, 0.8), 0.9)
 
@@ -538,6 +542,11 @@ func die(_info: Dictionary) -> void:
 func _animate(dt: float) -> void:
 	_land_t = maxf(0.0, _land_t - dt)
 	_flip_t = maxf(0.0, _flip_t - dt)
+	if on_floor:
+		_air_t = 0.0
+		_air_run = clampf((absf(vel.x) - 3.5) / (RUN - 3.5), 0.0, 1.0)
+	else:
+		_air_t += dt
 	if not alive:
 		rig.set_pose(Poses.dead(), 10.0)
 		sync_visual(dt)
@@ -562,14 +571,13 @@ func _animate(dt: float) -> void:
 			p = Poses.wall()
 			rate = 25.0
 		elif _flip_t > 0.0:
-			p = Poses.flip(_flip_kind, 1.0 - _flip_t / FLIP_T)
+			p = Poses.flip(_flip_kind, 1.0 - _flip_t / _flip_len)
 			rate = 60.0
-		elif vel.y > 2.0:
-			p = Poses.jump_up()
-			rate = 14.0
 		else:
-			p = Poses.fall()
-			rate = 8.0
+			var lead := clampf((absf(vel.x) - 3.5) / (RUN - 3.5), 0.0, 1.0)
+			_air_run = lerpf(_air_run, lead, 1.0 - exp(-dt * 6.0))
+			p = Poses.air(vel.y, _air_run, _air_t)
+			rate = 16.0
 	else:
 		var spd := absf(vel.x)
 		if _land_t > 0.0 and _land_hero:

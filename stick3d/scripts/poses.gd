@@ -17,9 +17,12 @@ static func P(over: Dictionary) -> Dictionary:
 # ---------------------------------------------------------------- movement
 
 static func idle(t: float) -> Dictionary:
+	# a kung fu guard: low, wide, knees bent, the lead fist up, the rear fist by the chin; it breathes
 	var b := sin(t * 2.2)
-	return P({"lean": 8.0 + b * 1.5, "head": -4.0, "ua_f": 38.0, "la_f": 88.0 + b * 3.0, "ua_b": 16.0, "la_b": 105.0,
-		"th_f": 20.0, "sh_f": -22.0, "th_b": -18.0, "sh_b": -8.0, "hip_y": -0.07 + b * 0.012, "twist": -12.0})
+	var b2 := sin(t * 1.1 + 0.7)
+	return P({"lean": 12.0 + b * 1.5, "head": -6.0 - b * 1.0, "ua_f": 58.0 + b2 * 3.0, "la_f": 98.0 + b * 4.0,
+		"ua_b": 28.0 - b2 * 2.0, "la_b": 128.0, "th_f": 34.0, "sh_f": -52.0 - b * 3.0, "th_b": -24.0, "sh_b": -14.0 - b * 2.0,
+		"ft_f": 90.0, "ft_b": 90.0, "hip_y": -0.12 + b * 0.014, "hip_x": -0.02, "twist": -18.0 + b2 * 2.0})
 
 
 static func run(ph: float, amt: float = 1.0) -> Dictionary:
@@ -63,8 +66,8 @@ static func fall() -> Dictionary:
 
 
 static func tuck() -> Dictionary:
-	return P({"lean": 30.0, "head": 10.0, "ua_f": 60.0, "la_f": 120.0, "ua_b": 50.0, "la_b": 120.0,
-		"th_f": 100.0, "sh_f": -140.0, "th_b": 85.0, "sh_b": -140.0, "hip_y": 0.1, "ft_f": 30.0, "ft_b": 30.0})
+	return P({"lean": 38.0, "head": 18.0, "ua_f": 55.0, "la_f": 125.0, "ua_b": 45.0, "la_b": 125.0,
+		"th_f": 118.0, "sh_f": -148.0, "th_b": 105.0, "sh_b": -150.0, "hip_y": 0.12, "ft_f": 30.0, "ft_b": 30.0})
 
 
 static func mix(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
@@ -78,36 +81,84 @@ static func _ease(k: float) -> float:
 	return k * k * (3.0 - 2.0 * k)
 
 
+## In the air, from the vertical speed vy (up is positive). run (0..1) turns the jump into a
+## running split leap; t is the time since leaving the ground, for a little life in the limbs.
+static func air(vy: float, run: float, t: float) -> Dictionary:
+	# a standing jump: drive the knee up, tuck at the top, reach down for the ground
+	var rise := P({"lean": 12.0, "head": -8.0, "ua_f": 118.0, "la_f": 55.0, "ua_b": -48.0, "la_b": 55.0,
+		"th_f": 88.0, "sh_f": -100.0, "th_b": -22.0, "sh_b": -60.0, "ft_f": 55.0, "ft_b": 15.0,
+		"hip_y": 0.02, "twist": -8.0, "sq": 0.07})
+	var apex := P({"lean": 20.0, "head": -4.0, "ua_f": 100.0, "la_f": 45.0, "ua_b": -75.0, "la_b": 50.0,
+		"th_f": 100.0, "sh_f": -125.0, "th_b": 62.0, "sh_b": -128.0, "ft_f": 50.0, "ft_b": 45.0,
+		"hip_y": 0.1, "twist": -14.0})
+	var fall := P({"lean": 12.0, "head": 12.0, "ua_f": 98.0, "la_f": 55.0, "ua_b": -95.0, "la_b": 50.0,
+		"th_f": 55.0, "sh_f": -82.0, "th_b": 10.0, "sh_b": -98.0, "ft_f": 68.0, "ft_b": 40.0,
+		"hip_y": 0.04, "twist": 6.0, "sq": 0.03})
+	# a running leap: a long split, arms swept back like a running ninja
+	var l_rise := P({"lean": 26.0, "head": -16.0, "ua_f": -55.0, "la_f": 25.0, "ua_b": -78.0, "la_b": 15.0,
+		"th_f": 78.0, "sh_f": -28.0, "th_b": -52.0, "sh_b": -48.0, "ft_f": 100.0, "ft_b": 20.0,
+		"hip_y": 0.0, "twist": 10.0, "sq": 0.08})
+	var l_apex := P({"lean": 22.0, "head": -12.0, "ua_f": -40.0, "la_f": 35.0, "ua_b": -90.0, "la_b": 20.0,
+		"th_f": 92.0, "sh_f": -22.0, "th_b": -62.0, "sh_b": -62.0, "ft_f": 110.0, "ft_b": 25.0,
+		"hip_y": 0.05, "twist": 12.0})
+	var l_fall := P({"lean": 14.0, "head": 4.0, "ua_f": 70.0, "la_f": 30.0, "ua_b": -100.0, "la_b": 30.0,
+		"th_f": 52.0, "sh_f": -30.0, "th_b": -18.0, "sh_b": -105.0, "ft_f": 85.0, "ft_b": 30.0,
+		"hip_y": 0.0, "twist": 4.0})
+	var up := clampf(vy / 10.0, 0.0, 1.0)  # 1 = rising fast
+	var down := clampf(-vy / 13.0, 0.0, 1.0)  # 1 = falling fast
+	var a := mix(mix(apex, rise, _ease(up)), fall, _ease(down))
+	var b := mix(mix(l_apex, l_rise, _ease(up)), l_fall, _ease(down))
+	var d := mix(a, b, clampf(run, 0.0, 1.0))
+	# life: arms circle a little for balance, legs pedal more the longer the fall
+	var pedal := 6.0 + 16.0 * clampf((t - 0.5) / 0.6, 0.0, 1.0) * down
+	d["ua_f"] += sin(t * 7.0) * 9.0
+	d["ua_b"] += sin(t * 7.0 + 1.9) * 9.0
+	d["la_f"] += sin(t * 9.0 + 0.6) * 6.0
+	d["th_f"] += sin(t * 8.0) * pedal * (1.0 - run * 0.6)
+	d["th_b"] -= sin(t * 8.0) * pedal * (1.0 - run * 0.6)
+	d["sh_b"] += cos(t * 8.0) * pedal * 0.8
+	return d
+
+
 ## The double-jump flip at progress k (0..1). Kinds:
-## "front": tucked front somersault that opens up before landing;
+## "front": tucked front somersault, a snap of the knees to the chest, opening up to land;
 ## "twist": a butterfly twist, body flat, legs split, rolling through the depth;
-## "cork": a stretched corkscrew, one somersault and one full twist at once (the cinematic one).
+## "tornado": a spinning tornado kick, a full turn round the vertical with one leg whipping out
+## (the cinematic one).
 static func flip(kind: String, k: float) -> Dictionary:
+	k = clampf(k, 0.0, 1.0)
 	# the turn follows a quartic tween curve: a snap out of the jump, a hang in the air, a snap to land
-	var e: float = Tween.interpolate_value(0.0, 1.0, clampf(k, 0.0, 1.0), 1.0, Tween.TRANS_QUART, Tween.EASE_IN_OUT)
+	var e: float = Tween.interpolate_value(0.0, 1.0, k, 1.0, Tween.TRANS_QUART, Tween.EASE_IN_OUT)
+	var start := air(8.0, 0.0, 0.0)
+	var land := air(-12.0, 0.0, 0.0)
 	match kind:
 		"twist":
-			var open := P({"lean": 62.0, "head": -20.0, "ua_f": 110.0, "la_f": 20.0, "ua_b": -100.0, "la_b": 20.0,
-				"th_f": 70.0, "sh_f": -10.0, "th_b": -70.0, "sh_b": -10.0, "ft_f": 160.0, "ft_b": 20.0, "hip_y": 0.05})
-			var d := mix(jump_up(), open, clampf(k / 0.18, 0.0, 1.0))
-			d = mix(d, fall(), clampf((k - 0.82) / 0.18, 0.0, 1.0))
+			var open := P({"lean": 70.0, "head": -22.0, "ua_f": 115.0, "la_f": 25.0, "ua_b": -105.0, "la_b": 25.0,
+				"th_f": 72.0, "sh_f": -18.0, "th_b": -68.0, "sh_b": -40.0, "ft_f": 150.0, "ft_b": 20.0,
+				"hip_y": 0.05, "twist": 15.0})
+			var d := mix(start, open, _ease(clampf(k / 0.22, 0.0, 1.0)))
+			d = mix(d, land, _ease(clampf((k - 0.78) / 0.22, 0.0, 1.0)))
 			d["roll"] = e * 360.0
-			d["spin"] = sin(k * PI) * 25.0
+			d["spin"] = sin(k * PI) * 22.0
 			return d
-		"cork":
-			var lay := P({"lean": 4.0, "head": 4.0, "ua_f": 35.0, "la_f": 125.0, "ua_b": 30.0, "la_b": 125.0,
-				"th_f": 6.0, "sh_f": -4.0, "th_b": 2.0, "sh_b": -4.0, "ft_f": 140.0, "ft_b": 140.0, "hip_y": 0.04})
-			var d2 := mix(jump_up(), lay, clampf(k / 0.15, 0.0, 1.0))
-			d2 = mix(d2, P({"lean": -4.0, "head": 8.0, "ua_f": 95.0, "la_f": 15.0, "ua_b": -80.0, "la_b": 15.0,
-				"th_f": 35.0, "sh_f": -45.0, "th_b": -5.0, "sh_b": -30.0, "ft_f": 70.0, "ft_b": 70.0}), clampf((k - 0.8) / 0.2, 0.0, 1.0))
-			d2["spin"] = e * 360.0
-			d2["roll"] = e * 360.0
+		"tornado":
+			# chamber: coiled, knee up, arms wrapped; whip: the leg sweeps out straight; recover
+			var coil := P({"lean": 10.0, "head": -6.0, "ua_f": 70.0, "la_f": 115.0, "ua_b": 55.0, "la_b": 120.0,
+				"th_f": 105.0, "sh_f": -130.0, "th_b": 40.0, "sh_b": -120.0, "ft_f": 40.0, "ft_b": 40.0,
+				"hip_y": 0.08, "twist": -30.0})
+			var whip := P({"lean": -22.0, "head": -14.0, "ua_f": -70.0, "la_f": 30.0, "ua_b": -150.0, "la_b": 25.0,
+				"th_f": 122.0, "sh_f": -4.0, "th_b": 70.0, "sh_b": -135.0, "ft_f": 175.0, "ft_b": 40.0,
+				"hip_y": 0.1, "twist": 25.0, "sq": 0.05})
+			var d2 := mix(start, coil, _ease(clampf(k / 0.2, 0.0, 1.0)))
+			d2 = mix(d2, whip, _ease(clampf((k - 0.3) / 0.2, 0.0, 1.0)))
+			d2 = mix(d2, land, _ease(clampf((k - 0.72) / 0.28, 0.0, 1.0)))
+			d2["yaw"] = e * 360.0
+			# the axis leans into the kick
+			d2["roll"] = sin(k * PI) * -18.0
 			return d2
 	# front
-	var t := clampf(k / 0.15, 0.0, 1.0) * (1.0 - clampf((k - 0.72) / 0.28, 0.0, 1.0))
-	var opened := P({"lean": 0.0, "head": 4.0, "ua_f": 100.0, "la_f": 20.0, "ua_b": -70.0, "la_b": 20.0,
-		"th_f": 30.0, "sh_f": -30.0, "th_b": -8.0, "sh_b": -20.0, "ft_f": 75.0, "ft_b": 75.0})
-	var d3 := mix(opened, tuck(), t)
+	var t := _ease(clampf(k / 0.18, 0.0, 1.0)) * (1.0 - _ease(clampf((k - 0.7) / 0.3, 0.0, 1.0)))
+	var d3 := mix(mix(start, land, k), tuck(), t)
 	d3["spin"] = e * 360.0
 	return d3
 
@@ -116,7 +167,7 @@ static func flip(kind: String, k: float) -> Dictionary:
 static func hero_land(k: float) -> Dictionary:
 	var hard := P({"lean": 42.0, "head": -26.0, "ua_f": 12.0, "la_f": 6.0, "ua_b": -75.0, "la_b": 30.0,
 		"th_f": 80.0, "sh_f": -110.0, "th_b": -10.0, "sh_b": -118.0, "ft_f": 90.0, "ft_b": 170.0,
-		"hip_y": -0.5, "twist": -10.0})
+		"hip_y": -0.5, "twist": -10.0, "sq": -0.06})
 	return mix(idle(0.0), hard, clampf(k, 0.0, 1.0))
 
 
@@ -134,7 +185,7 @@ static func dash() -> Dictionary:
 static func land(k: float) -> Dictionary:
 	return P({"lean": 20.0 * k + 6.0, "head": -6.0, "ua_f": 45.0, "la_f": 60.0, "ua_b": -30.0, "la_b": 60.0,
 		"th_f": 50.0 * k + 15.0, "sh_f": -95.0 * k - 15.0, "th_b": 15.0 * k - 10.0, "sh_b": -80.0 * k - 10.0,
-		"hip_y": -0.26 * k - 0.04})
+		"hip_y": -0.26 * k - 0.04, "sq": -0.1 * k})
 
 
 static func hurt() -> Dictionary:

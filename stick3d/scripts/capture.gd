@@ -16,6 +16,12 @@ func _ready() -> void:
 		if a == "--only=cinema":
 			_cinema_tour.call_deferred()
 			return
+		if a == "--only=moves":
+			_moves_tour.call_deferred()
+			return
+		if a == "--only=poses":
+			_pose_sheet.call_deferred()
+			return
 	_run.call_deferred()
 
 
@@ -324,6 +330,64 @@ func _hold_up_attack() -> void:
 
 
 # ---------------------------------------------------------------- cinematic moments
+
+## Jumps, flips and leaps in play, for checking motion in the film.
+func _moves_tour() -> void:
+	_cine_stage()
+	st.auto_play = false
+	st.cinema.enabled = false
+	await _wait(3.5)
+	st.player.invuln = 0.0
+	_tp(4.0, 0.0)
+	await _wait(0.6)
+	await _tap("jump", 0.25)
+	await _wait(0.3)
+	await _shot("mv_jump_up")
+	await _wait(0.25)
+	await _shot("mv_jump_down")
+	await _wait(0.8)
+	await _tap("jump", 0.2)
+	await _wait(0.25)
+	await _tap("jump", 0.1)
+	for i in 4:
+		await _wait(0.1)
+		await _shot("mv_flip_%d" % i)
+	await _wait(0.8)
+	_hold("right", true)
+	await _wait(0.7)
+	await _tap("jump", 0.25)
+	await _wait(0.2)
+	await _shot("mv_leap_a")
+	await _wait(0.3)
+	await _shot("mv_leap_b")
+	await _wait(0.6)
+	_hold("right", false)
+	await _wait(0.8)
+	await _shot("mv_idle")
+	st.cinema.enabled = true
+	st.cinema.force = true
+	await _tap("jump", 0.2)
+	await _wait(0.2)
+	await _tap("jump", 0.1)
+	for i in 5:
+		await _wait(0.12)
+		await _shot("mv_tornado_%d" % i)
+	await _wait(1.5)
+	get_tree().quit()
+
+
+func _pose_sheet() -> void:
+	var g = load("res://scripts/posegallery.gd").new()
+	Game.main.set_screen_now(g)
+	await _wait(0.2)
+	await _shot("poses_side")
+	for c in g.get_children():
+		if c is Node3D and c.has_method("snap_pose"):
+			c.rotation.y = deg_to_rad(-40.0)
+	await _wait(0.1)
+	await _shot("poses_34")
+	get_tree().quit()
+
 
 func _cine_stage() -> void:
 	st = StageScript.new()
