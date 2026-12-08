@@ -26,6 +26,10 @@ func _rows() -> Array:
 			var k := float(i) / 6.0
 			r.append(["%s %.2f" % [kind, k], Poses.flip(kind, k)])
 		rows.append(r)
+	rows.append([["b idle", Poses.boss_idle(0.0)], ["b walk", Poses.boss_walk(0.9)], ["pound", Poses.chest_pound(0.1)],
+		["roar", Poses.roar(0.0)], ["kneel", Poses.boss_kneel()], ["fallen", Poses.boss_fallen()], ["getup", Poses.getup(0.4)]])
+	rows.append([["high", Poses.hurt_high(false)], ["gut", Poses.hurt_gut()], ["tumble", Poses.tumble(0.3)],
+		["down", Poses.down(0.0)], ["stalk", Poses.stalk(0.8, 0.5)], ["brawl", Poses.brawl_idle(0.4)], ["slam_w", Poses.boss_slam_wind()]])
 	rows.append([["idle", Poses.idle(0.0)], ["run", Poses.run(0.8, 1.0)], ["run2", Poses.run(2.4, 1.0)],
 		["land", Poses.land(1.0)], ["hero", Poses.hero_land(1.0)], ["dash", Poses.dash()], ["wall", Poses.wall()]])
 	return rows

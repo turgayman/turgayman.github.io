@@ -368,6 +368,57 @@ static func charge() -> Dictionary:
 		"th_f": 55.0, "sh_f": -70.0, "th_b": -50.0, "sh_b": -30.0, "hip_y": -0.14})
 
 
+## The boss at rest: a wide, low, heavy stance; slow breaths that lift the whole chest.
+static func boss_idle(t: float) -> Dictionary:
+	var br := sin(t * 1.6)
+	var neck := maxf(0.0, sin(t * 0.45) - 0.9) * 10.0  # now and then a slow roll of the neck
+	return P({"lean": 10.0 - br * 2.0, "head": -10.0 + br * 2.0 + neck * 3.0, "ua_f": 42.0 + br * 4.0, "la_f": 88.0,
+		"ua_b": 30.0 - br * 3.0, "la_b": 96.0, "th_f": 34.0, "sh_f": -46.0, "th_b": -30.0, "sh_b": -24.0,
+		"hip_y": -0.14 + br * 0.02, "twist": -14.0 + neck * 2.0, "sq": br * 0.015})
+
+
+## A heavy stomping walk: the body drops on every footfall.
+static func boss_walk(ph: float) -> Dictionary:
+	var d := run(ph, 0.45)
+	var fall := absf(sin(ph))
+	d["lean"] = 14.0
+	d["head"] = -12.0
+	d["ua_f"] = 44.0 + sin(ph) * 10.0
+	d["la_f"] = 90.0
+	d["ua_b"] = 30.0 - sin(ph) * 10.0
+	d["la_b"] = 96.0
+	d["hip_y"] = -0.16 + fall * 0.06
+	d["twist"] = sin(ph) * 12.0
+	return d
+
+
+## Pounding the chest, fists alternating (intro).
+static func chest_pound(t: float) -> Dictionary:
+	var a := sin(t * 9.0)
+	return P({"lean": -12.0, "head": -22.0, "ua_f": 60.0 + a * 30.0, "la_f": 120.0 - a * 30.0,
+		"ua_b": 60.0 - a * 30.0, "la_b": 120.0 + a * 30.0, "th_f": 32.0, "sh_f": -34.0, "th_b": -28.0, "sh_b": -16.0,
+		"hip_y": -0.1, "twist": a * 10.0, "sq": absf(a) * 0.03})
+
+
+## Roaring at the sky: chest out, arms spread wide, shaking with rage.
+static func roar(t: float) -> Dictionary:
+	var sh := sin(t * 60.0)
+	return P({"lean": -26.0 + sh * 1.5, "head": -40.0, "ua_f": 120.0, "la_f": 35.0 + sh * 4.0, "ua_b": -120.0, "la_b": 35.0,
+		"th_f": 36.0, "sh_f": -40.0, "th_b": -34.0, "sh_b": -20.0, "hip_y": -0.12, "sq": 0.05})
+
+
+## Down on one knee, head bowed, one fist on the ground (a beaten boss).
+static func boss_kneel() -> Dictionary:
+	return P({"lean": 40.0, "head": 30.0, "ua_f": 10.0, "la_f": 5.0, "ua_b": -30.0, "la_b": 40.0,
+		"th_f": 85.0, "sh_f": -95.0, "th_b": -5.0, "sh_b": -125.0, "ft_f": 90.0, "ft_b": 170.0, "hip_y": -0.48})
+
+
+## Fallen forward on the face.
+static func boss_fallen() -> Dictionary:
+	return P({"lean": 0.0, "head": 10.0, "ua_f": 160.0, "la_f": 10.0, "ua_b": 150.0, "la_b": 20.0,
+		"th_f": 10.0, "sh_f": -10.0, "th_b": -5.0, "sh_b": -30.0, "hip_y": -0.8, "spin": 90.0})
+
+
 static func taunt(t: float) -> Dictionary:
 	var b := sin(t * 5.0)
 	return P({"lean": -10.0, "head": -18.0, "ua_f": 120.0 + b * 10.0, "la_f": 60.0, "ua_b": 110.0 - b * 10.0, "la_b": 60.0,

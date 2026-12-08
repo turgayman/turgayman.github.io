@@ -619,6 +619,7 @@ func take_hit(dmg: int, kb: Vector2, info: Dictionary) -> bool:
 	hp -= dmg
 	rig.flash(Color(1, 1, 1), 0.08)
 	_hits_recent += 1.0
+	_hit_t = 0.0
 	if kind == "tao":
 		# super armour: no flinch, tiny push
 		vel.x += kb.x * 0.1
@@ -693,7 +694,19 @@ func _animate(dt: float) -> void:
 	var p: Dictionary
 	var rate := 16.0
 	_hit_t += dt
-	if not alive:
+	if not alive and kind == "tao":
+		# the beaten boss sinks to one knee, holds, then falls on his face
+		if dead_t < 1.8:
+			p = Poses.boss_kneel()
+			rate = 10.0
+		else:
+			p = Poses.boss_fallen()
+			rate = 5.0
+			if dead_t - get_physics_process_delta_time() < 1.8:
+				stage.shake(0.4)
+				stage.fx.dust(Vector3(pos.x + facing * 0.8, pos.y, 0), 18, 2.0)
+				Sfx.play("slam", -2.0, 0.7)
+	elif not alive:
 		if not on_floor and dead_t < 1.2:
 			p = Poses.tumble(dead_t)
 			rate = 30.0
@@ -792,29 +805,88 @@ func _walk_or_idle(dt: float) -> Dictionary:
 
 
 func _tao_pose(dt: float) -> Dictionary:
+	var sp := 0.75 if phase2 else 1.0
+	var d: Dictionary
 	match ai:
-		"intro", "roar":
-			return Poses.taunt(anim_t)
+		"intro":
+			# beat the chest, then a roar
+			d = Poses.chest_pound(anim_t) if ai_t < 1.4 else Poses.roar(anim_t)
+		"roar":
+			d = Poses.roar(anim_t)
 		"wind":
+			var wt: float = float({"slam": 0.8, "charge": 0.7, "leap": 0.4}.get(move_plan, 0.45)) * sp
+			var k := Poses._ease(clampf(ai_t / wt, 0.0, 1.0))
+			var target: Dictionary
 			match move_plan:
 				"slam":
-					return Poses.boss_slam_wind()
+					target = Poses.boss_slam_wind()
+					target["sq"] = 0.08 * k
+					target["hip_y"] = 0.04 * k
 				"charge":
-					return Poses.charge()
+					target = Poses.charge()
+					target["hip_y"] = -0.22
 				"leap":
-					return Poses.land(1.0)
-			return Poses.lunge_wind()
+					target = Poses.land(1.0)
+					target["sq"] = -0.12
+				_:
+					target = Poses.lunge_wind()
+			d = Poses.mix(Poses.boss_idle(anim_t), target, k)
+			d["lean"] += sin(anim_t * 50.0) * 2.5 * k  # straining
 		"combo":
-			var ph := atk_phase()
-			if ph == "start":
-				return Poses.jab_wind() if _combo_left % 2 == 1 else Poses.lunge_wind()
-			return Poses.jab() if _combo_left % 2 == 1 else Poses.cross()
+			var alt := _combo_left % 2 == 1
+			var hit: Dictionary = Poses.jab() if alt else Poses.cross()
+			hit["twist"] = float(hit["twist"]) * 1.3
+			if atk_phase() == "start":
+				d = Poses.jab_wind() if alt else Poses.lunge_wind()
+			else:
+				d = _strike_pose(hit, Poses.boss_idle(anim_t))
 		"slam":
-			return Poses.boss_slam_wind() if atk_phase() == "start" else Poses.boss_slam()
+			if atk_phase() == "start":
+				d = Poses.boss_slam_wind()
+			else:
+				d = _strike_pose(Poses.boss_slam(), Poses.boss_idle(anim_t))
+				if atk_phase() == "active":
+					d["sq"] = -0.14
 		"charge":
-			return Poses.charge()
+			# a shoulder charge on pounding legs
+			var legs := Poses.run(anim_t * 16.0, 1.0)
+			d = Poses.charge()
+			for key in ["th_f", "sh_f", "th_b", "sh_b", "ft_f", "ft_b"]:
+				d[key] = legs[key]
+		"dazed":
+			d = Poses.hurt_high(true)
+			d["head"] = -30.0 + sin(anim_t * 4.0) * 12.0
+			d["twist"] = sin(anim_t * 3.0) * 20.0
 		"leap":
-			return Poses.tuck() if vel.y > 0.0 else Poses.boss_slam()
+			# tucked on the way up, both fists raised over the head on the way down
+			d = Poses.tuck() if vel.y > 0.0 else Poses.boss_slam_wind()
 		"recover":
-			return Poses.boss_slam()
-	return _walk_or_idle(dt)
+			# rising slowly out of the crater
+			var k2 := Poses._ease(clampf((ai_t - 0.25) / (0.6 * sp), 0.0, 1.0))
+			d = Poses.mix(Poses.boss_slam(), Poses.boss_idle(anim_t), k2)
+			if ai_t < 0.12:
+				d["sq"] = -0.16
+		_:
+			d = Poses.boss_idle(anim_t) if absf(vel.x) < 0.4 else _boss_walk(dt)
+	# super armour: blows still jolt the head and chest a little
+	if _hit_t < 0.25:
+		var j := exp(-_hit_t * 12.0)
+		d = d.duplicate()
+		d["lean"] = float(d["lean"]) - 10.0 * j
+		d["head"] = float(d["head"]) - 16.0 * j
+	return d
+
+
+var _stomp_side := 0
+
+
+func _boss_walk(dt: float) -> Dictionary:
+	_step += dt * (3.2 + absf(vel.x) * 0.6)
+	# every footfall: dust and a faint tremor
+	var side := 1 if sin(_step) > 0.0 else -1
+	if side != _stomp_side:
+		_stomp_side = side
+		stage.fx.dust(Vector3(pos.x - facing * 0.2, pos.y, 0), 3, 1.0)
+		stage.shake(0.08)
+		Sfx.play("step", -6.0, 0.6, 0.1)
+	return Poses.boss_walk(_step)
