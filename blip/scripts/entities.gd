@@ -613,10 +613,11 @@ class Coin extends Node2D:
 		t += dt
 		position = home + Vector2(0, sin(t * 3.2) * 3.0)
 		var pr: Rect2 = level.player_rect()
-		if reach > 0.0 and level.player_alive():
-			# ship antenna: coins near Blip fly to it
+		var rr: float = reach + level.magnet_extra()
+		if rr > 0.0 and level.player_alive():
+			# ship antenna / gift magnet: coins near Blip fly to it
 			var to: Vector2 = pr.get_center() - home
-			if to.length() < 40.0 + reach:
+			if to.length() < 40.0 + rr:
 				home += to * minf(1.0, dt * 9.0)
 				position = home
 		if level.player_alive() and pr.grow(10.0).has_point(position):
@@ -627,9 +628,13 @@ class Coin extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		var spin := cos(t * 5.0)
-		var w := maxf(absf(spin), 0.18)
-		var tex := Game.tex("tiles/coin_gold") if absf(spin) > 0.35 else Game.tex("tiles/coin_gold_side")
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(w if absf(spin) > 0.35 else 1.0, 1.0))
-		draw_texture_rect(tex, Rect2(-22, -22, 44, 44), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# a real spinning gold coin (12 rendered frames) with a soft glow and a glint now and then
+		var f := int(floor(t * 10.0)) % 12
+		draw_circle(Vector2.ZERO, 30.0, Color(1.0, 0.85, 0.3, 0.13))
+		draw_texture_rect(Game.tex("coin/spin_%02d" % f), Rect2(-25, -25, 50, 50), false)
+		var g := fmod(t * 0.7, 3.0)
+		if g < 0.35:
+			var k := sin(g / 0.35 * PI)
+			var c := Vector2(-8, -9)
+			draw_line(c - Vector2(11, 0) * k, c + Vector2(11, 0) * k, Color(1, 1, 0.9, k), 3.0, true)
+			draw_line(c - Vector2(0, 11) * k, c + Vector2(0, 11) * k, Color(1, 1, 0.9, k), 3.0, true)

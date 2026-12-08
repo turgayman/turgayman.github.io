@@ -83,7 +83,7 @@ func _build() -> void:
 		_bonus.text = "Sandık alındı, yarın yine gel"
 		_bonus.disabled = true
 	else:
-		_bonus.text = "3 görevi bitir: Sandık"
+		_bonus.text = "%d görevi bitir: Sandık" % Meta.MISSION_COUNT
 		_bonus.disabled = true
 	if first != null:
 		first.call_deferred("grab_focus")

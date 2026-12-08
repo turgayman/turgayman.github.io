@@ -83,3 +83,20 @@ def boss_arena(name, kind, par=45.0):
     L.row(3, 5, 6, "-").row(16, 18, 6, "-")
     L.put(3, 9, "P").put(16, 9, "B")
     return L
+
+
+def monster_arena(name, kind, layout="duo", par=40.0):
+    """Arena for a Monster Builder boss (see scripts/boss_defs.gd): low ledges Blip can reach with a
+    plain jump; "sky" adds a high middle ledge for the flyers, "trio" a middle one."""
+    L = Level(name, 22, 14, par)
+    L.boss = kind
+    L.ground(0, 21, 10)
+    L.col(0, 0, 9).col(21, 0, 9).row(0, 21, 0, "#")
+    if layout == "sky":
+        L.row(2, 4, 8, "-").row(17, 19, 8, "-").row(8, 13, 6, "-")
+    elif layout == "trio":
+        L.row(2, 4, 8, "-").row(17, 19, 8, "-").row(9, 12, 7, "-")
+    else:
+        L.row(2, 3, 8, "-").row(18, 19, 8, "-")
+    L.put(3, 9, "P").put(16, 9, "B")
+    return L

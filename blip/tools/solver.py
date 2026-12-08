@@ -13,8 +13,8 @@ import gen_levels  # noqa: E402
 
 T = 64.0
 HW, HH = 15.0, 22.0
-RUN = 540.0
-ACC_GROUND, DEC_GROUND = 6200.0, 7600.0
+RUN = 610.0
+ACC_GROUND, DEC_GROUND = 6900.0, 7600.0
 ACC_AIR, DEC_AIR = 4300.0, 1500.0
 ACC_ICE, DEC_ICE = 1100.0, 260.0
 GRAV, FALL_MULT, CUT_MULT, APEX_MULT = 3200.0, 1.25, 2.5, 0.55
@@ -531,6 +531,8 @@ def main():
         for li, L in enumerate(Wm["mod"].levels()):
             tag = "%d-%d" % (wi + 1, li + 1)
             if want and tag not in want:
+                continue
+            if getattr(L, "boss", None):
                 continue
             t0 = time.time()
             tm, path, n = solve(L, BUDGET, WEIGHT, COARSE)

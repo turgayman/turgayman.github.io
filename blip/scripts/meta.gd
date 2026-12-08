@@ -214,6 +214,8 @@ func claim_daily() -> Dictionary:
 
 # ---------------------------------------------------------------- daily missions
 
+const MISSION_COUNT := 4
+
 func missions() -> Array:
 	var d: String = _sg("missions", "date", "")
 	if d != today():
@@ -221,7 +223,7 @@ func missions() -> Array:
 		rng.seed = hash(today() + "blip")
 		var pool: Array = Catalog.MISSIONS.duplicate()
 		var list: Array = []
-		while list.size() < 3 and not pool.is_empty():
+		while list.size() < MISSION_COUNT and not pool.is_empty():
 			var m: Dictionary = pool.pop_at(rng.randi_range(0, pool.size() - 1))
 			var k := rng.randi_range(0, 1)
 			list.append({"kind": m["kind"], "n": int(m["n"][k]), "reward": int(m["reward"][k]),
@@ -403,6 +405,8 @@ func gold_bonus_pct() -> int:
 
 ## One goal a week, the same for everyone, with three reward steps along the way.
 const WEEKLY := [
+	{"kind": "boss", "title": "Boss Avı Haftası", "text": "Bu hafta %d boss yen", "n": 8},
+	{"kind": "stomp", "title": "Ezici Hafta", "text": "Bu hafta %d düşmanın üstüne zıpla", "n": 40},
 	{"kind": "coins", "title": "Altın Avı Haftası", "text": "Bu hafta %d altın topla", "n": 400},
 	{"kind": "endless_m", "title": "Fırtına Haftası", "text": "Sonsuz Koşu'da toplam %d metre koş", "n": 1200},
 	{"kind": "rank_s", "title": "Şampiyon Haftası", "text": "Bu hafta %d bölümü S derecesiyle bitir", "n": 8},
@@ -481,8 +485,8 @@ func claim_weekly() -> Dictionary:
 
 ## Four-week seasons. Playing gives XP; every 100 XP is a tier with a reward. The second row
 ## (Altın Bilet) is shown but not for sale yet.
-const SEASON_TIERS := 30
-const SEASON_XP := 100
+const SEASON_TIERS := 50
+const SEASON_XP := 60
 const SEASON_DAYS := 28
 
 
@@ -530,10 +534,12 @@ func season_xp(n: int) -> void:
 ## The free reward of tier t (1-30): gold, every fifth tier a chest, the last one a big prize.
 static func season_reward(t: int) -> Dictionary:
 	if t == SEASON_TIERS:
-		return {"gold": 1000, "chests": 3}
-	if t % 5 == 0:
-		return {"gold": 100, "chests": 1}
-	return {"gold": 40 + t * 10, "chests": 0}
+		return {"gold": 2500, "chests": 5}
+	if t % 10 == 0:
+		return {"gold": 300 + t * 10, "chests": 2}
+	if t % 4 == 0:
+		return {"gold": 120, "chests": 1}
+	return {"gold": 50 + t * 8, "chests": 0}
 
 
 static func season_premium(t: int) -> String:
@@ -566,7 +572,7 @@ func claim_season() -> Dictionary:
 func on_level_clear(coins: int, star: bool, rank: String, deaths: int, first: bool, wi: int, li: int) -> Dictionary:
 	var out := {"chest": false}
 	inc("clears", 1)
-	season_xp(10 + (15 if first else 0) + (5 if rank == "S" else 0) + (5 if star else 0))
+	season_xp(15 + (20 if first else 0) + (8 if rank == "S" else 0) + (8 if star else 0) + (10 if deaths == 0 else 0))
 	mission_event("clear", 1)
 	if star:
 		mission_event("star", 1)

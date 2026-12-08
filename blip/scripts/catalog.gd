@@ -58,6 +58,10 @@ const MISSIONS := [
 	{"kind": "spend", "n": [100, 300], "reward": [30, 60], "text": "Mağazada %d altın harca"},
 	{"kind": "daily", "n": [1, 1], "reward": [60, 80], "text": "Günün Bölümü'nü %d kez bitir"},
 	{"kind": "endless_m", "n": [150, 300], "reward": [50, 90], "text": "Sonsuz Koşu'da toplam %d metre koş"},
+	{"kind": "boss", "n": [1, 2], "reward": [80, 140], "text": "%d boss yen"},
+	{"kind": "stomp", "n": [5, 12], "reward": [40, 80], "text": "%d düşmanın üstüne zıpla"},
+	{"kind": "gift", "n": [2, 4], "reward": [40, 80], "text": "%d hediye kutusu aç"},
+	{"kind": "gem", "n": [3, 6], "reward": [40, 80], "text": "%d değerli taş topla"},
 ]
 const MISSION_BONUS := "chest"  # finishing all three of the day
 
@@ -72,10 +76,10 @@ const ACHIEVEMENTS := [
 	{"id": "run100", "stat": "endless_best", "n": 100, "gold": 60, "name": "Koşucu", "desc": "Sonsuz Koşu'da 100 metre"},
 	{"id": "run300", "stat": "endless_best", "n": 300, "gold": 150, "name": "Fırtınadan Hızlı", "desc": "Sonsuz Koşu'da 300 metre"},
 	{"id": "run600", "stat": "endless_best", "n": 600, "gold": 400, "name": "Durdurulamaz", "desc": "Sonsuz Koşu'da 600 metre"},
-	{"id": "world1", "stat": "worlds", "n": 1, "gold": 150, "name": "Vadi Kurtarıldı", "desc": "Kral Sümük'ü yen"},
-	{"id": "world2", "stat": "worlds", "n": 2, "gold": 200, "name": "Çölün Efendisi", "desc": "Kum Kurdu'nu yen"},
-	{"id": "world3", "stat": "worlds", "n": 3, "gold": 250, "name": "Buz Kıran", "desc": "Kraliçe Arı'yı yen"},
-	{"id": "world4", "stat": "worlds", "n": 4, "gold": 400, "name": "Son Kristal", "desc": "Ateş Sümüğü Lordu'nu yen"},
+	{"id": "world1", "stat": "worlds", "n": 1, "gold": 150, "name": "Vadi Kurtarıldı", "desc": "Zehir Kütlesi'ni yen"},
+	{"id": "world2", "stat": "worlds", "n": 2, "gold": 200, "name": "Çölün Efendisi", "desc": "Kum Yutan'ı yen"},
+	{"id": "world3", "stat": "worlds", "n": 3, "gold": 250, "name": "Buz Kıran", "desc": "Buz İğnesi'ni yen"},
+	{"id": "world4", "stat": "worlds", "n": 4, "gold": 400, "name": "Son Kristal", "desc": "Magma Lordu'nu yen"},
 	{"id": "star1", "stat": "stars", "n": 1, "gold": 30, "name": "Parıltı", "desc": "Bir bonus yıldız al"},
 	{"id": "star10", "stat": "stars", "n": 10, "gold": 120, "name": "Yıldız Avcısı", "desc": "10 bonus yıldız al"},
 	{"id": "star32", "stat": "stars", "n": 32, "gold": 400, "name": "Gökyüzü", "desc": "32 yıldızın hepsini al"},
@@ -100,6 +104,12 @@ const ACHIEVEMENTS := [
 	{"id": "chest5", "stat": "chests", "n": 5, "gold": 100, "name": "Sandık Avcısı", "desc": "5 sandık aç"},
 	{"id": "spin10", "stat": "spins", "n": 10, "gold": 100, "name": "Şanslı", "desc": "Çarkı 10 kez çevir"},
 	{"id": "mission10", "stat": "missions", "n": 10, "gold": 150, "name": "Görev Adamı", "desc": "10 günlük görev bitir"},
+	{"id": "boss1", "stat": "bosses", "n": 1, "gold": 60, "name": "İlk Zafer", "desc": "Bir boss yen"},
+	{"id": "boss16", "stat": "bosses", "n": 16, "gold": 400, "name": "Boss Avcısı", "desc": "16 boss yen"},
+	{"id": "tower8", "stat": "tower", "n": 8, "gold": 250, "name": "Kule Tırmanıcısı", "desc": "Boss Kulesi'nde 8 kat çık"},
+	{"id": "tower32", "stat": "tower", "n": 32, "gold": 1500, "name": "Kule Fatihi", "desc": "Boss Kulesi'nin 32 katını bitir"},
+	{"id": "stomp50", "stat": "stomps", "n": 50, "gold": 150, "name": "Ezici", "desc": "50 düşmanın üstüne zıpla"},
+	{"id": "gift10", "stat": "gifts", "n": 10, "gold": 120, "name": "Hediye Avcısı", "desc": "10 hediye kutusu aç"},
 ]
 
 ## The crashed ship: six parts, three upgrades each. bonus: what each level gives.

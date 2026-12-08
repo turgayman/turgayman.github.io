@@ -146,5 +146,5 @@ def levels():
     L.ground(46, 49, 11).put(48, 10, "G")
     out.append(L)
     # boss
-    out.append(boss_arena("Kum Kurdu", "worm"))
+    out.append(boss_arena("Kum Yutan", "worm"))
     return out

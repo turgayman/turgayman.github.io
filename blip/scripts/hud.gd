@@ -34,11 +34,31 @@ func on_coin() -> void:
 	_coin_pop = 1.0
 
 
+var _floats: Array = []  # [world pos, amount, age]
+var _power_msg := ""
+var _power_t := 0.0
+
+
+## "+10" with a coin rising from a spot in the level.
+func float_gold(at: Vector2, n: int) -> void:
+	_floats.append([at, n, 0.0])
+
+
+func on_power(pw: String) -> void:
+	_power_msg = {"shield": "KALKAN! Bir darbe seni korur", "magnet": "MIKNATIS! Altınlar sana gelir",
+		"x2": "ALTIN x2!", "shield_lost": "Kalkan kırıldı!"}.get(pw, "")
+	_power_t = 2.0
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	_death_pop = maxf(0.0, _death_pop - dt * 3.0)
 	_star_pop = maxf(0.0, _star_pop - dt * 2.0)
 	_coin_pop = maxf(0.0, _coin_pop - dt * 4.0)
+	_power_t = maxf(0.0, _power_t - dt)
+	for f in _floats:
+		f[2] = float(f[2]) + dt
+	_floats = _floats.filter(func(f): return float(f[2]) < 1.3)
 	_c.queue_redraw()
 
 
@@ -61,10 +81,11 @@ func _draw_hud() -> void:
 	# level badge
 	var name_s: String = level.data.get("name", "")
 	var fw := Game.font_title.get_string_size(name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	UI.pill(_c, Rect2(m, m, 112.0 + fw, 58), UI.CREAM)
-	UI.pill(_c, Rect2(m, m, 88, 58), UI.YELLOW)
-	UI.text(_c, Vector2(m, m + 41), level.level_id, 32, Color.WHITE, 1, 88.0)
-	_c.draw_string(Game.font_title, Vector2(m + 98, m + 40), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, UI.INK)
+	var iw := maxf(88.0, Game.font_title.get_string_size(level.level_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x + 30.0)
+	UI.pill(_c, Rect2(m, m, iw + 24.0 + fw, 58), UI.CREAM)
+	UI.pill(_c, Rect2(m, m, iw, 58), UI.YELLOW if level.mode != "tower" else UI.RED)
+	UI.text(_c, Vector2(m, m + 41), level.level_id, 32, Color.WHITE, 1, iw)
+	_c.draw_string(Game.font_title, Vector2(m + iw + 10.0, m + 40), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, UI.INK)
 
 	# coins picked up in this level
 	if not level.coins.is_empty():
@@ -74,7 +95,33 @@ func _draw_hud() -> void:
 		UI.pill(_c, crr, UI.CREAM.lerp(UI.YELLOW, _coin_pop * 0.5))
 		_c.draw_texture_rect(Game.tex("tiles/hud_coin"), Rect2(crr.position + Vector2(8, 5), Vector2(40, 40)), false)
 		_c.draw_string(Game.font_title, Vector2(crr.position.x + 50, crr.position.y + 37),
-			("%d" % level.coins_got) if level.mode == "endless" else "%d/%d" % [level.coins_got, level.coins.size()], HORIZONTAL_ALIGNMENT_CENTER, crr.size.x - 58, 28, UI.INK)
+			"%d" % level.coins_got, HORIZONTAL_ALIGNMENT_CENTER, crr.size.x - 58, 30, UI.INK)
+		# power-ups from gift boxes
+		var px := crr.end.x + 12.0
+		for pw in [["shield", 1.0 if level.power_shield else 0.0, UI.BLUE], ["magnet", level.power_magnet / 14.0, UI.RED],
+				["x2", level.power_x2 / 14.0, UI.YELLOW]]:
+			var k: float = pw[1]
+			if k <= 0.0:
+				continue
+			var pr := Rect2(px, crr.position.y, 50, 50)
+			UI.pill(_c, pr, UI.CREAM)
+			_c.draw_arc(pr.get_center(), 19.0, -PI * 0.5, -PI * 0.5 + TAU * k, 24, pw[2], 5.0, true)
+			_draw_power_icon(String(pw[0]), pr.get_center())
+			px += 58.0
+	for f in _floats:
+		var age: float = f[2]
+		var sp: Vector2 = level.get_viewport().get_canvas_transform() * (f[0] as Vector2) + Vector2(0, -50.0 - age * 70.0)
+		var a := clampf(1.3 - age, 0.0, 1.0)
+		var s2 := "+%d" % int(f[1])
+		_c.draw_texture_rect(Game.tex("coin/coin_gold"), Rect2(sp + Vector2(-44, -30), Vector2(36, 36)), false, Color(1, 1, 1, a))
+		_c.draw_string_outline(Game.font_title, sp + Vector2(-4, 0), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(UI.INK, a))
+		_c.draw_string(Game.font_title, sp + Vector2(-4, 0), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(UI.YELLOW, a))
+	if _power_t > 0.0 and _power_msg != "":
+		var pk := clampf(minf((2.0 - _power_t) / 0.15, _power_t / 0.4), 0.0, 1.0)
+		var pmw := Game.font_title.get_string_size(_power_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 56.0
+		var pmr := Rect2(vs.x * 0.5 - pmw * 0.5, m + 140.0 - (1.0 - pk) * 40.0, pmw, 52)
+		UI.pill(_c, pmr, Color(UI.PURPLE, pk))
+		_c.draw_string(Game.font_title, Vector2(pmr.position.x, pmr.position.y + 37), _power_msg, HORIZONTAL_ALIGNMENT_CENTER, pmw, 30, Color(1, 1, 1, pk))
 
 	# pause button
 	_pause_rect = Rect2(vs.x - m - 62, m, 62, 58)
@@ -226,3 +273,20 @@ func _draw_run(vs: Vector2, m: float) -> void:
 			_c.draw_circle(ec, 38.0 * (0.9 + 0.1 * pulse), Color(UI.INK, k))
 			_c.draw_circle(ec, 31.0 * (0.9 + 0.1 * pulse), Color(UI.RED, k))
 			UI.text(_c, ec + Vector2(-40, 18), "!", 50, Color(1, 1, 1, k), 1, 80.0)
+
+
+func _draw_power_icon(pw: String, c: Vector2) -> void:
+	match pw:
+		"shield":
+			var pts := PackedVector2Array([c + Vector2(-11, -12), c + Vector2(11, -12), c + Vector2(11, 0), c + Vector2(0, 13), c + Vector2(-11, 0)])
+			_c.draw_colored_polygon(pts, UI.BLUE)
+			_c.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[4], pts[0]]), UI.INK, 3.0, true)
+		"magnet":
+			_c.draw_arc(c + Vector2(0, 2), 9.0, 0.0, PI, 12, UI.RED, 7.0)
+			_c.draw_rect(Rect2(c + Vector2(-12.5, -10), Vector2(7, 12)), UI.RED)
+			_c.draw_rect(Rect2(c + Vector2(5.5, -10), Vector2(7, 12)), UI.RED)
+			_c.draw_rect(Rect2(c + Vector2(-12.5, -12), Vector2(7, 5)), Color.WHITE)
+			_c.draw_rect(Rect2(c + Vector2(5.5, -12), Vector2(7, 5)), Color.WHITE)
+		"x2":
+			_c.draw_texture_rect(Game.tex("coin/coin_gold"), Rect2(c - Vector2(14, 14), Vector2(28, 28)), false)
+			_c.draw_string(Game.font_title, c + Vector2(-2, 14), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UI.INK)

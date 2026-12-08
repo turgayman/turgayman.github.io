@@ -19,6 +19,8 @@ Bölümler `tools/world*.py` dosyalarında kodla tanımlanır. `python3 tools/ge
 ## Lisanslar
 
 - Grafikler: Kenney "New Platformer Pack" (CC0) - kenney.nl
+- Boss canavar parçaları: Kenney "Monster Builder Pack" (CC0) - kenney.nl / opengameart.org
+- Altın para görselleri: tools/coin_art.py ile oyun için çizildi
 - Müzik: Juhani Junkala "Retro Game Music Pack" (CC0)
 - Ses efektleri: Juhani Junkala "512 Sound Effects" (CC0), Kenney "Music Jingles" (CC0)
 - Yazı tipleri: Lilita One, Fredoka (SIL Open Font License, bkz. assets/fonts)

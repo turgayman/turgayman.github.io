@@ -1,5 +1,5 @@
 extends "res://scripts/overlay.gd"
-## The weekly event (one goal, three reward steps) and the Season Road (30 tiers of rewards
+## The weekly event (one goal, three reward steps) and the Season Road (50 tiers of rewards
 ## earned by playing; the Altın Bilet row is shown but not for sale yet).
 
 var _ev: VBoxContainer

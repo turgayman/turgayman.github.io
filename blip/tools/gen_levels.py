@@ -78,6 +78,33 @@ def color(c):
     return "Color(%s, %s, %s)" % tuple(repr(float(x)) for x in c)
 
 
+# Monster bosses after levels 3, 6 and 9 of every world; the world's own guardian stays last.
+# Names and ids must match scripts/boss_defs.gd.
+CAMPAIGN = [
+    [("gormak", "Gormak", "duo"), ("vexra", "Vexra", "duo"), ("trogan", "Trogan", "duo"), "Zehir Kütlesi"],
+    [("skarrah", "Skarrah", "duo"), ("azgar", "Azgar", "sky"), ("khazrak", "Khazrak", "trio"), "Kum Yutan"],
+    [("buzdis", "Buzdiş", "duo"), ("kryon", "Kryon", "sky"), ("valgrim", "Valgrim", "duo"), "Buz İğnesi"],
+    [("groth", "Groth", "duo"), ("skorn", "Skorn", "trio"), ("vulkarr", "Vulkarr", "duo"), "Magma Lordu"],
+]
+
+
+def with_bosses(wi, levels):
+    """[(level, key_for_cps_and_coins)] with the monster bosses slotted in after every third level."""
+    from lvl import monster_arena
+    out = []
+    normal = [L for L in levels if not getattr(L, "boss", None)]
+    guardian = [L for L in levels if getattr(L, "boss", None)]
+    for i, L in enumerate(normal):
+        out.append((L, "%d-%d" % (wi + 1, i + 1)))
+        if i % 3 == 2 and i // 3 < 3:
+            bid, bname, layout = CAMPAIGN[wi][i // 3]
+            out.append((monster_arena(bname, bid, layout), None))
+    for g in guardian:
+        g.name = CAMPAIGN[wi][3]
+        out.append((g, None))
+    return out
+
+
 def load_checkpoints():
     """Flags from tools/checkpoints.py (run it after changing a level)."""
     path = os.path.join(os.path.dirname(__file__), "checkpoints.json")
@@ -108,7 +135,7 @@ def main():
     for wi, W in enumerate(WORLDS):
         if W["mod"] is None:
             continue
-        levels = W["mod"].levels()
+        levels = with_bosses(wi, W["mod"].levels())
         out.append('\t{')
         for k in ["name", "story", "terrain", "bg", "ground", "music", "gem"]:
             out.append('\t\t"%s": %s,' % (k, gd_value(W[k])))
@@ -116,7 +143,7 @@ def main():
             out.append('\t\t"%s": %s,' % (k, color(W[k])))
         out.append('\t\t"deco": %s,' % gd_value(W["deco"]))
         out.append('\t\t"levels": [')
-        for li, L in enumerate(levels):
+        for li, (L, key) in enumerate(levels):
             tag = "%d-%d %s" % (wi + 1, li + 1, L.name)
             ok = validate(L, tag) and ok
             out.append('\t\t\t{')
@@ -129,8 +156,8 @@ def main():
             out.append('\t\t\t\t"ents": %s,' % gd_value(L.ents))
             if getattr(L, "boss", None):
                 out.append('\t\t\t\t"boss": %s,' % gd_value(L.boss))
-            out.append('\t\t\t\t"cps": %s,' % gd_value(cps.get("%d-%d" % (wi + 1, li + 1), [])))
-            out.append('\t\t\t\t"coins": %s,' % gd_value(coins.get("%d-%d" % (wi + 1, li + 1), [])))
+            out.append('\t\t\t\t"cps": %s,' % gd_value(cps.get(key, []) if key else []))
+            out.append('\t\t\t\t"coins": %s,' % gd_value(coins.get(key, []) if key else []))
             out.append('\t\t\t},')
             if prev:
                 meta = dict(W)

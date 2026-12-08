@@ -6,8 +6,8 @@ extends Node2D
 const Cosmetics = preload("res://scripts/cosmetics.gd")
 const HW := 15.0  # half width of the hitbox
 const HH := 22.0  # half height
-const RUN := 540.0
-const ACC_GROUND := 6200.0
+const RUN := 610.0
+const ACC_GROUND := 6900.0
 const DEC_GROUND := 7600.0
 const ACC_AIR := 4300.0
 const DEC_AIR := 1500.0
@@ -272,7 +272,7 @@ func tick(dt: float) -> void:
 		level.fx.dust(position + Vector2(float(wall_dir) * HW, HH * 0.3), Vector2(-float(wall_dir) * 30.0, -60.0), 0.6)
 
 	# hazards and falling out of the level
-	if level.hazard_at(rect().grow(-3.0)) or position.y > level.height_px + 120.0:
+	if position.y > level.height_px + 120.0 or (level.hazard_at(rect().grow(-3.0)) and not level.shield_saves()):
 		level.player_died()
 		return
 

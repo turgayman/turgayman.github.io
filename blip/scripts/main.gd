@@ -55,6 +55,28 @@ func play_run(mode: String, seed: int = -1) -> void:
 		_set_screen(lv))
 
 
+## The Boss Tower: floor select, or a fight on one floor.
+func show_tower() -> void:
+	Game.change(func(): _set_screen(load("res://scripts/tower.gd").new()))
+
+
+func play_tower(fl: int) -> void:
+	Game.change(func():
+		var lv = LevelScript.new()
+		lv.setup_tower(fl)
+		_set_screen(lv))
+
+
+## "Devam Et": the level (and flag) where the player left off.
+func play_continue() -> void:
+	var c := Game.continue_target()
+	Game.change(func():
+		var lv = LevelScript.new()
+		lv.setup(c.x, c.y)
+		lv.resume_cp = Game.resume_flag(c.x, c.y)
+		_set_screen(lv))
+
+
 func show_story(kind: String, world: int = 0) -> void:
 	Game.change(func():
 		var s = StoryScript.new()

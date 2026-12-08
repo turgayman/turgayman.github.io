@@ -7,6 +7,7 @@ const TitleScript = preload("res://scripts/title.gd")
 const SelectScript = preload("res://scripts/select.gd")
 const StoryScript = preload("res://scripts/story.gd")
 const Levels = preload("res://scripts/levels.gd")
+const BossDefs = preload("res://scripts/boss_defs.gd")
 
 var _n := 0
 
@@ -310,7 +311,7 @@ func _only_play() -> void:
 
 func _only_results() -> void:
 	var d = LevelScript.new()
-	d.setup(0, 7)
+	d.setup(0, Game.normal_slot(0, 7))
 	Game.main.set_screen_now(d)
 	await _wait(1.6)
 	d.player.position = d.goal.home + Vector2(-80, 0)
@@ -648,3 +649,149 @@ func _only_runs() -> void:
 	e._show_run_results(false)
 	await _wait(1.2)
 	await _shot("endless_results")
+
+
+func _only_monsters() -> void:
+	var G = load("res://scripts/monster_gallery.gd")
+	for k in ["idle", "roar", "tired", "walk", "ball"]:
+		var g = G.new()
+		g.pose_kind = k
+		Game.main.set_screen_now(g)
+		await _wait(0.4)
+		await _shot("monsters_" + k)
+
+
+## Monster bosses: --b=id,id (default: all campaign ones). Intro, attacks, the hits, the win.
+func _only_mboss() -> void:
+	var ids: Array = []
+	var shots := 6
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--b="):
+			ids = Array(a.substr(4).split(","))
+		if a.begins_with("--n="):
+			shots = int(a.substr(4))
+	for wi in Levels.WORLDS.size():
+		var lv: Array = Levels.WORLDS[wi]["levels"]
+		for li in lv.size():
+			var bid := String((lv[li] as Dictionary).get("boss", ""))
+			if bid == "" or (not ids.is_empty() and not ids.has(bid)):
+				continue
+			if ids.is_empty() and BossDefs.get_def(bid).has("classic"):
+				continue
+			await _mboss_tour(wi, li, bid, shots)
+	# tower-only bosses (`--b=` with ids that have no campaign level)
+	for id in ids:
+		var fl: int = BossDefs.TOWER.find(id)
+		if fl >= 16:
+			await _mboss_tour(-1, fl, String(id), shots)
+
+
+func _mboss_tour(wi: int, li: int, bid: String, nshots: int) -> void:
+	var d = LevelScript.new()
+	if wi < 0:
+		d.setup_tower(li)
+	else:
+		d.setup(wi, li)
+	Game.main.set_screen_now(d)
+	await _wait(1.0)
+	await _shot("%s_intro" % bid)
+	await _wait(2.2)
+	for i in nshots:
+		d.player.position = Vector2(150.0 if d.boss.pos.x > 700.0 else 1250.0, d.boss.ground() - 420.0)
+		d.player.vel = Vector2.ZERO
+		d.player.frozen = true
+		await _wait(0.75)
+		await _shot("%s_fight%d_%s" % [bid, i, d.boss.state + "-" + d.boss.cur])
+	var t := 0.0
+	var hits := 0
+	for k in 40:
+		if d.boss.defeated:
+			break
+		t = 0.0
+		while (not d.boss.vulnerable() or d.boss.inv > 0.0) and t < 16.0:
+			if d.player.alive:
+				d.player.position = Vector2(150.0 if d.boss.pos.x > 700.0 else 1250.0, d.boss.ground() - 420.0)
+				d.player.vel = Vector2.ZERO
+				d.player.frozen = true
+			await get_tree().physics_frame
+			t += 1.0 / 120.0
+		if hits == 0:
+			await _shot("%s_tired" % bid)
+		var sr: Rect2 = d.boss.stomp_rect()
+		d.player.frozen = false
+		d.player.position = Vector2(sr.get_center().x, sr.position.y - 30.0)
+		d.player.vel = Vector2(0, 400)
+		for i in 12:
+			await get_tree().physics_frame
+		hits += 1
+		print("  ", bid, " stomp ", hits, " hp=", d.boss.hp, " state=", d.boss.state, " waited=", snappedf(t, 0.1), " head_h=", int(d.boss.ground() - sr.position.y))
+		if hits == 1:
+			await _wait(0.1)
+			await _shot("%s_hit" % bid)
+		if d.boss.hp * 2 <= d.boss.max_hp and d.boss.enraged and hits < 99:
+			pass
+	d.player.frozen = false
+	print("BOSS ", bid, " defeated=", d.boss.defeated, " stomps=", hits, " deaths=", d.deaths)
+	await _wait(0.9)
+	await _shot("%s_win" % bid)
+
+
+func _only_hub() -> void:
+	Game.main.set_screen_now(TitleScript.new())
+	await _wait(1.5)
+	await _shot("hub_title")
+	for w in [0, 2]:
+		var sel = SelectScript.new()
+		sel.world = w
+		Game.main.set_screen_now(sel)
+		await _wait(1.0)
+		await _shot("hub_select_w%d" % (w + 1))
+	Game.main.set_screen_now(load("res://scripts/tower.gd").new())
+	await _wait(1.0)
+	await _shot("hub_tower")
+	var lv = LevelScript.new()
+	lv.setup_tower(31)
+	Game.main.set_screen_now(lv)
+	await _wait(1.2)
+	await _shot("hub_tower_kaos_intro")
+	await _wait(3.5)
+	await _shot("hub_tower_kaos")
+
+
+func _only_extras() -> void:
+	const Ex = preload("res://scripts/extras.gd")
+	for wl in [[0, 5], [1, 2], [2, 9], [3, 13]]:
+		var d = LevelScript.new()
+		d.setup(wl[0], wl[1])
+		Game.main.set_screen_now(d)
+		await _wait(0.8)
+		var gift = null
+		var walker = null
+		var gems := 0
+		for o in d.objects:
+			if o is Ex.Gift and gift == null:
+				gift = o
+			if o is Ex.Walker and walker == null:
+				walker = o
+			if o is Ex.Gem:
+				gems += 1
+		print("extras ", d.level_id, " gift=", gift != null, " walker=", walker != null, " gems=", gems, " walkers=", d.hazards.filter(func(h): return h is Ex.Walker).size())
+		if walker != null:
+			d.player.position = walker.position + Vector2(-260, -40)
+			d.player.frozen = true
+			await _wait(0.6)
+			await _shot("ex_%s_walker" % d.level_id)
+			d.player.frozen = false
+			d.player.position = walker.position + Vector2(0, -90)
+			d.player.vel = Vector2(0, 300)
+			await _wait(0.15)
+			await _shot("ex_%s_stomp" % d.level_id)
+		if gift != null:
+			d.player.position = gift.home + Vector2(-200, 0)
+			d.player.frozen = true
+			await _wait(0.5)
+			await _shot("ex_%s_gift" % d.level_id)
+			d.player.position = gift.home
+			d.player.frozen = false
+			await _wait(0.35)
+			await _shot("ex_%s_gift_open" % d.level_id)

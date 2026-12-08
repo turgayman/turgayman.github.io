@@ -20,6 +20,8 @@ const PauseScript = preload("res://scripts/pause_menu.gd")
 const BossesScript = preload("res://scripts/bosses.gd")
 const Runs = preload("res://scripts/runs.gd")
 const RunResultsScript = preload("res://scripts/run_results.gd")
+const BossDefs = preload("res://scripts/boss_defs.gd")
+const Extras = preload("res://scripts/extras.gd")
 
 signal finished(action: String)
 
@@ -93,7 +95,14 @@ var boss_bar := 0.0  # shown health, eases toward the real one
 var _boss_first := false
 var _slow := 0.0  # slow-motion seconds left
 
-var mode := "story"  # story, daily, endless
+var mode := "story"  # story, daily, endless, tower
+var tower_floor := 0
+## power-ups from gift boxes: a shield that takes one hit, a coin magnet, double gold
+var power_shield := false
+var power_magnet := 0.0
+var power_x2 := 0.0
+var _shield_inv := 0.0
+var resume_cp := -1  # continue from this flag
 var run_seed := 0
 var storm = null  # the endless run's chaser
 var start_x := 0.0
@@ -125,6 +134,23 @@ func setup_run(m: String, seed: int) -> void:
 	gem_color = world["gem_color"]
 
 
+## A Boss Tower floor: the boss's arena in its home world's colours.
+func setup_tower(fl: int) -> void:
+	mode = "tower"
+	tower_floor = fl
+	var id: String = BossDefs.TOWER[fl]
+	var d := BossDefs.get_def(id)
+	world_index = int(d.get("world", 0))
+	world = Levels.WORLDS[world_index]
+	level_index = 0
+	data = {"name": d.get("name", "BOSS"), "par": 40.0, "map": BossDefs.arena(BossDefs.arena_kind(id)), "boss": id,
+		"ents": [], "cps": [], "coins": []}
+	level_id = "KAT %d" % (fl + 1)
+	hint = ""
+	terrain = world["terrain"]
+	gem_color = world["gem_color"]
+
+
 func distance() -> int:
 	return maxi(0, int((best_x - start_x) / T))
 
@@ -149,6 +175,7 @@ func _ready() -> void:
 	add_child(decals)
 
 	_build_objects()
+	Extras.populate(self)
 	terrain_node.build()
 
 	ghosts = GhostsScript.new()
@@ -175,7 +202,18 @@ func _ready() -> void:
 	touch.level = self
 	add_child(touch)
 
-	_respawn(true)
+	if mode == "story":
+		if resume_cp >= 0 and resume_cp < checkpoints.size():
+			# "Devam Et": back at the flag where the player left off
+			_cp = resume_cp
+			for i in resume_cp + 1:
+				checkpoints[i].active = true
+			_respawn(true, false)
+		else:
+			_respawn(true)
+		Game.set_resume(world_index, level_index, _cp)
+	else:
+		_respawn(true)
 	_cam_pos = _cam_target(true)
 	camera.position = _cam_pos
 	Sfx.music(world["music"])
@@ -486,6 +524,9 @@ func spawn_fireball(pos: Vector2, vel: Vector2) -> void:
 func coin_taken(pos: Vector2) -> void:
 	coins_got += 1
 	Meta.on_coin()
+	if power_x2 > 0.0:
+		coins_got += 1
+		Meta.on_coin()
 	# quick pickups climb in pitch, like a little tune
 	_coin_combo = mini(_coin_combo + 1, 12)
 	_coin_combo_t = 0.45
@@ -493,6 +534,42 @@ func coin_taken(pos: Vector2) -> void:
 	fx.sparkle(pos, Color(1.0, 0.85, 0.3))
 	fx.sparkle(pos + Vector2(randf_range(-10, 10), randf_range(-10, 10)), Color(1.0, 0.95, 0.6))
 	hud.on_coin()
+
+
+func give_power(pw: String) -> void:
+	match pw:
+		"shield":
+			power_shield = true
+		"magnet":
+			power_magnet = 14.0
+		"x2":
+			power_x2 = 14.0
+	hud.on_power(pw)
+	fx.ring(player.position, Color(1, 1, 1), 110.0)
+
+
+## The gift-box shield takes one hit: Blip blinks for a moment and keeps going.
+func shield_saves() -> bool:
+	if _shield_inv > 0.0:
+		return true
+	if not power_shield:
+		return false
+	power_shield = false
+	_shield_inv = 1.2
+	player.bounce(700.0)
+	fx.ring(player.position, Color(0.5, 0.85, 1.0), 140.0)
+	fx.puff(player.position, 14, Color(0.6, 0.9, 1.0, 0.9))
+	Sfx.play("crumble", -2.0, 1.4)
+	Sfx.play("switch", -4.0, 1.4)
+	_shake = 10.0
+	_hitstop = 0.06
+	Game.vibrate(120, 0.8)
+	hud.on_power("shield_lost")
+	return true
+
+
+func magnet_extra() -> float:
+	return 280.0 if power_magnet > 0.0 else 0.0
 
 
 func star_taken(pos: Vector2) -> void:
@@ -568,6 +645,9 @@ func _physics_process(dt: float) -> void:
 
 func _tick_world(dt: float) -> void:
 	_cp_toast = maxf(0.0, _cp_toast - dt)
+	power_magnet = maxf(0.0, power_magnet - dt)
+	power_x2 = maxf(0.0, power_x2 - dt)
+	_shield_inv = maxf(0.0, _shield_inv - dt)
 	_coin_combo_t -= dt
 	if _coin_combo_t <= 0.0:
 		_coin_combo = 0
@@ -629,6 +709,10 @@ func _respawn(first: bool, full: bool = true) -> void:
 		time = 0.0
 		_timer_on = false
 		_star_this_life = false
+		if not first:
+			power_shield = false
+			power_magnet = 0.0
+			power_x2 = 0.0
 	else:
 		_star_this_life = _cp_star
 	for o in objects:
@@ -694,6 +778,9 @@ func boss_hit(b, at: Vector2) -> void:
 
 ## The boss is down: the crystal falls into the middle of the arena.
 func boss_defeated(b) -> void:
+	Meta.inc("bosses", 1)
+	Meta.mission_event("boss", 1)
+	Meta.season_xp(30)
 	_slow = 1.0
 	_shake = 24.0
 	boss_win_t = 3.0
@@ -731,6 +818,8 @@ func _check_flags() -> void:
 		_cp = i
 		_cp_star = _star_this_life
 		c.activate()
+		if mode == "story":
+			Game.set_resume(world_index, level_index, _cp)
 		Meta.on_flag()
 		_cp_toast = 1.6
 		Game.vibrate(40, 0.4)
@@ -774,6 +863,9 @@ func _show_results() -> void:
 	state = "results"
 	var stars_before := Game.total_stars()
 	var res: Dictionary = Game.record_clear(world_index, level_index, time, deaths, _star_this_life)
+	var nx := next_level()
+	if nx.x >= 0:
+		Game.set_resume(nx.x, nx.y, -1)
 	res["unlocks"] = Meta.star_unlocks(stars_before, Game.total_stars())
 	res["unlock_ids"] = Meta.star_unlock_ids(stars_before, Game.total_stars())
 	var rk := Game.rank(time, float(data.get("par", 10.0)))
@@ -826,6 +918,9 @@ func close_pause() -> void:
 
 func restart_from_menu() -> void:
 	close_pause()
+	if mode == "tower":
+		Game.main.play_tower(tower_floor)
+		return
 	if mode != "story":
 		Game.main.play_run(mode, run_seed if mode == "daily" else -1)
 		return

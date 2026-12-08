@@ -163,5 +163,5 @@ def levels():
     L.put(52, 9, "G")
     out.append(L)
     # boss
-    out.append(boss_arena("Ateş Lordu", "lava"))
+    out.append(boss_arena("Magma Lordu", "lava"))
     return out

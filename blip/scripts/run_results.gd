@@ -1,6 +1,8 @@
 extends "res://scripts/overlay.gd"
 ## End card of the daily level and the endless run: what you did, the record, the gold.
 
+const BossDefs = preload("res://scripts/boss_defs.gd")
+
 var level
 var cleared := false
 var _total := 0
@@ -8,11 +10,17 @@ var _total := 0
 
 func _ready() -> void:
 	var daily: bool = level.mode == "daily"
-	frame("GÜNÜN BÖLÜMÜ" if daily else "SONSUZ KOŞU", UI.ORANGE if daily else UI.PURPLE, Vector2(760, 0))
+	var tower: bool = level.mode == "tower"
+	if tower:
+		frame("BOSS KULESİ · KAT %d" % (level.tower_floor + 1), UI.RED, Vector2(760, 0))
+	else:
+		frame("GÜNÜN BÖLÜMÜ" if daily else "SONSUZ KOŞU", UI.ORANGE if daily else UI.PURPLE, Vector2(760, 0))
 	var lines: Array = []
 	if level.coins_got > 0:
 		lines.append(["Toplanan altın", level.coins_got])
-	if daily:
+	if tower:
+		_tower(lines)
+	elif daily:
 		_daily(lines)
 	else:
 		_endless(lines)
@@ -36,19 +44,33 @@ func _ready() -> void:
 		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		gl.custom_minimum_size.x = 700
 		body.add_child(gl)
-	var gt := UI.label("+%d altın" % sum, 40, UI.YELLOW)
-	gt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var gt := UI.coin_amount(sum, 44)
 	body.add_child(gt)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)
 	body.add_child(row)
 	var again := UI.button("Tekrar", UI.GREEN, 32, 220)
-	again.pressed.connect(func(): Game.main.play_run(level.mode, level.run_seed if daily else -1))
-	row.add_child(again)
-	var menu := UI.button("Ana Menü", UI.BLUE, 32, 220)
-	menu.pressed.connect(close)
-	row.add_child(menu)
+	if tower:
+		var fl: int = level.tower_floor
+		again.pressed.connect(func(): Game.main.play_tower(fl))
+		row.add_child(again)
+		if cleared and fl + 1 < BossDefs.TOWER.size():
+			var nx := UI.button("Sonraki Kat ›", UI.RED, 32, 260)
+			nx.pressed.connect(func(): Game.main.play_tower(fl + 1))
+			row.add_child(nx)
+			again = nx
+		var tw2 := UI.button("Kule", UI.BLUE, 32, 180)
+		tw2.pressed.connect(func():
+			_closing = true
+			Game.main.show_tower())
+		row.add_child(tw2)
+	else:
+		again.pressed.connect(func(): Game.main.play_run(level.mode, level.run_seed if daily else -1))
+		row.add_child(again)
+		var menu := UI.button("Ana Menü", UI.BLUE, 32, 220)
+		menu.pressed.connect(close)
+		row.add_child(menu)
 	again.call_deferred("grab_focus")
 	if sum > 0:
 		var tw := create_tween()
@@ -98,6 +120,32 @@ func _daily(lines: Array) -> void:
 	_stat_row("Hedef (S)", Game.fmt_time(par))
 	_stat_row("Derece", rk)
 	_stat_row("Ölüm", str(level.deaths))
+
+
+func _tower(lines: Array) -> void:
+	var fl: int = level.tower_floor
+	var d := BossDefs.get_def(BossDefs.TOWER[fl])
+	var first: bool = cleared and Game.tower_beat(fl)
+	Meta.set_stat("tower", Game.tower_cleared())
+	var big := UI.label(String(d.get("name", "")), 56, UI.RED)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(big)
+	var sub := UI.label("%s  ·  YENİLDİ!" % String(d.get("sub", "")), 24, UI.INK, false, 0)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(sub)
+	_stat_row("Süre", Game.fmt_time(level.time))
+	_stat_row("Ölüm", str(level.deaths))
+	_stat_row("Kule", "%d / %d kat" % [Game.tower_cleared(), BossDefs.TOWER.size()])
+	if first:
+		lines.append(["İlk zafer", 120 + fl * 10])
+		Meta.season_xp(60)
+		if (fl + 1) % 8 == 0:
+			Meta.add_chest()
+			lines.append(["Kule sandığı kazandın", 0])
+	else:
+		lines.append(["Tekrar zafer", 20])
+	if level.deaths == 0:
+		lines.append(["Hiç ölmeden", 25])
 
 
 func Runs_today() -> String:

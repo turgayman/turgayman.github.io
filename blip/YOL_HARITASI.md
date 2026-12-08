@@ -50,11 +50,15 @@ Boss kuralları (tatlı zorluk): ölünce boss'un kaybettiği can geri gelmez; b
 
 | Adım | Ne yapılacak |
 |---|---|
-| 3.1 ✅ | Her dünya 8 → **12 bölüm** (+16 bölüm, toplam 48 + 4 boss); bölüm seçme ekranı 7 sütun |
+| 3.1 ✅ | Her dünya 8 → **12 bölüm** (+16 bölüm, toplam 48 bölüm); bölüm seçme ekranı 7 sütun |
 | 3.2 ⏳ | **Yeni dünyalar** yayından sonra güncellemelerle (Faz 6): 5 Gökyüzü Adaları (rüzgar, bulutlar), 6 Fabrika (konveyör bantlar, presler), 7 Su Altı (yüzme), 8 Uzay (düşük yerçekimi). Her biri 12 bölüm + boss |
 | 3.3 ✅ | **Günün Bölümü**: her gün herkes için aynı yeni bölüm (8 parça, kontrol noktalı); günün ilk bitirişi +100 altın, günün en iyi süresi |
 | 3.4 ✅ | **Sonsuz Koşu modu**: çözücüyle doğrulanmış 22 parçadan kurulan parkur; arkadan giderek hızlanan mor fırtına kovalar; en iyi mesafe rekoru, metre başına altın |
 | 3.5 ✅ | **Haftalık etkinlik** (her hafta yeni hedef, 3 ödül basamağı) ve **Sezon Yolu** (4 haftalık sezon, 30 kademe ücretsiz ödül; Altın Bilet sırası Faz 4'te satışa açılacak) |
+| 3.7 ✅ | **32 ciddi boss**: her dünyada 4 boss (her 3 bölümde bir), Kenney Monster Builder parçalarından çizilen 28 yeni canavar + 4 klasik boss yeni adlarıyla (Zehir Kütlesi, Kum Yutan, Buz İğnesi, Magma Lordu). Saldırılar: şok dalgası, yağmur, dikenler, lazer, top olup duvara çarpma, minyonlar; can yarıya inince öfke modu |
+| 3.8 ✅ | **Boss Kulesi**: 32 katlı boss savaşı, ilk zafer + her 8 katta sandık |
+| 3.9 ✅ | **Daha dolu yol**: daha hızlı koşu, her bölümde üstüne zıplanan düşmanlar, hediye kutuları (kalkan / mıknatıs / x2 altın), değerli taşlar; gerçek altın para görselleri |
+| 3.10 ✅ | **Yeni ana menü**: Devam Et (kalınan bölüm ve bayraktan), Bölüm Seç, Boss Kulesi; Sezon Yolu 50 kademe ve daha hızlı, günde 4 görev (boss, ezme, hediye, taş) |
 | 3.6 ➡️ | Skor tabloları (Google Play Games / Game Center) → Faz 5'e taşındı (yayın hesabı gerekiyor) |
 
 Her yeni bölüm, bitirilebildiği otomatik olarak doğrulandıktan sonra eklenir (kendi çözücümüz var). Zorluk eğrisi yumuşak kalır: her dünyanın ilk 3 bölümü kolay.

@@ -151,5 +151,5 @@ def levels():
     L.wp((38, 4))
     out.append(L)
     # boss
-    out.append(boss_arena("Kraliçe Arı", "bee"))
+    out.append(boss_arena("Buz İğnesi", "bee"))
     return out

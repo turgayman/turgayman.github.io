@@ -14,6 +14,11 @@ var _level_grid: GridContainer
 var _title: Label
 var _sub: Label
 var _t := 0.0
+var _pics: Array = []
+var _arts := {}
+const BossDefs = preload("res://scripts/boss_defs.gd")
+const MonsterArt = preload("res://scripts/monster_art.gd")
+const BossArt = preload("res://scripts/boss_art.gd")
 
 
 func _ready() -> void:
@@ -107,7 +112,7 @@ func _pick_world(i: int) -> void:
 		return
 	for c in _level_grid.get_children():
 		c.queue_free()
-	_level_grid.columns = 7 if lv.size() > 10 else 5
+	_level_grid.columns = 8 if lv.size() > 12 else (7 if lv.size() > 10 else 5)
 	for li in lv.size():
 		_level_grid.add_child(_level_card(i, li))
 
@@ -132,7 +137,7 @@ func _level_card(w: int, li: int) -> Button:
 	if is_boss:
 		bg = Color(0.95, 0.42, 0.42)
 	var small: bool = (wd["levels"] as Array).size() > 10
-	var cw := 158.0 if small else 210.0
+	var cw := 142.0 if small else 210.0
 	var b := UI.button("", bg if unlocked else UI.GREY, 30, cw)
 	b.custom_minimum_size = Vector2(cw, 140 if small else 150)
 	b.disabled = not unlocked
@@ -144,8 +149,16 @@ func _level_card(w: int, li: int) -> Button:
 	b.add_child(v)
 	var num := UI.label("%d-%d" % [w + 1, li + 1] if unlocked else "?", 40 if small else 46, wd["color"] if unlocked else Color.WHITE)
 	if is_boss:
-		num.text = "BOSS"
-		num.add_theme_color_override("font_color", Color(1.0, 0.92, 0.4) if unlocked else Color.WHITE)
+		# the boss itself instead of a number
+		num.text = " "
+		num.custom_minimum_size.y = 70
+		var pic := Control.new()
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bid := String(ld["boss"])
+		pic.draw.connect(func(): _draw_boss_pic(pic, bid, unlocked))
+		b.add_child(pic)
+		_pics.append(pic)
 	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(num)
@@ -164,13 +177,30 @@ func _level_card(w: int, li: int) -> Button:
 		if is_boss:
 			info = "YENİLDİ  " + info
 	elif is_boss and unlocked:
-		info = "+100 altın, sandık"
+		info = "BOSS  +100"
 	var il := UI.label(info, 15 if small else 18, Color(1, 1, 1, 0.9) if is_boss else Color(UI.INK, 0.7), false, 0)
 	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	il.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(il)
 	b.pressed.connect(func(): Game.main.play_level(w, li))
 	return b
+
+
+func _draw_boss_pic(c: Control, bid: String, open: bool) -> void:
+	var d := BossDefs.get_def(bid)
+	var feet := Vector2(c.size.x * 0.5, 84.0)
+	if d.has("classic") or d.is_empty():
+		c.draw_circle(feet + Vector2(0, -34), 34.0, UI.INK)
+		c.draw_circle(feet + Vector2(0, -34), 30.0, Color(0.95, 0.75, 0.3) if open else Color(0.5, 0.5, 0.55))
+		if open:
+			BossArt.eyes(c, feet + Vector2(0, -36), 11.0, 7.0, Vector2.ZERO, "angry", _t)
+		BossArt.horns(c, feet + Vector2(0, -60), 40.0, Color(0.95, 0.92, 0.85, 1.0 if open else 0.4))
+		return
+	if not _arts.has(bid):
+		_arts[bid] = MonsterArt.new(d["look"])
+	var a = _arts[bid]
+	var k := minf(0.4, 74.0 / (a.height() + 10.0))
+	a.draw(c, feet + Vector2(0, sin(_t * 2.5) * 2.0 if open else 0.0), {"t": _t, "alpha": 1.0 if open else 0.3}, Vector2.ZERO, k, false)
 
 
 func _focus_first_level() -> void:
@@ -186,6 +216,9 @@ func _focus_first_level() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	for p in _pics:
+		if is_instance_valid(p):
+			p.queue_redraw()
 	_bg.cam = Vector2(_t * 40.0, 360.0)
 	if Input.is_action_just_pressed("back") and not Game.is_changing():
 		Game.main.show_title()

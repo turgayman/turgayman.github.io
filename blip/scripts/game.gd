@@ -145,18 +145,101 @@ static func level_key(w: int, l: int) -> String:
 	return "w%d_l%d" % [w, l]
 
 
-## Saves from before the 12-level worlds kept the boss at slot 8: move it to its new slot.
+## Old saves: layout 1 kept the boss at slot 8 of 9, layout 2 at slot 12 of 13. Layout 3 has
+## a monster boss after every third level (16 slots): move every record to its new slot.
 func _migrate() -> void:
-	if int(_save.get_value("meta", "layout", 1)) >= 2:
+	var layout := int(_save.get_value("meta", "layout", 1))
+	if layout >= 3:
 		return
+	if not _save.has_section("levels"):
+		_save.set_value("meta", "layout", 3)
+		return
+	var moved := {}
 	for w in Levels.WORLDS.size():
-		var lv: Array = Levels.WORLDS[w]["levels"]
-		var k8 := level_key(w, 8)
-		if _save.has_section_key("levels", k8) and not (lv[8] as Dictionary).has("boss"):
-			_save.set_value("levels", level_key(w, lv.size() - 1), _save.get_value("levels", k8))
-			_save.erase_section_key("levels", k8)
-	_save.set_value("meta", "layout", 2)
+		var old_boss := 8 if layout == 1 else 12
+		for l in 13:
+			var k := level_key(w, l)
+			if not _save.has_section_key("levels", k):
+				continue
+			var nl := -1
+			if l == old_boss:
+				nl = (Levels.WORLDS[w]["levels"] as Array).size() - 1
+			elif l < 12:
+				nl = l + l / 3
+			if nl >= 0:
+				moved[level_key(w, nl)] = _save.get_value("levels", k)
+			_save.erase_section_key("levels", k)
+	for k in moved:
+		_save.set_value("levels", k, moved[k])
+	_save.set_value("meta", "layout", 3)
 	_save.save(SAVE_PATH)
+
+
+static func is_boss_level(w: int, l: int) -> bool:
+	var lv: Array = Levels.WORLDS[w]["levels"]
+	return l >= 0 and l < lv.size() and (lv[l] as Dictionary).has("boss")
+
+
+## Slot of the n-th (0 based) normal level of a world.
+static func normal_slot(w: int, n: int) -> int:
+	var lv: Array = Levels.WORLDS[w]["levels"]
+	var c := 0
+	for i in lv.size():
+		if not (lv[i] as Dictionary).has("boss"):
+			if c == n:
+				return i
+			c += 1
+	return lv.size() - 1
+
+
+# ---------------------------------------------------------------- continue / tower
+
+## Where "Devam Et" goes: the level last played (if it is not finished), otherwise the first
+## open level that has not been finished yet, otherwise the last level played.
+func continue_target() -> Vector2i:
+	var r: Dictionary = _save.get_value("meta", "resume", {})
+	if not r.is_empty():
+		var w := int(r.get("w", 0))
+		var l := int(r.get("l", 0))
+		if w < Levels.WORLDS.size() and l < (Levels.WORLDS[w]["levels"] as Array).size() and is_unlocked(w, l):
+			if level_record(w, l).is_empty() or int(r.get("cp", -1)) >= 0:
+				return Vector2i(w, l)
+	for w in Levels.WORLDS.size():
+		if not world_unlocked(w):
+			break
+		var lv: Array = Levels.WORLDS[w]["levels"]
+		for l in lv.size():
+			if is_unlocked(w, l) and level_record(w, l).is_empty():
+				return Vector2i(w, l)
+	if not r.is_empty():
+		return Vector2i(int(r.get("w", 0)), int(r.get("l", 0)))
+	return Vector2i(0, 0)
+
+
+## The flag to start from when continuing level w-l (-1: the start).
+func resume_flag(w: int, l: int) -> int:
+	var r: Dictionary = _save.get_value("meta", "resume", {})
+	if int(r.get("w", -1)) == w and int(r.get("l", -1)) == l:
+		return int(r.get("cp", -1))
+	return -1
+
+
+func set_resume(w: int, l: int, cp: int) -> void:
+	_save.set_value("meta", "resume", {"w": w, "l": l, "cp": cp})
+	_dirty = true
+
+
+## Boss Tower floors beaten (they open one after another).
+func tower_cleared() -> int:
+	return int(_save.get_value("tower", "cleared", 0))
+
+
+func tower_beat(fl: int) -> bool:
+	var first := fl >= tower_cleared()
+	if first:
+		_save.set_value("tower", "cleared", fl + 1)
+		_save.save(SAVE_PATH)
+	return first
 
 
 func level_record(w: int, l: int) -> Dictionary:
@@ -168,6 +251,8 @@ func is_unlocked(w: int, l: int) -> bool:
 		return true
 	if w == 0 and l == 0:
 		return true
+	if not level_record(w, l).is_empty():
+		return true
 	if l == 0:
 		return world_unlocked(w)
 	return not level_record(w, l - 1).is_empty()
@@ -176,8 +261,8 @@ func is_unlocked(w: int, l: int) -> bool:
 func world_unlocked(w: int) -> bool:
 	if w == 0 or capture_dir != "":
 		return true
-	# level 8 opens the next world; levels 9-12 and the boss are extra
-	return not level_record(w - 1, mini(7, (Levels.WORLDS[w - 1]["levels"] as Array).size() - 1)).is_empty()
+	# the 8th normal level opens the next world; the rest of the world is extra
+	return not level_record(w - 1, normal_slot(w - 1, 7)).is_empty() or not level_record(w, 0).is_empty()
 
 
 ## Stores a finished run. Returns flags about new records.

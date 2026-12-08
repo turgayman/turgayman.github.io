@@ -46,3 +46,13 @@ static func eyes(ci: CanvasItem, c: Vector2, gap: float, r: float, look: Vector2
 			ci.draw_circle(e + look.limit_length(1.0) * r * 0.42 + Vector2(-r * 0.15, -r * 0.18), r * 0.16, Color.WHITE)
 		if mood == "angry":
 			ci.draw_line(e + Vector2(-s * r * 1.1, -r * 1.25), e + Vector2(s * r * 0.9, -r * 0.7), INK, 7.0, true)
+
+
+## Two curved horns on a head, `w` apart.
+static func horns(ci: CanvasItem, base: Vector2, w: float, col: Color) -> void:
+	for s: float in [-1.0, 1.0]:
+		var b := base + Vector2(s * w * 0.5, 0)
+		var h := w * 0.55
+		var pts := PackedVector2Array([b + Vector2(-s * w * 0.12, 6), b + Vector2(s * w * 0.1, -h * 0.55),
+			b + Vector2(s * w * 0.32, -h), b + Vector2(s * w * 0.12, -h * 0.4), b + Vector2(s * w * 0.12, 6)])
+		outline_poly(ci, pts, col, 5.0)

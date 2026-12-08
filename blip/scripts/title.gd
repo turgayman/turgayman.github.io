@@ -54,47 +54,80 @@ func _ready() -> void:
 	_ui.add_child(_logo)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 16)
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.anchor_top = 0.53
-	box.anchor_bottom = 0.53
+	box.anchor_top = 0.4
+	box.anchor_bottom = 0.4
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_END
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ui.add_child(box)
-	_play = UI.button("OYNA", UI.GREEN, 46, 360)
-	_play.pressed.connect(func(): Game.main.show_select(-1))
+	# the big one: carry on where you left off
+	_play = UI.button("", UI.GREEN, 46, 520)
+	_play.custom_minimum_size = Vector2(520, 104)
+	_play.pressed.connect(func(): Game.main.play_continue())
+	var pv := VBoxContainer.new()
+	pv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pv.add_theme_constant_override("separation", -8)
+	_play.add_child(pv)
+	var c := Game.continue_target()
+	var started := Game.level_record(0, 0).size() > 0 or Game.resume_flag(c.x, c.y) >= 0 or c != Vector2i(0, 0)
+	var pl := UI.label("DEVAM ET  ▶" if started else "OYNA  ▶", 50, Color.WHITE)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pv.add_child(pl)
+	var ld: Dictionary = Game.Levels.WORLDS[c.x]["levels"][c.y]
+	var what := "%d-%d  ·  %s" % [c.x + 1, c.y + 1, String(ld.get("name", ""))]
+	if ld.has("boss"):
+		what = "BOSS  ·  " + String(ld.get("name", "")).to_upper()
+	var cp := Game.resume_flag(c.x, c.y)
+	if cp >= 0:
+		what += "  ·  %d. bayraktan" % (cp + 1)
+	var sl := UI.label(what, 22, Color(1, 1, 1, 0.92), false, 0)
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pv.add_child(sl)
 	var pc := HBoxContainer.new()
-	pc.add_theme_constant_override("separation", 18)
+	pc.add_theme_constant_override("separation", 14)
 	pc.alignment = BoxContainer.ALIGNMENT_CENTER
-	var db := _menu_btn(pc, "Günün Bölümü", UI.ORANGE, null, "run_daily", 250)
-	db.pressed.connect(func(): Game.main.play_run("daily", -1))
-	pc.add_child(_play)
-	var eb := _menu_btn(pc, "Sonsuz Koşu", UI.PURPLE, null, "", 250)
-	eb.pressed.connect(func(): Game.main.play_run("endless", -1))
+	box.add_child(_center(_play))
 	box.add_child(pc)
-	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 14)
-	row1.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(row1)
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 14)
-	row2.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(row2)
-	_menu_btn(row1, "Mağaza", UI.YELLOW, ShopScript, "", 230)
-	_menu_btn(row1, "Gemi", UI.BLUE, ShipScript, "", 200)
-	_menu_btn(row1, "Sezon", UI.ORANGE, SeasonScript, "season", 190)
-	_menu_btn(row1, "Şans Çarkı", UI.RED, WheelScript, "wheel", 230)
-	_menu_btn(row2, "Görevler", UI.CREAM, MissionsScript, "missions", 190)
-	_menu_btn(row2, "Rozetler", UI.PURPLE, BadgesScript, "ach", 190)
-	_menu_btn(row2, "Sandık", UI.CREAM, ChestScript, "chests", 170)
-	_menu_btn(row2, "Ödül", UI.GREEN, DailyScript, "daily", 150)
-	var st := UI.button("Ayarlar", UI.CREAM, 26, 160)
+	var sb := _menu_btn(pc, "Bölüm Seç", UI.BLUE, null, "", 230)
+	sb.pressed.connect(func(): Game.main.show_select(c.x))
+	var tb := _menu_btn(pc, "Boss Kulesi", UI.RED, null, "", 230)
+	tb.pressed.connect(func(): Game.main.show_tower())
+	var eb := _menu_btn(pc, "Sonsuz Koşu", UI.PURPLE, null, "", 230)
+	eb.pressed.connect(func(): Game.main.play_run("endless", -1))
+	var db := _menu_btn(pc, "Günün Bölümü", UI.ORANGE, null, "run_daily", 240)
+	db.pressed.connect(func(): Game.main.play_run("daily", -1))
+	# everything else: one tidy bar along the bottom
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 10)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.offset_top = -92.0
+	bar.offset_bottom = -30.0
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_ui.add_child(bar)
+	_menu_btn(bar, "Mağaza", UI.YELLOW, ShopScript, "", 128, 22)
+	_menu_btn(bar, "Gemi", UI.BLUE, ShipScript, "", 104, 22)
+	_menu_btn(bar, "Sezon", UI.ORANGE, SeasonScript, "season", 110, 22)
+	_menu_btn(bar, "Çark", UI.RED, WheelScript, "wheel", 100, 22)
+	_menu_btn(bar, "Görevler", UI.CREAM, MissionsScript, "missions", 130, 22)
+	_menu_btn(bar, "Rozetler", UI.PURPLE, BadgesScript, "ach", 128, 22)
+	_menu_btn(bar, "Sandık", UI.CREAM, ChestScript, "chests", 114, 22)
+	_menu_btn(bar, "Ödül", UI.GREEN, DailyScript, "daily", 96, 22)
+	var st := UI.button("Ayarlar", UI.CREAM, 22, 120)
 	st.pressed.connect(_settings)
-	row2.add_child(st)
+	bar.add_child(st)
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
-		var q := UI.button("Çıkış", UI.RED, 26, 140)
+		var q := UI.button("Çıkış", UI.GREY, 22, 96)
 		q.pressed.connect(func(): get_tree().quit())
-		row1.add_child(q)
+		bar.add_child(q)
 	# gold, top left
 	var gp := PanelContainer.new()
 	var gsb := UI.box(UI.CREAM, 26, 5, 5)
@@ -128,8 +161,14 @@ func _shop() -> void:
 	_open_screen(ShopScript)
 
 
-func _menu_btn(row: HBoxContainer, text: String, col: Color, scr: Script, badge: String, w: float) -> Button:
-	var b := UI.button(text, col, 26, w)
+func _center(c: Control) -> CenterContainer:
+	var cc := CenterContainer.new()
+	cc.add_child(c)
+	return cc
+
+
+func _menu_btn(row: HBoxContainer, text: String, col: Color, scr: Script, badge: String, w: float, fs: int = 26) -> Button:
+	var b := UI.button(text, col, fs, w)
 	if scr != null:
 		b.pressed.connect(func(): _open_screen(scr))
 	row.add_child(b)
@@ -235,9 +274,9 @@ func _draw_scene() -> void:
 func _draw_logo() -> void:
 	var vs := _logo.size
 	var cx := vs.x * 0.5
-	var top := vs.y * 0.2
+	var top := 6.0
 	var word := "BLIP"
-	var size := 180
+	var size := 150
 	var f := Game.font_title
 	var total := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 30.0
 	var x := cx - total * 0.5
@@ -257,11 +296,11 @@ func _draw_logo() -> void:
 	# subtitle ribbon
 	var sub := "KAYIP KRİSTALLER"
 	var sw := f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 60.0
-	var r := Rect2(cx - sw * 0.5, top + 150.0, sw, 60)
+	var r := Rect2(cx - sw * 0.5, top + 138.0, sw, 56)
 	UI.pill(_logo, r, UI.YELLOW)
 	_logo.draw_string(f, Vector2(r.position.x, r.position.y + 44), sub, HORIZONTAL_ALIGNMENT_CENTER, sw, 40, UI.INK)
 	# footer
 	var stars := Game.total_stars()
 	var foot := "Yıldız: %d   ·   Toplam ölüm: %d" % [stars, Game.total_deaths()]
-	UI.text(_logo, Vector2(0, vs.y - 24.0), foot, 22, Color.WHITE, 1, vs.x, Game.font_ui)
+	UI.text(_logo, Vector2(0, vs.y - 6.0), foot, 18, Color.WHITE, 1, vs.x, Game.font_ui)
 	_logo.draw_string(Game.font_ui, Vector2(vs.x - 16.0 - 600.0, 30), "Grafik ve ses: Kenney, Juhani Junkala (CC0)", HORIZONTAL_ALIGNMENT_RIGHT, 600.0, 16, Color(UI.INK, 0.55))

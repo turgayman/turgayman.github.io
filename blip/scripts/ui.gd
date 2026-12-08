@@ -115,3 +115,18 @@ static func _rrect(ci: CanvasItem, r: Rect2, rad: float, col: Color) -> void:
 	for c in [r.position + Vector2(rad, rad), Vector2(r.end.x - rad, r.position.y + rad),
 			Vector2(r.position.x + rad, r.end.y - rad), r.end - Vector2(rad, rad)]:
 		ci.draw_circle(c, rad, col)
+
+
+## "+120" with a real gold coin in front of it, for rewards.
+static func coin_amount(n: int, size: int = 40, plus: bool = true) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", int(size * 0.2))
+	var ic := TextureRect.new()
+	ic.texture = Game.tex("coin/coin_gold")
+	ic.custom_minimum_size = Vector2(size * 1.15, size * 1.15)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(ic)
+	h.add_child(label(("+%d" if plus else "%d") % n, size, YELLOW))
+	return h
