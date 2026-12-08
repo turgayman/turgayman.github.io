@@ -50,6 +50,8 @@ func _ready() -> void:
 	_gen["telegraph"] = _make_ting()
 	_gen["roar"] = _make_roar()
 	_gen["palm"] = _make_whoom()
+	_gen["slowmo"] = _make_slowmo()
+	_gen["boom"] = _make_boom()
 	for i in 18:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -213,4 +215,44 @@ func _make_whoom() -> AudioStreamWAV:
 		var x := r.randf_range(-1.0, 1.0)
 		lp += (x - lp) * (0.05 + 0.3 * t)
 		s[i] = (lp * 1.4 + sin(ph) * 0.35) * env
+	return _wav(s)
+
+
+## Bullet time: a breath of air sinking in pitch, with a soft low swell.
+func _make_slowmo() -> AudioStreamWAV:
+	var n := int(22050 * 1.1)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / 22050.0
+		var env := minf(t / 0.04, 1.0) * exp(-t * 2.6)
+		var x := r.randf_range(-1.0, 1.0)
+		var cut := 0.35 * exp(-t * 3.5) + 0.02
+		lp += (x - lp) * cut
+		lp2 += (lp - lp2) * cut
+		ph += TAU * (420.0 * exp(-t * 2.8) + 45.0) / 22050.0
+		s[i] = (lp2 * 2.2 + sin(ph) * 0.45 * minf(t / 0.15, 1.0)) * env
+	return _wav(s)
+
+
+## A deep thump for the big moments.
+func _make_boom() -> AudioStreamWAV:
+	var n := int(22050 * 1.4)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	var lp := 0.0
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	for i in n:
+		var t := float(i) / 22050.0
+		ph += TAU * (38.0 + 90.0 * exp(-t * 9.0)) / 22050.0
+		lp += (r.randf_range(-1.0, 1.0) - lp) * 0.04
+		var env := minf(t / 0.008, 1.0) * exp(-t * 2.2)
+		s[i] = (sin(ph) * 0.9 + lp * 0.8 * exp(-t * 6.0)) * env
 	return _wav(s)

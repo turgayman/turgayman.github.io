@@ -67,6 +67,59 @@ static func tuck() -> Dictionary:
 		"th_f": 100.0, "sh_f": -140.0, "th_b": 85.0, "sh_b": -140.0, "hip_y": 0.1, "ft_f": 30.0, "ft_b": 30.0})
 
 
+static func mix(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var d := {}
+	for k in a:
+		d[k] = lerpf(float(a[k]), float(b.get(k, a[k])), t)
+	return d
+
+
+static func _ease(k: float) -> float:
+	return k * k * (3.0 - 2.0 * k)
+
+
+## The double-jump flip at progress k (0..1). Kinds:
+## "front": tucked front somersault that opens up before landing;
+## "twist": a butterfly twist, body flat, legs split, rolling through the depth;
+## "cork": a stretched corkscrew, one somersault and one full twist at once (the cinematic one).
+static func flip(kind: String, k: float) -> Dictionary:
+	# the turn follows a quartic tween curve: a snap out of the jump, a hang in the air, a snap to land
+	var e: float = Tween.interpolate_value(0.0, 1.0, clampf(k, 0.0, 1.0), 1.0, Tween.TRANS_QUART, Tween.EASE_IN_OUT)
+	match kind:
+		"twist":
+			var open := P({"lean": 62.0, "head": -20.0, "ua_f": 110.0, "la_f": 20.0, "ua_b": -100.0, "la_b": 20.0,
+				"th_f": 70.0, "sh_f": -10.0, "th_b": -70.0, "sh_b": -10.0, "ft_f": 160.0, "ft_b": 20.0, "hip_y": 0.05})
+			var d := mix(jump_up(), open, clampf(k / 0.18, 0.0, 1.0))
+			d = mix(d, fall(), clampf((k - 0.82) / 0.18, 0.0, 1.0))
+			d["roll"] = e * 360.0
+			d["spin"] = sin(k * PI) * 25.0
+			return d
+		"cork":
+			var lay := P({"lean": 4.0, "head": 4.0, "ua_f": 35.0, "la_f": 125.0, "ua_b": 30.0, "la_b": 125.0,
+				"th_f": 6.0, "sh_f": -4.0, "th_b": 2.0, "sh_b": -4.0, "ft_f": 140.0, "ft_b": 140.0, "hip_y": 0.04})
+			var d2 := mix(jump_up(), lay, clampf(k / 0.15, 0.0, 1.0))
+			d2 = mix(d2, P({"lean": -4.0, "head": 8.0, "ua_f": 95.0, "la_f": 15.0, "ua_b": -80.0, "la_b": 15.0,
+				"th_f": 35.0, "sh_f": -45.0, "th_b": -5.0, "sh_b": -30.0, "ft_f": 70.0, "ft_b": 70.0}), clampf((k - 0.8) / 0.2, 0.0, 1.0))
+			d2["spin"] = e * 360.0
+			d2["roll"] = e * 360.0
+			return d2
+	# front
+	var t := clampf(k / 0.15, 0.0, 1.0) * (1.0 - clampf((k - 0.72) / 0.28, 0.0, 1.0))
+	var opened := P({"lean": 0.0, "head": 4.0, "ua_f": 100.0, "la_f": 20.0, "ua_b": -70.0, "la_b": 20.0,
+		"th_f": 30.0, "sh_f": -30.0, "th_b": -8.0, "sh_b": -20.0, "ft_f": 75.0, "ft_b": 75.0})
+	var d3 := mix(opened, tuck(), t)
+	d3["spin"] = e * 360.0
+	return d3
+
+
+## Three-point landing after a long fall: one knee down, a fist on the ground.
+static func hero_land(k: float) -> Dictionary:
+	var hard := P({"lean": 42.0, "head": -26.0, "ua_f": 12.0, "la_f": 6.0, "ua_b": -75.0, "la_b": 30.0,
+		"th_f": 80.0, "sh_f": -110.0, "th_b": -10.0, "sh_b": -118.0, "ft_f": 90.0, "ft_b": 170.0,
+		"hip_y": -0.5, "twist": -10.0})
+	return mix(idle(0.0), hard, clampf(k, 0.0, 1.0))
+
+
 static func wall() -> Dictionary:
 	# clinging to a wall behind the back, crouched and looking out
 	return P({"lean": -6.0, "head": -6.0, "ua_f": 40.0, "la_f": 70.0, "ua_b": -95.0, "la_b": 10.0,

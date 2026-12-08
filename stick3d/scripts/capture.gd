@@ -12,6 +12,10 @@ var st
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(Game.capture_dir)
+	for a in OS.get_cmdline_user_args():
+		if a == "--only=cinema":
+			_cinema_tour.call_deferred()
+			return
 	_run.call_deferred()
 
 
@@ -317,3 +321,182 @@ func _hold_up_attack() -> void:
 	await _tap("attack")
 	await _wait(0.08)
 	_hold("up", false)
+
+
+# ---------------------------------------------------------------- cinematic moments
+
+func _cine_stage() -> void:
+	st = StageScript.new()
+	st.setup(0)
+	st.auto_play = true
+	st.cinema_test = true
+	Game.main.set_screen_now(st)
+
+
+func _near_enemy():
+	var near = null
+	for e in st.enemies:
+		if e.alive and e.ai != "spawn" and (near == null or absf(e.pos.x - st.player.pos.x) < absf(near.pos.x - st.player.pos.x)):
+			near = e
+	return near
+
+
+## Every cinematic moment once, for screenshots and the preview film.
+func _cinema_tour() -> void:
+	_cine_stage()
+	st.cinema.force = true
+	# the opening shot
+	await _wait(0.5)
+	await _shot("cine_intro_a")
+	await _wait(1.0)
+	await _shot("cine_intro_b")
+	await _wait(2.6)
+	# a flip next to the first bandit
+	_tp(17.5, 0.0)
+	st.player.invuln = 999.0
+	st.player.facing = 1.0
+	await _wait(0.6)
+	_hold("right", true)
+	await _tap("jump", 0.2)
+	await _wait(0.2)
+	await _tap("jump", 0.1)
+	_hold("right", false)
+	await _wait(0.35)
+	await _shot("cine_flip_a")
+	await _wait(0.4)
+	await _shot("cine_flip_b")
+	await _wait(1.6)
+	# a finishing kick on the bandit
+	var b = _near_enemy()
+	if b != null:
+		_tp(b.pos.x - 1.3, b.pos.y)
+		st.player.facing = 1.0
+		st.player.invuln = 999.0
+		await _wait(0.3)
+		b.hp = 1
+		st.player.facing = signf(b.pos.x - st.player.pos.x)
+		st.player._begin_attack("kick")
+		await _wait(0.3)
+		await _shot("cine_kill_a")
+		await _wait(0.4)
+		await _shot("cine_kill_b")
+		await _wait(1.6)
+	# a long drop: three-point landing
+	st.player.invuln = 0.0  # no blinking for this shot
+	_tp(24.0, 9.0)
+	var fall := 0.0
+	while not st.player._land_hero and fall < 2.5:
+		await _wait(0.05)
+		fall += 0.05
+	print("hero landing: ", st.player._land_hero, " after ", fall)
+	await _wait(0.12)
+	await _shot("cine_hero_land")
+	await _wait(1.0)
+	# arena: the last enemy of the last wave
+	_tp(64.0, 0.0)
+	st.player.invuln = 999.0
+	_hold("right", true)
+	await _wait(0.35)
+	_hold("right", false)
+	var guard := 0
+	while guard < 60:
+		guard += 1
+		await _wait(0.3)
+		var ar: Dictionary = st.arenas[0]
+		if ar["state"] == "done":
+			break
+		var alive: Array = []
+		for e in ar["alive"]:
+			if is_instance_valid(e) and e.alive and e.ai != "spawn":
+				alive.append(e)
+		if alive.is_empty():
+			continue
+		var last := int(ar["wave"]) >= (ar["def"]["waves"] as Array).size()
+		if last and alive.size() == 1:
+			var e1 = alive[0]
+			_tp(e1.pos.x - 1.3, e1.pos.y)
+			st.player.invuln = 999.0
+			await _wait(0.15)
+			e1.hp = 1
+			st.player.facing = signf(e1.pos.x - st.player.pos.x)
+			st.player._begin_attack("kick")
+			await _wait(0.25)
+			await _shot("cine_last_a")
+			await _wait(0.5)
+			await _shot("cine_last_b")
+			await _wait(2.0)
+			break
+		for i in alive.size() - (1 if last else 0):
+			alive[i].take_hit(99, Vector2(3, 3), {"dir": 1.0})
+	# a perfect dodge
+	st._reset_arenas()
+	_tp(70.0, 0.0)
+	st.player.facing = 1.0
+	await _wait(0.3)
+	_hold("right", true)
+	await _tap("dash")
+	st._perfect_dodge()
+	_hold("right", false)
+	await _wait(0.25)
+	await _shot("cine_dodge")
+	await _wait(1.8)
+	# meditation
+	st.player.chi = 9
+	st.player.hp = 2
+	_hold("chi", true)
+	await _wait(0.8)
+	await _shot("cine_heal")
+	await _wait(0.4)
+	_hold("chi", false)
+	await _wait(1.0)
+	# the boss
+	st.player.hp = st.player.max_hp
+	_tp(166.0, 1.0)
+	_hold("right", true)
+	await _wait(0.4)
+	_hold("right", false)
+	st.player.invuln = 999.0
+	var waited := 0.0
+	var shot_drop := false
+	while st.boss_state != "fight" and waited < 12.0:
+		await _wait(0.1)
+		waited += 0.1
+		if st.boss_state == "wait" and waited > 1.0:
+			_tp(169.5, 1.0)
+		if st.boss_state == "intro" and st.cinema.active() and not shot_drop:
+			shot_drop = true
+			await _wait(0.3)
+			await _shot("cine_boss_intro")
+	await _wait(0.8)
+	if st.boss != null and is_instance_valid(st.boss):
+		var bo = st.boss
+		bo.hp = bo.max_hp / 2 + 1
+		_tp(bo.pos.x - 1.5 * bo.facing, bo.pos.y)
+		st.player.facing = signf(bo.pos.x - st.player.pos.x)
+		st.player._begin_attack("kick")
+		await _wait(0.5)
+		await _shot("cine_boss_rage")
+		await _wait(2.5)
+		bo.hp = 1
+		_tp(bo.pos.x - 1.4 * bo.facing, bo.pos.y)
+		st.player.facing = signf(bo.pos.x - st.player.pos.x)
+		st.player._begin_attack("kick")
+		await _wait(0.12)
+		if bo.alive:
+			# the boss may have jumped away: land the blow for the tour
+			st._player_hits(bo, bo.center())
+		await _wait(0.3)
+		await _shot("cine_boss_death_a")
+		await _wait(1.2)
+		await _shot("cine_boss_death_b")
+		await _wait(3.0)
+	# and a fall in battle
+	st.auto_play = false
+	st.player.invuln = 0.0
+	st.player.hp = 1
+	st.player.take_hit(1, Vector2(-5, 6), {"dir": -1.0})
+	await _wait(0.8)
+	await _shot("cine_death")
+	await _wait(1.0)
+	print("capture done")
+	get_tree().quit()

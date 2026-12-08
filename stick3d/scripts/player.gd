@@ -29,6 +29,8 @@ const POGO_V := 13.8
 const CHI_MAX := 9
 const CHI_PALM := 3
 const HEAL_T := 0.95
+const FLIP_T := 0.42
+const FLIPS := ["front", "front", "twist"]
 
 const ATTACKS := {
 	"jab": {"start": 0.05, "active": 0.07, "recover": 0.17, "box": Rect2(0.1, 0.9, 1.15, 0.55), "dmg": 1,
@@ -76,6 +78,10 @@ var _safe_t := 0.0
 var last_safe := Vector2.ZERO
 var sliding := false
 var _recoil_t := 0.0
+var _flip_kind := "front"
+var _land_hero := false
+var dash_age := 9.0
+var _was_heal := false
 
 
 func _ready() -> void:
@@ -141,6 +147,7 @@ func tick(dt: float) -> void:
 	_dash_cd = maxf(0.0, _dash_cd - dt)
 	_wall_lock = maxf(0.0, _wall_lock - dt)
 	_recoil_t = maxf(0.0, _recoil_t - dt)
+	dash_age += dt
 	var e_jump := _edge("jump")
 	var e_atk := _edge("attack")
 	var e_dash := _edge("dash")
@@ -177,6 +184,14 @@ func tick(dt: float) -> void:
 			_tick_dash(dt, e_atk)
 		_:
 			_tick_move(dt, e_dash, e_chi, chi_held)
+	# the meditation gets a calm close-up
+	var healing := state == "heal"
+	if healing != _was_heal:
+		_was_heal = healing
+		if healing:
+			stage.cinema.heal_cam(self)
+		else:
+			stage.cinema.release()
 	_track_safe(dt)
 	_animate(dt)
 
@@ -266,7 +281,11 @@ func _tick_move(dt: float, e_dash: bool, e_chi: bool, chi_held: bool) -> void:
 		elif air_jumps > 0:
 			air_jumps -= 1
 			_jump(DJUMP_V)
-			_flip_t = 0.36
+			_flip_t = FLIP_T
+			if stage.cinema.flip_cam(self, stage.enemy_near(pos, 8.0)):
+				_flip_kind = "cork"
+			else:
+				_flip_kind = FLIPS[randi() % FLIPS.size()]
 			Sfx.play("djump", -4.0)
 			stage.fx.ring(Vector3(pos.x, pos.y + 0.2, 0), Color(1, 1, 1, 0.8), 0.9)
 
@@ -350,7 +369,9 @@ func _start_dash(ax: float) -> void:
 	if not on_floor:
 		air_dash = false
 	vel = Vector2(_dash_dir * DASH_V, 0.0)
-	invuln = maxf(invuln, 0.12)
+	invuln = maxf(invuln, 0.16)
+	dash_age = 0.0
+	stage.cinema.kick_fov(3.5)
 	Sfx.play("dash", -3.0, 1.0, 0.06)
 	stage.fx.dash_burst(Vector3(pos.x, pos.y + 0.8, 0), _dash_dir)
 
@@ -413,7 +434,28 @@ func _tick_heal(dt: float, held: bool) -> void:
 		rig.flash(Color(1.0, 0.85, 0.5), 0.25)
 
 
+## True right after a dash starts, while the dash still protects: a hit now is a perfect dodge.
+func dodging() -> bool:
+	return alive and dash_age < 0.2 and invuln > 0.0
+
+
 func _landed(impact: float, _was_floor: bool) -> void:
+	if _was_floor:
+		return  # still standing: gravity presses into the ground every frame
+	_land_hero = false
+	if impact < -19.0 and state != "hurt":
+		# a long fall ends in a three-point landing
+		_land_hero = true
+		_land_t = 0.32
+		_land_k = 1.0
+		Sfx.play("land", -2.0, 0.85)
+		Sfx.play("slam", -10.0, 1.2)
+		stage.fx.dust(Vector3(pos.x, pos.y, 0), 14, 2.0)
+		stage.fx.ring(Vector3(pos.x, pos.y + 0.1, 0), Color(1, 1, 1, 0.7), 2.6)
+		stage.shake(0.3)
+		if not stage.cinema.land_cam(self):
+			stage.cinema.punch(0.3)
+		return
 	if impact < -8.0:
 		_land_t = 0.16
 		_land_k = clampf((-impact - 8.0) / 12.0, 0.25, 1.0)
@@ -520,10 +562,8 @@ func _animate(dt: float) -> void:
 			p = Poses.wall()
 			rate = 25.0
 		elif _flip_t > 0.0:
-			p = Poses.tuck()
-			var k := 1.0 - _flip_t / 0.36
-			p["spin"] = k * 360.0
-			rate = 40.0
+			p = Poses.flip(_flip_kind, 1.0 - _flip_t / FLIP_T)
+			rate = 60.0
 		elif vel.y > 2.0:
 			p = Poses.jump_up()
 			rate = 14.0
@@ -532,7 +572,11 @@ func _animate(dt: float) -> void:
 			rate = 8.0
 	else:
 		var spd := absf(vel.x)
-		if _land_t > 0.0:
+		if _land_t > 0.0 and _land_hero:
+			p = Poses.hero_land(minf(1.0, _land_t / 0.12))
+			rate = 34.0
+			vel.x = move_toward(vel.x, 0.0, 60.0 * dt)
+		elif _land_t > 0.0:
 			p = Poses.land(_land_k * (_land_t / 0.16))
 			rate = 30.0
 		elif spd > 0.6:

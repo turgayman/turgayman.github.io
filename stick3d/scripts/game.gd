@@ -161,6 +161,7 @@ func change(make: Callable, out_time: float = 0.45, in_time: float = 0.6) -> voi
 	_fade.color.a = 1.0
 	get_tree().paused = false
 	Engine.time_scale = 1.0
+	AudioServer.playback_speed_scale = 1.0
 	make.call()
 	await get_tree().process_frame
 	await get_tree().process_frame

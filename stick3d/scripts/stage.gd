@@ -12,6 +12,7 @@ const PlayerScript = preload("res://scripts/player.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const MenuScript = preload("res://scripts/ui_menu.gd")
 const StageData = preload("res://scripts/stage_data.gd")
+const CinemaScript = preload("res://scripts/cinema.gd")
 
 const CAM_DIST := 11.5
 const CAM_FOV := 38.0
@@ -39,6 +40,8 @@ var time := 0.0
 var deaths := 0
 var finished := false
 var auto_play := false  # capture mode: keeps the player from dying
+var cinema_test := false  # capture mode with the cinematic moments on
+var cinema
 
 var _hitstop := 0.0
 var _shake := 0.0
@@ -121,6 +124,11 @@ func _ready() -> void:
 	hud.pause_pressed.connect(toggle_pause)
 	touch = TouchScript.new()
 	add_child(touch)
+	cinema = CinemaScript.new()
+	cinema.stage = self
+	add_child(cinema)
+	if auto_play and not cinema_test:
+		cinema.enabled = false
 	_build_pause()
 
 	_cam_pos = Vector2(player.pos.x + 2.0, player.pos.y + _cam_height())
@@ -129,10 +137,12 @@ func _ready() -> void:
 	Sfx.music(String(data.get("music", "forest")))
 	Sfx.ambience("ambient_night")
 	hud.banner(String(data["num"]), String(data["name"]), String(data.get("subtitle", "")))
+	cinema.intro_cam(player)
 
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	AudioServer.playback_speed_scale = 1.0
 	Sfx.ambience("")
 
 
@@ -245,7 +255,9 @@ func _place_camera(dt: float) -> void:
 	var off := Vector2(_noise.get_noise_2d(_nt * 40.0, 0.0), _noise.get_noise_2d(0.0, _nt * 40.0)) * sk
 	var lift := CAM_DIST * tan(deg_to_rad(CAM_PITCH))
 	cam.position = Vector3(_cam_pos.x + off.x, _cam_pos.y + lift + off.y, CAM_DIST)
-	cam.rotation_degrees.z = off.x * 2.0
+	cam.rotation_degrees = Vector3(-CAM_PITCH, 0.0, off.x * 2.0)
+	if cinema != null:
+		cinema.apply_camera(cam, CAM_FOV)
 
 
 func _clamp_cam(p: Vector2, half: Vector2, slack: float = 0.0) -> Vector2:
@@ -298,6 +310,9 @@ func _resolve_combat() -> void:
 				var ehb: Rect2 = e.hitbox()
 				if ehb.size.x > 0.0 and not e.atk_hits.has(player) and ehb.intersects(pr):
 					e.atk_hits.append(player)
+					if player.dodging():
+						_perfect_dodge()
+						continue
 					var kb: Vector2 = e.atk.get("kb", Vector2(6, 5))
 					var dir := signf(player.pos.x - e.pos.x)
 					if dir == 0.0:
@@ -337,6 +352,10 @@ func _player_hits(e, at: Vector2) -> void:
 		hitstop(float(a.get("stop", 0.05)) * (1.4 if e.is_boss() and heavy else 1.0))
 		shake(0.32 if heavy else 0.18)
 		player.on_hit_landed(e, info)
+		if not e.alive and not e.is_boss():
+			cinema.kill_cam(player, e, _last_of_fight(e), heavy or nm in ["air", "airup", "up", "pogo"])
+		elif heavy:
+			cinema.punch(0.3)
 
 
 ## Orange swipes for enemy strikes, so their attacks read as clearly as the hero's.
@@ -468,6 +487,7 @@ func _tick_projectiles(dt: float) -> void:
 				pr["p"] = Vector2(player.pos.x + dir * 0.7, player.pos.y + 0.95)
 				pr["v"] = Vector2(dir * 16.0, 0.0)
 				fx.ring(Vector3(pr["p"].x, pr["p"].y, 0.3), Color(0.6, 0.85, 1.0), 2.0)
+				cinema.punch(0.55)
 			node.visible = pr["delay"] <= 0.0
 			keep.append(pr)
 			continue
@@ -503,6 +523,8 @@ func _tick_projectiles(dt: float) -> void:
 							Sfx.play("hit_heavy", -2.0, 1.1, 0.1)
 							hitstop(0.06)
 							shake(0.25)
+							if not e.alive and not e.is_boss():
+								cinema.kill_cam(player, e, _last_of_fight(e), true)
 			"wave":
 				if int(pr["t"] * 30.0) % 2 == 0:
 					fx.embers(Vector3(p.x, p.y + 0.1, 0), Color(1.0, 0.5, 0.15, 0.9), 1)
@@ -515,7 +537,12 @@ func _tick_projectiles(dt: float) -> void:
 				node.scale = Vector3.ONE * (1.0 - clampf((pr["t"] - pr["life"] + 0.3) / 0.3, 0.0, 1.0))
 				if player.alive and _hazard_t <= 0.0 and box.intersects(player.hurtbox()):
 					var d := signf(pr["v"].x)
-					player.take_hit(1, Vector2(d * 6.0, 7.0), {"dir": d})
+					if player.dodging():
+						if not pr.has("dodged"):
+							pr["dodged"] = true
+							_perfect_dodge()
+					else:
+						player.take_hit(1, Vector2(d * 6.0, 7.0), {"dir": d})
 			"rock":
 				var gy: float = pr["ground"]
 				node.rotation.x += dt * 4.0
@@ -526,8 +553,13 @@ func _tick_projectiles(dt: float) -> void:
 					Sfx.play("wood", -6.0, 1.3, 0.15)
 					shake(0.15)
 				if player.alive and _hazard_t <= 0.0 and box.intersects(player.hurtbox()):
-					player.take_hit(1, Vector2(signf(player.pos.x - p.x + 0.01) * 5.0, 6.0), {})
-					done = true
+					if player.dodging():
+						if not pr.has("dodged"):
+							pr["dodged"] = true
+							_perfect_dodge()
+					else:
+						player.take_hit(1, Vector2(signf(player.pos.x - p.x + 0.01) * 5.0, 6.0), {})
+						done = true
 		if done:
 			node.queue_free()
 			if pr.has("disc"):
@@ -572,6 +604,7 @@ func _tick_arenas(dt: float) -> void:
 					Sfx.play("gong", -2.0)
 					Sfx.play("wood", -4.0, 0.8)
 					shake(0.3)
+					cinema.punch(0.25)
 					hud.message("Kapılar kapandı!", 1.6)
 			"active":
 				var alive := 0
@@ -661,9 +694,11 @@ func _tick_boss(dt: float) -> void:
 				Sfx.play("roar", -2.0, 1.0)
 				Sfx.music("boss", 1.5)
 				boss.start_intro()
+				cinema.boss_intro(boss)
 				hud.banner("", String(bd["title"]), String(bd["subtitle"]))
 			if boss.ai == "chase":
 				boss_state = "fight"
+				cinema.release()
 		"fight":
 			pass
 		"dead":
@@ -687,6 +722,7 @@ func boss_phase2(e) -> void:
 	Sfx.play("gong", -4.0, 0.7)
 	hud.message("Tao öfkelendi!", 1.8)
 	_clear_projectiles(1)
+	cinema.boss_rage(e)
 
 
 func _reset_boss() -> void:
@@ -715,16 +751,39 @@ func on_enemy_died(e) -> void:
 		boss_state = "dead"
 		_boss_timer = 0.0
 		_clear_projectiles(1)
-		hitstop(0.25)
+		hitstop(0.12)
 		shake(1.0)
 		Sfx.play("gong", 0.0, 0.6)
-		_slowmo(0.25, 1.4)
+		cinema.boss_death(e, player)
 
 
-func _slowmo(scale: float, dur: float) -> void:
-	Engine.time_scale = scale
-	var t := get_tree().create_timer(dur, true, false, true)
-	t.timeout.connect(func() -> void: Engine.time_scale = 1.0)
+## Whether this enemy was the last one standing in the final wave of an arena.
+func _last_of_fight(e) -> bool:
+	for ar in arenas:
+		if ar["state"] != "active" or not (ar["alive"] as Array).has(e):
+			continue
+		if int(ar["wave"]) < (ar["def"]["waves"] as Array).size():
+			return false
+		for o in ar["alive"]:
+			if o != e and is_instance_valid(o) and o.alive:
+				return false
+		return true
+	return false
+
+
+func enemy_near(p: Vector2, r: float) -> bool:
+	for e in enemies:
+		if e.alive and e.ai != "spawn" and e.pos.distance_to(p) < r:
+			return true
+	return false
+
+
+func _perfect_dodge() -> void:
+	if cinema.dodge_cam(player):
+		player.chi = mini(player.CHI_MAX, player.chi + 2)
+		var c: Vector2 = player.center()
+		fx.ring(Vector3(c.x, c.y, 0.3), Color(0.55, 0.8, 1.0), 2.6)
+		fx.burst(Vector3(c.x, c.y, 0.3), Color(0.6, 0.85, 1.0), 14, 3.0)
 
 
 func on_player_hurt(info: Dictionary) -> void:
@@ -741,7 +800,7 @@ func on_player_died() -> void:
 	deaths += 1
 	_dead_t = 0.0
 	Sfx.music("", 1.0)
-	_slowmo(0.35, 1.0)
+	cinema.death_cam(player)
 	var c: Vector2 = player.center()
 	fx.ink_death(Vector3(c.x, c.y, 0), 1.2, Color(0.85, 0.08, 0.08))
 
@@ -780,6 +839,7 @@ func _hazard_respawn() -> void:
 
 
 func _respawn_after_death() -> void:
+	cinema.stop()
 	_reset_arenas()
 	_reset_boss()
 	_clear_projectiles()
@@ -925,6 +985,8 @@ func toggle_pause() -> void:
 		return
 	var p := not get_tree().paused
 	get_tree().paused = p
+	if p:
+		AudioServer.playback_speed_scale = 1.0
 	_pause_cd = 0.25
 	_pause_layer.visible = p
 	hud.visible = not p

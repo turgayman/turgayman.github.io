@@ -5,7 +5,8 @@ extends Node3D
 ## ribbon), straw hat, shield, iron gauntlets, prayer beads.
 
 const BLEND_KEYS := ["lean", "head", "ua_f", "la_f", "ua_b", "la_b", "th_f", "sh_f", "th_b", "sh_b",
-	"ft_f", "ft_b", "hip_y", "hip_x", "twist", "spin"]
+	"ft_f", "ft_b", "hip_y", "hip_x", "twist", "spin", "roll"]
+const WRAP_KEYS := ["spin", "roll"]  # full turns: blend the short way round
 
 const SCARF_N := 12
 const SCARF_SEG := 0.11
@@ -52,6 +53,7 @@ var _scarf_mesh: ImmediateMesh
 var _scarf_inst: MeshInstance3D
 var _scarf_anchor: Node3D
 var _wind_t := 0.0
+var _ghost_list: Array = []
 var wind := 0.0
 
 
@@ -101,7 +103,7 @@ func _mat(c: Color, rough: float, metal: float) -> StandardMaterial3D:
 static func pose_default() -> Dictionary:
 	return {"lean": 4.0, "head": 0.0, "ua_f": 10.0, "la_f": 20.0, "ua_b": -8.0, "la_b": 20.0,
 		"th_f": 8.0, "sh_f": -10.0, "th_b": -6.0, "sh_b": -8.0, "ft_f": 90.0, "ft_b": 90.0,
-		"hip_y": 0.0, "hip_x": 0.0, "twist": 0.0, "spin": 0.0}
+		"hip_y": 0.0, "hip_x": 0.0, "twist": 0.0, "spin": 0.0, "roll": 0.0}
 
 
 # ---------------------------------------------------------------- construction
@@ -346,7 +348,10 @@ func tick(dt: float) -> void:
 	for key in BLEND_KEYS:
 		var a: float = cur.get(key, 0.0)
 		var b: float = target.get(key, 90.0 if key.begins_with("ft") else 0.0)
-		cur[key] = lerpf(a, b, k)
+		if key in WRAP_KEYS:
+			cur[key] = wrapf(a + wrapf(b - a, -180.0, 180.0) * k, -180.0, 180.0)
+		else:
+			cur[key] = lerpf(a, b, k)
 	# turn around Y through the depth
 	var want := 0.0 if facing > 0.0 else PI
 	_turn = lerp_angle(_turn, want, 1.0 - exp(-dt * 16.0))
@@ -371,7 +376,7 @@ func tick(dt: float) -> void:
 func _apply() -> void:
 	var s := size
 	_pivot.position = Vector3(float(cur["hip_x"]) * s, (0.95 + float(cur["hip_y"])) * s, 0)
-	_pivot.rotation.z = -deg_to_rad(float(cur["spin"]))
+	_pivot.rotation = Vector3(deg_to_rad(float(cur["roll"])), 0.0, -deg_to_rad(float(cur["spin"])))
 	_spine.rotation = Vector3(0, deg_to_rad(float(cur["twist"])), -deg_to_rad(float(cur["lean"])))
 	_head.rotation.z = -deg_to_rad(float(cur["head"]))
 	for key in ["ua_f", "la_f", "ua_b", "la_b", "th_f", "sh_f", "th_b", "sh_b"]:
@@ -444,6 +449,20 @@ func end_pos(key: String) -> Vector3:
 	if n == null:
 		return global_position
 	return n.global_position
+
+
+## The body's meshes (not the scarf), for afterimages.
+func ghost_meshes() -> Array:
+	if _ghost_list.is_empty():
+		_collect(_pivot)
+	return _ghost_list
+
+
+func _collect(n: Node) -> void:
+	for c in n.get_children():
+		if c is MeshInstance3D and not ((c as MeshInstance3D).mesh is ImmediateMesh):
+			_ghost_list.append(c)
+		_collect(c)
 
 
 func head_pos() -> Vector3:

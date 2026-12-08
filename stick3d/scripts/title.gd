@@ -126,8 +126,10 @@ func _settings_items() -> Array:
 	var tm: String = Game.get_setting("touch", "auto")
 	var tname: String = {"auto": "OTOMATİK", "on": "AÇIK", "off": "KAPALI"}.get(tm, "OTOMATİK")
 	var sh: bool = Game.get_setting("shake", true)
+	var cn: bool = Game.get_setting("cinema", true)
 	return ["SES  %d%%" % int(round(sv * 100.0)), "MÜZİK  %d%%" % int(round(mv * 100.0)),
-		"DOKUNMATİK: " + tname, "SARSINTI: " + ("AÇIK" if sh else "KAPALI"), "GERİ"]
+		"DOKUNMATİK: " + tname, "SARSINTI: " + ("AÇIK" if sh else "KAPALI"),
+		"SİNEMATİK ANLAR: " + ("AÇIK" if cn else "KAPALI"), "GERİ"]
 
 
 func _build_settings() -> void:
@@ -180,6 +182,8 @@ func _on_setting(i: int) -> void:
 		3:
 			Game.set_setting("shake", not bool(Game.get_setting("shake", true)))
 		4:
+			Game.set_setting("cinema", not bool(Game.get_setting("cinema", true)))
+		5:
 			_close_settings()
 			return
 	_settings.set_items(_settings_items(), i)
