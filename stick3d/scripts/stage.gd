@@ -174,6 +174,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if _hitstop > 0.0:
 		_hitstop -= dt
+		for e in enemies:
+			e.hit_jitter(_hitstop > 0.0)
 		return
 	time += dt
 	_shrine_cd = maxf(0.0, _shrine_cd - dt)
@@ -350,6 +352,10 @@ func _player_hits(e, at: Vector2) -> void:
 		var heavy := bool(a.get("heavy", false)) or dmg >= 2
 		fx.hit(p3, player.facing, heavy)
 		Sfx.play("hit_heavy" if heavy else "hit", -2.0 if heavy else -4.0, 1.0, 0.12)
+		# layers: a body thud under every blow, a low boom under the heavy ones
+		Sfx.play("land", -9.0, 0.75, 0.15)
+		if heavy:
+			Sfx.play("boom", -13.0, 1.3, 0.1)
 		hitstop(float(a.get("stop", 0.05)) * (1.4 if e.is_boss() and heavy else 1.0))
 		shake(0.32 if heavy else 0.18)
 		player.on_hit_landed(e, info)

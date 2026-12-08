@@ -136,6 +136,30 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	AudioServer.playback_speed_scale = 1.0
+	if _lp != null and _lp_idx >= 0 and _lp_idx < AudioServer.get_bus_effect_count(0):
+		AudioServer.remove_bus_effect(0, _lp_idx)
+	_lp = null
+	_lp_idx = -1
+
+
+## Slow motion sounds underwater: a low-pass on the master bus follows how slow time is.
+var _lp: AudioEffectLowPassFilter = null
+var _lp_idx := -1
+
+
+func _muffle(k: float) -> void:
+	if _lp == null:
+		if k <= 0.001:
+			return
+		_lp = AudioEffectLowPassFilter.new()
+		_lp.resonance = 0.6
+		AudioServer.add_bus_effect(0, _lp)
+		_lp_idx = AudioServer.get_bus_effect_count(0) - 1
+	var on := k > 0.01
+	_lp.cutoff_hz = lerpf(20000.0, 700.0, pow(clampf(k, 0.0, 1.0), 0.6))
+	if _lp_idx >= 0 and _lp_idx < AudioServer.get_bus_effect_count(0):
+		AudioServer.set_bus_effect_enabled(0, _lp_idx, on)
+
 
 
 # ---------------------------------------------------------------- running moments
@@ -263,6 +287,7 @@ func _process(delta: float) -> void:
 	if not stage.finished:
 		Engine.time_scale = scale
 	AudioServer.playback_speed_scale = clampf(lerpf(1.0, sqrt(scale), 0.9), 0.55, 1.0)
+	_muffle(1.0 - scale)
 	# camera
 	if not _m.is_empty():
 		var tf := _target_focus()

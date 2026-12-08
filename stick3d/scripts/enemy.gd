@@ -17,6 +17,13 @@ var _swoop_dir := Vector2.ZERO
 var _leap_x := 0.0
 var _combo_left := 0
 var _hits_recent := 0.0
+var _hit_t := 9.0  # since the last blow taken
+var _hit_kind := ""  # high / gut / launch
+var _hit_alt := false
+var _down_t := -1.0  # time lying on the ground after a launch, -1 when standing
+var _air_t := 0.0
+const DOWN_T := 0.6
+const GETUP_T := 0.42
 var _rng := RandomNumberGenerator.new()
 var _bob := 0.0
 var _step := 0.0
@@ -230,6 +237,19 @@ func tick(dt: float) -> void:
 		return
 	if stun > 0.0:
 		stun -= dt
+		if _hit_kind == "launch":
+			if _down_t < 0.0:
+				_air_t += dt
+				stun = maxf(stun, 0.2)  # never stand up mid-air
+				if on_floor and _air_t > 0.08:
+					_down_t = 0.0
+					stun = DOWN_T + GETUP_T
+					stage.fx.dust(Vector3(pos.x, pos.y, 0), 10, 1.4)
+					stage.shake(0.25)
+					Sfx.play("land", -4.0, 0.8, 0.1)
+					Sfx.play("slam", -10.0, 1.1, 0.1)
+			else:
+				_down_t += dt
 		if not flies:
 			vel.y = maxf(vel.y - _gravity * dt, -20.0)
 			vel.x = move_toward(vel.x, 0.0, 10.0 * dt)
@@ -239,6 +259,8 @@ func tick(dt: float) -> void:
 			pos += vel * dt
 		if stun <= 0.0:
 			end_attack()
+			_hit_kind = ""
+			_down_t = -1.0
 			_go("chase")
 		_animate(dt)
 		return
@@ -613,12 +635,36 @@ func take_hit(dmg: int, kb: Vector2, info: Dictionary) -> bool:
 			stun = 0.32 if kind != "guard" else 0.2
 			ai = "hurt"
 		vel = kb / weight
+		# how the blow lands decides the reaction
+		var nm := String(info.get("atk", ""))
+		_hit_t = 0.0
+		_hit_alt = not _hit_alt
+		if _down_t >= 0.0:
+			_down_t = minf(_down_t, DOWN_T * 0.5)  # hit on the ground: stays down a moment longer
+			stun = maxf(stun, DOWN_T + GETUP_T - _down_t)
+			vel = Vector2(kb.x * 0.3, 0.0) / weight
+		elif interrupt and not flies and kind != "guard" and (kb.y > 6.0 or (bool(info.get("heavy", false)) and hp <= 1)):
+			_hit_kind = "launch"
+			_air_t = 0.0
+			vel = Vector2(kb.x * 0.8, maxf(kb.y, 7.5)) / weight
+			stun = 0.6
+		elif nm in ["kick", "palm", "cross"] and _hit_alt:
+			_hit_kind = "gut"
+		else:
+			_hit_kind = "high"
 		if flies:
 			vel *= 0.8
 	if hp <= 0:
 		hp = 0
 		die(info)
 	return true
+
+
+## During hitstop the struck body trembles in place.
+func hit_jitter(on: bool) -> void:
+	if rig == null:
+		return
+	rig.position.x = randf_range(-0.06, 0.06) if on and _hit_t < 0.05 else 0.0
 
 
 func die(info: Dictionary) -> void:
@@ -646,9 +692,14 @@ func _animate(dt: float) -> void:
 		return
 	var p: Dictionary
 	var rate := 16.0
+	_hit_t += dt
 	if not alive:
-		p = Poses.dead()
-		rate = 9.0
+		if not on_floor and dead_t < 1.2:
+			p = Poses.tumble(dead_t)
+			rate = 30.0
+		else:
+			p = Poses.dead()
+			rate = 12.0
 		# sink and fade out after a moment
 		if dead_t > 0.9 and kind != "tao":
 			rig.position.y = -(dead_t - 0.9) * 0.6
@@ -656,6 +707,22 @@ func _animate(dt: float) -> void:
 		p = Poses.land(1.0 - spawn_t / 0.7)
 		rate = 20.0
 		rig.scale = Vector3.ONE * clampf(spawn_t / 0.35, 0.05, 1.0)
+	elif stun > 0.0 and _hit_kind == "launch":
+		if _down_t < 0.0:
+			p = Poses.tumble(_air_t)
+			rate = 30.0
+		elif _down_t < DOWN_T:
+			p = Poses.down(_down_t)
+			rate = 22.0
+		else:
+			p = Poses.getup((_down_t - DOWN_T) / GETUP_T)
+			rate = 26.0
+	elif stun > 0.0 and _hit_kind == "gut":
+		p = Poses.hurt_gut()
+		rate = 40.0
+	elif stun > 0.0 and _hit_kind == "high":
+		p = Poses.hurt_high(_hit_alt)
+		rate = 45.0
 	elif stun > 0.0 or ai == "hurt" or ai == "dazed":
 		p = Poses.hurt()
 		rate = 28.0
@@ -664,11 +731,15 @@ func _animate(dt: float) -> void:
 		match kind:
 			"bandit":
 				if ai == "wind":
-					p = Poses.lunge_wind()
-					rate = 20.0
+					# the wind-up builds: sinking into the stance, trembling with intent
+					var k := Poses._ease(clampf(ai_t / 0.4, 0.0, 1.0))
+					p = Poses.mix(Poses.brawl_idle(anim_t), Poses.lunge_wind(), k)
+					p["lean"] += sin(anim_t * 55.0) * 1.8 * k
+					p["hip_y"] -= 0.04 * k
+					rate = 24.0
 				elif ai == "strike":
-					p = Poses.lunge()
-					rate = 50.0 if atk_phase() == "active" else 10.0
+					p = _strike_pose(Poses.lunge(), Poses.brawl_idle(anim_t))
+					rate = 55.0 if atk_phase() == "active" else 24.0
 				else:
 					p = _walk_or_idle(dt)
 			"guard":
@@ -676,8 +747,8 @@ func _animate(dt: float) -> void:
 					p = Poses.shield_raise() if move_plan == "slam" else Poses.lunge_wind()
 					rate = 14.0
 				elif ai == "strike":
-					p = Poses.shield_slam() if move_plan == "slam" else Poses.lunge()
-					rate = 45.0 if atk_phase() == "active" else 8.0
+					p = _strike_pose(Poses.shield_slam() if move_plan == "slam" else Poses.lunge(), Poses.shield_idle(anim_t))
+					rate = 45.0 if atk_phase() == "active" else 22.0
 				else:
 					p = Poses.shield_idle(anim_t) if absf(vel.x) < 0.4 else _walk_or_idle(dt)
 					if absf(vel.x) >= 0.4:
@@ -686,21 +757,37 @@ func _animate(dt: float) -> void:
 			"tao":
 				p = _tao_pose(dt)
 				rate = 20.0
+	# the blow squashes the body for an instant, then it springs back
+	if _hit_t < 0.3 and alive:
+		p = p.duplicate()
+		p["sq"] = -0.16 * exp(-_hit_t * 14.0)
 	rig.set_pose(p, rate)
 	sync_visual(dt)
+
+
+## A strike that snaps out a little past its pose, then eases back to the guard.
+func _strike_pose(hit: Dictionary, guard: Dictionary) -> Dictionary:
+	var ph := atk_phase()
+	var st_t: float = atk.get("start", 0.1)
+	var ac_t: float = atk.get("active", 0.1)
+	var rc_t: float = atk.get("recover", 0.2)
+	if ph == "active":
+		var d := hit.duplicate()
+		var over := sin(clampf((atk_t - st_t) / ac_t, 0.0, 1.0) * PI)
+		d["lean"] += 6.0 * over
+		d["sq"] = 0.06 * over
+		return d
+	if ph == "recover":
+		var k := clampf((atk_t - st_t - ac_t) / rc_t, 0.0, 1.0)
+		return Poses.mix(hit, guard, Poses._ease(clampf((k - 0.3) / 0.7, 0.0, 1.0)) * 0.9)
+	return hit
 
 
 func _walk_or_idle(dt: float) -> Dictionary:
 	var spd := absf(vel.x)
 	if spd > 0.4:
 		_step += dt * (5.0 + spd * 1.2)
-		var r := Poses.run(_step, clampf(spd / 7.0, 0.2, 0.7))
-		r["ua_f"] = 40.0
-		r["la_f"] = 95.0
-		r["ua_b"] = 20.0
-		r["la_b"] = 105.0
-		r["lean"] = 14.0
-		return r
+		return Poses.stalk(_step, clampf(spd / 7.0, 0.25, 0.7))
 	return Poses.brawl_idle(anim_t)
 
 

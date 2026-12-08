@@ -193,6 +193,43 @@ static func hurt() -> Dictionary:
 		"th_f": 25.0, "sh_f": -35.0, "th_b": -18.0, "sh_b": -25.0, "hip_y": -0.05, "twist": 20.0})
 
 
+## Struck in the face: the head snaps back, the body twists away. alt mirrors the twist.
+static func hurt_high(alt: bool) -> Dictionary:
+	var sg := -1.0 if alt else 1.0
+	return P({"lean": -30.0, "head": -38.0, "ua_f": -30.0 + sg * 25.0, "la_f": 60.0, "ua_b": -85.0 - sg * 20.0, "la_b": 30.0,
+		"th_f": 30.0, "sh_f": -42.0, "th_b": -22.0, "sh_b": -30.0, "hip_y": -0.06, "hip_x": -0.06, "twist": 32.0 * sg})
+
+
+## Struck in the stomach: folded over, arms pulled in.
+static func hurt_gut() -> Dictionary:
+	return P({"lean": 52.0, "head": 20.0, "ua_f": 35.0, "la_f": 125.0, "ua_b": 20.0, "la_b": 120.0,
+		"th_f": 40.0, "sh_f": -70.0, "th_b": -15.0, "sh_b": -55.0, "hip_y": -0.16, "hip_x": -0.12, "twist": -8.0})
+
+
+## Flying backwards head over heels; t is the time in the air.
+static func tumble(t: float) -> Dictionary:
+	var d := P({"lean": -20.0, "head": -30.0, "ua_f": 140.0, "la_f": 40.0, "ua_b": -130.0, "la_b": 40.0,
+		"th_f": 70.0, "sh_f": -90.0, "th_b": 20.0, "sh_b": -70.0, "hip_y": 0.0})
+	d["spin"] = -minf(t * 520.0, 300.0)
+	return d
+
+
+## Knocked flat on the back, knees up.
+static func down(t: float) -> Dictionary:
+	var b := sin(t * 5.0) * 3.0
+	return P({"lean": 0.0, "head": 12.0 + b, "ua_f": 150.0, "la_f": 30.0, "ua_b": -140.0, "la_b": 45.0,
+		"th_f": 55.0, "sh_f": -95.0, "th_b": 25.0, "sh_b": -60.0, "hip_y": -0.78, "spin": -90.0})
+
+
+## Getting back up from the ground: roll onto a knee and spring up (k 0..1).
+static func getup(k: float) -> Dictionary:
+	var kneel := P({"lean": 35.0, "head": -10.0, "ua_f": 30.0, "la_f": 70.0, "ua_b": -40.0, "la_b": 50.0,
+		"th_f": 85.0, "sh_f": -120.0, "th_b": -15.0, "sh_b": -120.0, "hip_y": -0.45, "spin": -10.0})
+	if k < 0.5:
+		return mix(down(0.0), kneel, _ease(k / 0.5))
+	return mix(kneel, idle(0.0), _ease((k - 0.5) / 0.5))
+
+
 static func dead() -> Dictionary:
 	return P({"lean": -8.0, "head": -30.0, "ua_f": 150.0, "la_f": 20.0, "ua_b": -150.0, "la_b": 30.0,
 		"th_f": 20.0, "sh_f": -20.0, "th_b": -10.0, "sh_b": -40.0, "hip_y": -0.78, "spin": -90.0})
@@ -265,9 +302,29 @@ static func palm() -> Dictionary:
 # ---------------------------------------------------------------- enemies
 
 static func brawl_idle(t: float) -> Dictionary:
-	var b := sin(t * 3.0)
-	return P({"lean": 12.0, "head": -8.0, "ua_f": 45.0, "la_f": 95.0 + b * 5.0, "ua_b": 25.0, "la_b": 110.0,
-		"th_f": 24.0, "sh_f": -30.0, "th_b": -22.0, "sh_b": -14.0, "hip_y": -0.1 + b * 0.015, "twist": -10.0})
+	# a street brawler bouncing on the balls of the feet, shoulders rolling, a feint now and then
+	var bounce := absf(sin(t * 4.4))
+	var roll := sin(t * 2.2)
+	var feint := maxf(0.0, sin(t * 0.9) - 0.85) * 6.0
+	return P({"lean": 14.0 + roll * 3.0, "head": -10.0 + bounce * 3.0,
+		"ua_f": 50.0 + roll * 6.0 + feint * 25.0, "la_f": 92.0 - feint * 50.0, "ua_b": 26.0 - roll * 5.0, "la_b": 112.0,
+		"th_f": 28.0 + bounce * 6.0, "sh_f": -38.0 - bounce * 10.0, "th_b": -22.0 + bounce * 4.0, "sh_b": -16.0 - bounce * 8.0,
+		"hip_y": -0.12 + bounce * 0.035, "twist": -12.0 + roll * 8.0})
+
+
+## A slow, low stalk towards the target with the guard up.
+static func stalk(ph: float, amt: float) -> Dictionary:
+	var d := run(ph, amt)
+	var s := sin(ph)
+	d["lean"] = 16.0
+	d["head"] = -12.0
+	d["ua_f"] = 48.0 + s * 6.0
+	d["la_f"] = 96.0
+	d["ua_b"] = 24.0 - s * 6.0
+	d["la_b"] = 112.0
+	d["hip_y"] = float(d["hip_y"]) - 0.05
+	d["twist"] = -10.0 + s * 8.0
+	return d
 
 
 static func lunge_wind() -> Dictionary:

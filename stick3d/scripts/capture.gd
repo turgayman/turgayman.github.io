@@ -16,6 +16,9 @@ func _ready() -> void:
 		if a == "--only=cinema":
 			_cinema_tour.call_deferred()
 			return
+		if a == "--only=fight":
+			_fight_tour.call_deferred()
+			return
 		if a == "--only=look":
 			_look_tour.call_deferred()
 			return
@@ -333,6 +336,49 @@ func _hold_up_attack() -> void:
 
 
 # ---------------------------------------------------------------- cinematic moments
+
+## Combos on a bandit: hit reactions, a launch, the knockdown and getting up.
+func _fight_tour() -> void:
+	_cine_stage()
+	st.auto_play = false
+	st.cinema.enabled = false
+	await _wait(3.2)
+	var b = _near_enemy()
+	if b == null:
+		get_tree().quit()
+		return
+	b.hp = 99
+	st.player.max_hp = 99
+	st.player.hp = 99
+	st.player.invuln = 0.0
+	_tp(b.pos.x - 1.2, b.pos.y)
+	st.player.facing = 1.0
+	await _wait(0.2)
+	for i in 3:
+		await _tap("attack")
+		await _wait(0.12)
+		await _shot("fight_combo_%d" % i)
+		await _wait(0.1)
+	await _wait(0.6)
+	_tp(b.pos.x - 1.0, b.pos.y)
+	st.player.facing = signf(b.pos.x - st.player.pos.x)
+	b.end_attack()
+	b._go("idle")
+	b.cd = 3.0
+	b.take_hit(1, Vector2(1.5 * st.player.facing, 9.0), {"atk": "up", "dir": st.player.facing})
+	for i in 6:
+		await _wait(0.15)
+		await _shot("fight_launch_%d" % i)
+	await _wait(1.0)
+	b.hp = 1
+	_tp(b.pos.x - 1.2 * st.player.facing, b.pos.y)
+	await _tap("attack")
+	for i in 4:
+		await _wait(0.15)
+		await _shot("fight_kill_%d" % i)
+	await _wait(1.0)
+	get_tree().quit()
+
 
 ## A few places of stage I, for judging the look quickly.
 func _look_tour() -> void:

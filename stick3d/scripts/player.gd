@@ -565,7 +565,27 @@ func _animate(dt: float) -> void:
 	elif attacking():
 		var ph := atk_phase()
 		p = _attack_pose(atk_name, ph)
-		rate = 42.0 if ph == "start" else (70.0 if ph == "active" else 12.0)
+		var st_t: float = atk.get("start", 0.1)
+		var ac_t: float = atk.get("active", 0.1)
+		var rc_t: float = atk.get("recover", 0.2)
+		if ph == "start":
+			rate = 42.0
+		elif ph == "active":
+			# snap through the strike and a touch past it, stretched
+			var k := clampf((atk_t - st_t) / ac_t, 0.0, 1.0)
+			p = p.duplicate()
+			var over := sin(k * PI)
+			p["lean"] += 6.0 * over
+			p["twist"] += 10.0 * over * (1.0 if float(p.get("twist", 0.0)) >= 0.0 else -1.0)
+			p["sq"] = 0.07 * over
+			rate = 75.0
+		else:
+			# follow-through: hold the line for a beat, then settle back into the guard
+			var k2 := clampf((atk_t - st_t - ac_t) / rc_t, 0.0, 1.0)
+			var back := Poses._ease(clampf((k2 - 0.25) / 0.75, 0.0, 1.0))
+			var guard: Dictionary = Poses.idle(anim_t) if on_floor else Poses.air(vel.y, 0.0, _air_t)
+			p = Poses.mix(p, guard, back * 0.85)
+			rate = 30.0
 	elif not on_floor:
 		if sliding:
 			p = Poses.wall()
