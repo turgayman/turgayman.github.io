@@ -16,6 +16,9 @@ func _ready() -> void:
 		if a == "--only=cinema":
 			_cinema_tour.call_deferred()
 			return
+		if a == "--only=title":
+			_title_tour.call_deferred()
+			return
 		if a == "--only=fight":
 			_fight_tour.call_deferred()
 			return
@@ -336,6 +339,22 @@ func _hold_up_attack() -> void:
 
 
 # ---------------------------------------------------------------- cinematic moments
+
+func _title_tour() -> void:
+	var t = TitleScript.new()
+	Game.main.set_screen_now(t)
+	await _wait(0.6)
+	await _shot("title_reveal")
+	await _wait(2.6)
+	await _shot("title")
+	await _wait(4.0)
+	await _shot("title_kata")
+	t._on_menu(0)
+	await _wait(0.35)
+	await _shot("title_start")
+	await _wait(1.0)
+	get_tree().quit()
+
 
 ## Combos on a bandit: hit reactions, a launch, the knockdown and getting up.
 func _fight_tour() -> void:

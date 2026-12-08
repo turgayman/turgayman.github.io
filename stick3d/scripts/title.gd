@@ -17,26 +17,56 @@ var _settings
 var _ui: CanvasLayer
 var _title_root: Control
 var _set_root: Control
+var _scenery
+var _sky_mat: ShaderMaterial
+var _start_t := -1.0
+var _kata_t := 0.0
+var _flash: ColorRect
 
+const CAM_FROM := Vector3(-1.6, 0.9, 7.6)
+const HERO_X := 0.55
+
+
+## A few dark stalks at the edges of the frame, close to the camera, swaying.
+func _frame_bamboo(sc) -> void:
+	var mat: ShaderMaterial = sc._bamboo_mat(Color(0.05, 0.08, 0.07), true, 0.35)
+	var stalk := CylinderMesh.new()
+	stalk.top_radius = 1.0
+	stalk.bottom_radius = 1.0
+	stalk.height = 1.0
+	stalk.rings = 8
+	for p in [[-6.6, 1.5, 0.16], [-5.6, 0.6, 0.12], [-7.4, -0.4, 0.2], [5.2, 1.0, 0.15], [6.4, -1.0, 0.2]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = stalk
+		mi.material_override = mat
+		mi.scale = Vector3(p[2], 22.0, p[2])
+		mi.position = Vector3(p[0], 8.0, p[1])
+		mi.rotation.z = randf_range(-0.05, 0.05)
+		add_child(mi)
 
 func _ready() -> void:
 	var w = WorldScript.new()
 	w.add_solid(-60.0, -30.0, 1.2, 0.0)
-	w.add_solid(-60.0, 0.0, -2.5, 0.8)
 	var base: Dictionary = StageData.STAGES[0]
 	var d := {"name": "title", "theme": base["theme"].duplicate(), "cam_min_x": -20.0, "cam_max_x": 40.0,
 		"shrines": [], "exit": []}
-	d["theme"]["moon_pos"] = Vector2(0.62, 0.62)
+	# an open vista: no forest wall behind the hero, just mist, far ridges and a huge moon
+	d["theme"]["deco"] = "vista"
+	d["theme"]["moon_r"] = 6.0
+	d["theme"]["ridge_y"] = -16.0  # low ridges so the hero stands against the moon
+	d["theme"]["fog_density"] = 0.008
 	var sc = SceneryScript.new()
 	add_child(sc)
 	sc.build(d, w)
+	_scenery = sc
 	cam = Camera3D.new()
 	cam.fov = 40.0
 	add_child(cam)
-	cam.position = Vector3(-2.2, 2.0, 9.0)
-	cam.rotation_degrees = Vector3(-3.0, 0, 0)
+	cam.position = CAM_FROM
+	cam.rotation_degrees = Vector3(6.0, 0, 0)  # a low camera looking up at the hero
 	cam.current = true
 	sc.make_sky(cam)
+	_frame_bamboo(sc)
 	var amb := Node3D.new()
 	cam.add_child(amb)
 	amb.position = Vector3(0, -1.0, -10.0)
@@ -45,7 +75,7 @@ func _ready() -> void:
 	add_child(hero)
 	hero.setup({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": Color(0.93, 0.91, 0.86),
 		"accent": Color(0.8, 0.06, 0.09), "scarf": true})
-	hero.position = Vector3(0.55, 0.0, 0.0)
+	hero.position = Vector3(HERO_X, 0.0, 0.0)
 	hero.face(1.0, true)
 	hero.snap_pose(Poses.idle(0.0))
 	hero.reset_scarf()
@@ -66,23 +96,111 @@ func _ready() -> void:
 	_menu.chosen.connect(_on_menu)
 	_ui.add_child(_menu)
 	_build_settings()
+	_menu.modulate.a = 0.0
+	_flash = ColorRect.new()
+	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.color = Color(1, 1, 1, 0)
+	_ui.add_child(_flash)
+	for c in cam.get_children():
+		if c is MeshInstance3D and c.material_override is ShaderMaterial:
+			_sky_mat = c.material_override
 	Sfx.music("title")
 	Sfx.ambience("ambient_night")
 
 
 func _process(dt: float) -> void:
 	_t += dt
-	hero.set_pose(Poses.idle(_t), 6.0)
+	# the hero breathes in the wind, and now and then runs a slow kata
+	_kata_t += dt
+	var p := Poses.idle(_t)
+	var rate := 6.0
+	var kk := _kata_t - 6.0
+	if kk > 0.0:
+		if kk < 0.5:
+			p = Poses.jab_wind()
+		elif kk < 0.9:
+			p = Poses.jab()
+			rate = 14.0
+		elif kk < 1.4:
+			p = Poses.cross()
+			rate = 12.0
+		elif kk > 2.6:
+			_kata_t = 0.0
+	if _start_t >= 0.0:
+		p = Poses.jab_wind()
+	hero.set_pose(p, rate)
 	hero.tick(dt)
-	cam.position.x = -2.2 + sin(_t * 0.15) * 0.25
-	cam.position.y = 2.0 + sin(_t * 0.21) * 0.12
+	# a slow push in, then idle drift
+	var push := 1.0 - exp(-_t * 0.35)
+	cam.position = CAM_FROM.lerp(Vector3(-1.1, 1.0, 6.6), push) + Vector3(sin(_t * 0.15) * 0.18, sin(_t * 0.21) * 0.08, 0)
+	if _start_t >= 0.0:
+		# BAŞLA: the camera rushes the hero, a flash, then the stage
+		_start_t += dt
+		var k := Poses._ease(clampf(_start_t / 0.7, 0.0, 1.0))
+		cam.position = cam.position.lerp(Vector3(HERO_X - 0.2, 1.5, 2.2), k)
+		cam.fov = lerpf(40.0, 30.0, k)
+		_flash.color.a = clampf((_start_t - 0.45) / 0.25, 0.0, 1.0) * 0.8
+	_place_moon()
+	_menu.modulate.a = clampf((_t - 1.6) / 0.6, 0.0, 1.0) * (1.0 if _start_t < 0.0 else maxf(0.0, 1.0 - _start_t * 4.0))
 	_title_root.queue_redraw()
+
+
+## Keeps the moon right behind the hero's head, wherever the camera drifts.
+func _place_moon() -> void:
+	if _sky_mat == null:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var sp := cam.unproject_position(Vector3(HERO_X + 0.25, 1.45, 0.0)) / vs
+	var hh := 2.0 * 190.0 * tan(deg_to_rad(cam.fov * 0.5))
+	var ww := hh * vs.x / vs.y
+	var uvx := 0.5 + (sp.x - 0.5) * ww / 380.0
+	var uvy := 0.5 + ((0.5 - sp.y) * hh - 6.0) / 150.0
+	_sky_mat.set_shader_parameter("moon_pos", Vector2(uvx, uvy))
+
+
+## An ink brush swash: thick where the brush lands, dry and broken where it lifts off.
+func _brush(from: Vector2, length: float, thick: float, reveal: float, col: Color, streaks: bool = true) -> void:
+	var n := 40
+	var top := PackedVector2Array()
+	var bot := PackedVector2Array()
+	for i in n + 1:
+		var u := float(i) / float(n) * reveal
+		var x := from.x + u * length
+		var prof := sin(minf(u * 6.0, 1.0) * PI * 0.5) * (1.0 - pow(u, 3.0) * 0.75)
+		var wob := sin(u * 23.0) * 0.06 + sin(u * 51.0 + 1.0) * 0.04
+		top.append(Vector2(x, from.y - thick * 0.5 * prof * (1.0 + wob) + u * thick * 0.25))
+		bot.append(Vector2(x, from.y + thick * 0.5 * prof * (1.0 - wob) + u * thick * 0.18))
+	var poly := top.duplicate()
+	bot.reverse()
+	poly.append_array(bot)
+	_title_root.draw_colored_polygon(poly, col)
+	# dry bristle streaks trailing off the end
+	for j in (7 if streaks else 0):
+		var yy := from.y + (float(j) / 6.0 - 0.5) * thick * 0.7
+		var start := length * (0.62 + 0.05 * float((j * 3) % 5))
+		var endx := length * (0.9 + 0.04 * float((j * 7) % 4))
+		var e := minf(endx, length * reveal)
+		if e > start:
+			_title_root.draw_line(Vector2(from.x + start, yy + start / length * thick * 0.22), Vector2(from.x + e, yy + e / length * thick * 0.24),
+				Color(col.r, col.g, col.b, col.a * 0.9), maxf(1.5, thick * 0.022), true)
 
 
 func _draw_title() -> void:
 	var vs := _title_root.size
-	var c := Vector2(vs.x * 0.22, vs.y * 0.24)
-	var a := clampf(_t / 1.2, 0.0, 1.0)
+	var c := Vector2(vs.x * 0.24, vs.y * 0.26)
+	var reveal := Poses._ease(clampf((_t - 0.3) / 0.7, 0.0, 1.0))
+	var fade := 1.0 if _start_t < 0.0 else maxf(0.0, 1.0 - _start_t * 3.0)
+	if reveal > 0.0 and fade > 0.0:
+		_brush(Vector2(c.x - vs.x * 0.2, c.y - 20.0), vs.x * 0.42, 150.0, reveal, Color(0.0, 0.0, 0.0, 0.72 * fade))
+		_brush(Vector2(c.x - vs.x * 0.16, c.y + 52.0), vs.x * 0.3, 16.0, Poses._ease(clampf((_t - 0.8) / 0.5, 0.0, 1.0)), Color(0.62, 0.05, 0.05, 0.9 * fade))
+		# a soft wash of ink behind the menu so it reads on the bright sky
+		var mr := Poses._ease(clampf((_t - 1.4) / 0.6, 0.0, 1.0))
+		if mr > 0.0:
+			_brush(Vector2(vs.x * 0.22 - 170.0, vs.y * 0.62), 340.0, 200.0, mr, Color(0.0, 0.0, 0.0, 0.36 * fade), false)
+	var a := clampf((_t - 0.7) / 0.8, 0.0, 1.0)
+	if _start_t >= 0.0:
+		a *= maxf(0.0, 1.0 - _start_t * 3.0)
 	var f: Font = Game.font_title
 	var big := "STICK KUNG FU"
 	var sz := f.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 64)
@@ -107,7 +225,12 @@ func _draw_title() -> void:
 func _on_menu(i: int) -> void:
 	match i:
 		0:
-			Game.main.start_stage(0)
+			if _start_t < 0.0:
+				_start_t = 0.0
+				_menu.enabled = false
+				Sfx.play("swing_heavy", -2.0, 0.8)
+				Sfx.play("gong", -8.0, 1.2)
+				get_tree().create_timer(0.55).timeout.connect(func(): Game.main.start_stage(0))
 		1:
 			_menu.visible = false
 			_menu.enabled = false

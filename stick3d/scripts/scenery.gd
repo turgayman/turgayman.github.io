@@ -270,12 +270,13 @@ uniform vec4 low_col : source_color;
 uniform vec4 moon_col : source_color;
 uniform vec2 moon_pos = vec2(0.72, 0.72);
 uniform float aspect = 2.0;
+uniform float moon_r = 1.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void fragment() {
 	vec2 uv = vec2(UV.x, 1.0 - UV.y);
 	vec3 c = mix(low_col.rgb, mid_col.rgb, smoothstep(0.0, 0.45, uv.y));
 	c = mix(c, top_col.rgb, smoothstep(0.45, 1.0, uv.y));
-	vec2 d = (uv - moon_pos) * vec2(aspect, 1.0);
+	vec2 d = (uv - moon_pos) * vec2(aspect, 1.0) / moon_r;
 	float r = length(d);
 	float disc = 1.0 - smoothstep(0.047, 0.052, r);
 	float halo = exp(-r * 9.0) * 0.55 + exp(-r * 3.0) * 0.18;
@@ -297,6 +298,7 @@ void fragment() {
 	m.set_shader_parameter("low_col", _col("sky_low"))
 	m.set_shader_parameter("moon_col", _col("moon") * 1.6)
 	m.set_shader_parameter("moon_pos", theme.get("moon_pos", Vector2(0.72, 0.72)))
+	m.set_shader_parameter("moon_r", float(theme.get("moon_r", 1.0)))
 	var q := QuadMesh.new()
 	q.size = Vector2(380.0, 150.0)
 	var mi := MeshInstance3D.new()
@@ -344,9 +346,10 @@ func _ridge_mesh(z: float, base_y: float, amp: float, freq: float, col: Color, s
 
 
 func _mountains() -> void:
-	_ridge_mesh(-150.0, 2.0, 42.0, 0.008, _col("far").lerp(_col("sky_low"), 0.4), 1, 6.0)
-	_ridge_mesh(-105.0, -2.0, 28.0, 0.012, _col("far"), 2, 4.0)
-	_ridge_mesh(-70.0, -6.0, 18.0, 0.018, _col("far").lerp(_col("mid"), 0.5), 3, 3.0)
+	var dy := float(theme.get("ridge_y", 0.0))
+	_ridge_mesh(-150.0, 2.0 + dy, 42.0, 0.008, _col("far").lerp(_col("sky_low"), 0.4), 1, 6.0)
+	_ridge_mesh(-105.0, -2.0 + dy * 0.8, 28.0, 0.012, _col("far"), 2, 4.0)
+	_ridge_mesh(-70.0, -6.0 + dy * 0.6, 18.0, 0.018, _col("far").lerp(_col("mid"), 0.5), 3, 3.0)
 
 
 func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: float, hgt: float, mat: Material, leaf_mat: Material, shadow: bool) -> void:
@@ -874,6 +877,8 @@ func _rays() -> void:
 
 ## A dark forest floor behind the path, so the bamboo in the back stands on something.
 func _back_floor() -> void:
+	if String(theme.get("deco", "")) == "vista":
+		return
 	var p := PlaneMesh.new()
 	p.size = Vector2(_x1 - _x0 + 200.0, 80.0)
 	var m := _std(_col("mid") * 0.6, 1.0)
