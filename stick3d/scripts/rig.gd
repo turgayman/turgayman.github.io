@@ -69,8 +69,8 @@ func setup(opts: Dictionary) -> void:
 	style = String(opts.get("style", "hero"))
 	_mat_body = _mat(body_color, 0.55, 0.0)
 	_mat_body.rim_enabled = true
-	_mat_body.rim = 0.7
-	_mat_body.rim_tint = 0.2
+	_mat_body.rim = 1.0
+	_mat_body.rim_tint = 0.55
 	_mat_head = _mat(head_color, 0.45, 0.0)
 	_mat_head.rim_enabled = true
 	_mat_head.rim = 0.4

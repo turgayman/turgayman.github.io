@@ -16,6 +16,9 @@ func _ready() -> void:
 		if a == "--only=cinema":
 			_cinema_tour.call_deferred()
 			return
+		if a == "--only=look":
+			_look_tour.call_deferred()
+			return
 		if a == "--only=moves":
 			_moves_tour.call_deferred()
 			return
@@ -330,6 +333,20 @@ func _hold_up_attack() -> void:
 
 
 # ---------------------------------------------------------------- cinematic moments
+
+## A few places of stage I, for judging the look quickly.
+func _look_tour() -> void:
+	_cine_stage()
+	st.cinema.enabled = false
+	await _wait(3.2)
+	st.player.invuln = 999.0
+	await _shot("look_start")
+	for p in [[22.0, 0.0, "bamboo"], [43.0, 1.5, "ravine"], [72.0, 0.0, "arena"], [124.0, 4.0, "wall"], [160.0, 1.0, "boss_gate"]]:
+		_tp(p[0], p[1])
+		await _wait(1.0)
+		await _shot("look_" + String(p[2]))
+	get_tree().quit()
+
 
 ## Jumps, flips and leaps in play, for checking motion in the film.
 func _moves_tour() -> void:

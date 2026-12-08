@@ -14,7 +14,7 @@ const MenuScript = preload("res://scripts/ui_menu.gd")
 const StageData = preload("res://scripts/stage_data.gd")
 const CinemaScript = preload("res://scripts/cinema.gd")
 
-const CAM_DIST := 11.5
+const CAM_DIST := 10.0
 const CAM_FOV := 38.0
 const CAM_PITCH := 5.0
 
@@ -127,6 +127,7 @@ func _ready() -> void:
 	cinema = CinemaScript.new()
 	cinema.stage = self
 	add_child(cinema)
+	_add_film_overlay()
 	if auto_play and not cinema_test:
 		cinema.enabled = false
 	_build_pause()
@@ -755,6 +756,20 @@ func on_enemy_died(e) -> void:
 		shake(1.0)
 		Sfx.play("gong", 0.0, 0.6)
 		cinema.boss_death(e, player)
+
+
+## Film grain and a soft vignette over the 3D view, under the HUD.
+func _add_film_overlay() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	add_child(layer)
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/looks.gd").shader(load("res://scripts/looks.gd").FILM)
+	r.material = m
+	layer.add_child(r)
 
 
 ## Whether this enemy was the last one standing in the final wave of an arena.

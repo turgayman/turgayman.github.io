@@ -21,12 +21,17 @@ var _x1 := 260.0
 var _mat_rock: StandardMaterial3D
 var _mat_moss: StandardMaterial3D
 var _mat_grass: StandardMaterial3D
+var _grass_mat: ShaderMaterial
 var _mat_bamboo: StandardMaterial3D
 var _mat_wood: StandardMaterial3D
 var _mat_stone: StandardMaterial3D
 var _mat_thorn: StandardMaterial3D
 var _mat_red: StandardMaterial3D
 var _leaf_tex: ImageTexture
+var _mat_earth_proto: ShaderMaterial
+var _mat_boulder: ShaderMaterial
+
+const Looks = preload("res://scripts/looks.gd")
 
 
 func build(stage_data: Dictionary, w) -> void:
@@ -49,6 +54,8 @@ func build(stage_data: Dictionary, w) -> void:
 	_exit_gate()
 	_mist()
 	_back_floor()
+	_rays()
+	_lanterns()
 
 
 # ---------------------------------------------------------------- helpers
@@ -145,6 +152,25 @@ func _make_materials() -> void:
 	_mat_thorn.rim_enabled = true
 	_mat_red = _std(Color(0.55, 0.07, 0.06), 0.6)
 	_leaf_tex = _make_leaf_texture()
+	var gm := ShaderMaterial.new()
+	gm.shader = Looks.shader(Looks.GRASS)
+	gm.set_shader_parameter("root_col", _col("near") * 1.2)
+	gm.set_shader_parameter("tip_col", _col("grass").lerp(Color(0.62, 0.64, 0.4), 0.4) * 1.5)
+	_mat_grass = null
+	_grass_mat = gm
+	_mat_earth_proto = ShaderMaterial.new()
+	_mat_earth_proto.shader = Looks.shader(Looks.EARTH)
+	_mat_earth_proto.set_shader_parameter("top_col", _col("moss") * 0.9)
+	_mat_earth_proto.set_shader_parameter("top_col2", _col("rock").lerp(Color(0.2, 0.17, 0.12), 0.5) * 1.1)
+	_mat_earth_proto.set_shader_parameter("rock_col", _col("rock").lerp(Color(0.3, 0.27, 0.24), 0.4) * 1.6)
+	_mat_earth_proto.set_shader_parameter("deep_col", _col("near") * 0.8)
+	_mat_boulder = ShaderMaterial.new()
+	_mat_boulder.shader = Looks.shader(Looks.BOULDER)
+	_mat_boulder.set_shader_parameter("col", _col("rock").lerp(Color(0.32, 0.3, 0.27), 0.5) * 1.3)
+	_mat_boulder.set_shader_parameter("moss_col", _col("moss") * 1.4)
+	_boulder_mesh = SphereMesh.new()
+	_boulder_mesh.radial_segments = 12
+	_boulder_mesh.rings = 7
 
 
 func _make_leaf_texture() -> ImageTexture:
@@ -196,8 +222,18 @@ func _environment() -> void:
 	env.glow_hdr_threshold = 0.85
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.1
-	env.adjustment_saturation = 0.95
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 0.92
+	# a film grade by brightness: inky teal shadows, neutral mids, warm cream highlights
+	var g := Gradient.new()
+	g.set_color(0, Color(0.0, 0.008, 0.016))
+	g.set_color(1, Color(1.0, 0.96, 0.86))
+	g.add_point(0.22, Color(0.14, 0.19, 0.22))
+	g.add_point(0.6, Color(0.62, 0.62, 0.58))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	gt.width = 256
+	env.adjustment_color_correction = gt
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -313,8 +349,10 @@ func _mountains() -> void:
 	_ridge_mesh(-70.0, -6.0, 18.0, 0.018, _col("far").lerp(_col("mid"), 0.5), 3, 3.0)
 
 
-func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: float, hgt: float, mat: Material, leaves: bool, shadow: bool) -> void:
-	var stalk := _cyl(1.0, 1.0, 1.0, 8)
+func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: float, hgt: float, mat: Material, leaf_mat: Material, shadow: bool) -> void:
+	var leaves := leaf_mat != null
+	var stalk := _cyl(1.0, 1.0, 1.0, 10)
+	stalk.rings = 8  # so the sway bends the stalk instead of tilting it
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = stalk
@@ -362,16 +400,7 @@ func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: fl
 		lm.instance_count = leaf_xf.size()
 		for i in leaf_xf.size():
 			lm.set_instance_transform(i, leaf_xf[i])
-		var lmat := StandardMaterial3D.new()
-		lmat.albedo_texture = _leaf_tex
-		var base_col: Color = (mat as BaseMaterial3D).albedo_color
-		lmat.albedo_color = base_col.lerp(_col("grass"), 0.3)
-		lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		lmat.alpha_scissor_threshold = 0.5
-		lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if (mat as BaseMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
-			lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		lmat.roughness = 0.8
+		var lmat := leaf_mat
 		var lmi := MultiMeshInstance3D.new()
 		lmi.multimesh = lm
 		lmi.material_override = lmat
@@ -382,14 +411,36 @@ func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: fl
 func _forest_layers() -> void:
 	if String(theme.get("deco", "")) != "bamboo":
 		return
-	# far: flat silhouettes swallowed by fog
-	_bamboo_layer(-48.0, -36.0, 1.6, 0.16, 0.26, 34.0, _flat(_col("bamboo_far")), true, false)
-	_bamboo_layer(-30.0, -20.0, 1.5, 0.12, 0.2, 26.0, _flat(_col("bamboo_far").lerp(_col("bamboo"), 0.3)), true, false)
-	# mid: lit
-	var mid := _std(_col("bamboo") * 0.75, 0.6)
-	_bamboo_layer(-14.0, -8.0, 2.2, 0.09, 0.15, 18.0, mid, true, false)
-	# near: just behind the path, detailed and casting shadows
-	_bamboo_layer(-4.2, -2.4, 3.2, 0.08, 0.12, 14.0, _mat_bamboo, true, true)
+	# aerial perspective: each layer further back is paler and closer to the mist colour,
+	# so the dark fighters always stand out against a lighter world behind them
+	var far := _col("bamboo_far")
+	var mist := _col("mist")
+	var bam := _col("bamboo")
+	_bamboo_layer(-48.0, -36.0, 1.5, 0.16, 0.26, 34.0, _bamboo_mat(far.lerp(mist, 0.35), false, 0.12), _leaf_mat(far.lerp(mist, 0.3), false), false)
+	_bamboo_layer(-30.0, -20.0, 1.4, 0.12, 0.2, 26.0, _bamboo_mat(far.lerp(bam, 0.25).lerp(mist, 0.15), false, 0.18), _leaf_mat(far.lerp(bam, 0.3), false), false)
+	_bamboo_layer(-15.0, -9.0, 2.0, 0.09, 0.15, 18.0, _bamboo_mat(bam * 1.25, true, 0.25), _leaf_mat(bam * 1.1, true), false)
+	# near: just behind the path, detailed, swaying and casting shadows
+	_bamboo_layer(-4.6, -2.6, 3.4, 0.08, 0.12, 14.0, _bamboo_mat(bam * 1.2, true, 0.3), _leaf_mat(bam * 1.1, true), true)
+
+
+func _bamboo_mat(c: Color, lit: bool, sway: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Looks.shader(Looks.BAMBOO, lit)
+	m.set_shader_parameter("base_col", c * 0.8)
+	m.set_shader_parameter("tip_col", c.lerp(Color(0.75, 0.8, 0.5), 0.18) * 1.15)
+	m.set_shader_parameter("node_col", c * 0.45)
+	m.set_shader_parameter("sway", sway)
+	m.set_shader_parameter("rim_k", 0.45 if lit else 0.0)
+	return m
+
+
+func _leaf_mat(c: Color, lit: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Looks.shader(Looks.LEAVES, lit)
+	m.set_shader_parameter("leaf_tex", _leaf_tex)
+	m.set_shader_parameter("col", c)
+	m.set_shader_parameter("sway", 0.18 if lit else 0.1)
+	return m
 
 
 # ---------------------------------------------------------------- gameplay geometry
@@ -404,35 +455,41 @@ func _ground() -> void:
 		var hh := r.size.y
 		var depth := z_front - z_back
 		var center := Vector3(r.position.x + w * 0.5, r.position.y + hh * 0.5, (z_front + z_back) * 0.5)
-		_mesh(_box(Vector3(w, hh, depth)), _mat_rock, center)
-		# moss cap
 		var top := r.end.y
-		_mesh(_box(Vector3(w + 0.08, 0.16, depth + 0.08)), _mat_moss, Vector3(center.x, top - 0.06, center.z))
-		# chunky rocks along the front top edge to break the straight line
-		var n := int(w / 1.6)
+		var em: ShaderMaterial = _mat_earth_proto.duplicate()
+		em.set_shader_parameter("top_y", top)
+		var bm := _box(Vector3(w, hh, depth))
+		bm.subdivide_width = int(w / 2.0)
+		_mesh(bm, em, center)
+		# rounded boulders along the front edge break the straight line
+		var n := int(w / 2.2)
 		for i in n:
 			var cx := r.position.x + rng.randf_range(0.3, w - 0.3)
-			var sz := Vector3(rng.randf_range(0.4, 1.1), rng.randf_range(0.25, 0.6), rng.randf_range(0.4, 0.9))
-			var rot := Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.6, 0.6), rng.randf_range(-0.3, 0.3))
-			_mesh(_box(sz), _mat_rock, Vector3(cx, top - sz.y * 0.45, z_front - rng.randf_range(0.0, 0.25)), rot)
+			var rad := rng.randf_range(0.28, 0.7)
+			var sc := Vector3(rng.randf_range(1.0, 1.8), rng.randf_range(0.55, 0.9), rng.randf_range(0.8, 1.2)) * rad
+			_mesh(_boulder_mesh, _mat_boulder, Vector3(cx, top - sc.y * 0.5, z_front - rng.randf_range(-0.1, 0.3)),
+				Vector3(0, rng.randf_range(0, TAU), rng.randf_range(-0.2, 0.2)), sc)
 		_grass_strip(r.position.x, r.end.x, top, z_back, z_front)
+
+
+var _boulder_mesh: SphereMesh
 
 
 func _grass_strip(x0: float, x1: float, y: float, z_back: float, z_front: float) -> void:
 	var blade := PrismMesh.new()
-	blade.size = Vector3(0.08, 1.0, 0.02)
+	blade.size = Vector3(0.045, 1.0, 0.012)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = blade
 	var xs: Array[Transform3D] = []
-	var count := int((x1 - x0) * 9.0)
+	var count := int((x1 - x0) * 26.0)
 	for i in count:
 		var px := rng.randf_range(x0 + 0.05, x1 - 0.05)
 		var pz := rng.randf_range(maxf(z_back, -4.0), z_front)
 		# keep the walking lane mostly clear so feet read well
 		if absf(pz) < 0.5 and rng.randf() < 0.75:
 			continue
-		var hgt := rng.randf_range(0.18, 0.55)
+		var hgt := rng.randf_range(0.12, 0.5) * (1.6 if pz < -1.0 else 1.0)
 		var b := Basis().rotated(Vector3(0, 1, 0), rng.randf_range(0, PI)).rotated(Vector3(0, 0, 1), rng.randf_range(-0.35, 0.35))
 		b = b.scaled(Vector3(1, hgt, 1))
 		xs.append(Transform3D(b, Vector3(px, y + hgt * 0.5 - 0.02, pz)))
@@ -441,7 +498,7 @@ func _grass_strip(x0: float, x1: float, y: float, z_back: float, z_front: float)
 		mm.set_instance_transform(i, xs[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = _mat_grass
+	mmi.material_override = _grass_mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 
@@ -692,7 +749,8 @@ void fragment() {
 	ALPHA = clamp(n * 2.2 * v * density, 0.0, 1.0) * col.a;
 }
 """
-	var layers := [[-3.8, -1.0, 4.0, 0.55, 0.05], [-11.0, 0.0, 7.0, 0.7, 0.035], [-24.0, 2.0, 12.0, 0.85, 0.025]]
+	# a bright band of mist right behind the path makes the fighters read as silhouettes
+	var layers := [[-5.2, -0.6, 5.5, 0.85, 0.05], [-11.0, 0.0, 7.0, 0.75, 0.035], [-24.0, 2.0, 12.0, 0.85, 0.025]]
 	for l in layers:
 		var m := ShaderMaterial.new()
 		m.shader = sh
@@ -711,6 +769,107 @@ void fragment() {
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_mist_mats.append(m)
+
+
+## Paper lanterns hung along the path: warm spots of colour in the cold moonlit forest.
+func _lanterns() -> void:
+	if String(theme.get("deco", "")) != "bamboo":
+		return
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.75, 0.2, 0.08)
+	paper.emission_enabled = true
+	paper.emission = Color(1.0, 0.42, 0.12)
+	paper.emission_energy_multiplier = 2.2
+	paper.roughness = 0.9
+	var cap := _std(Color(0.05, 0.04, 0.04), 0.6)
+	var glow_sh := Shader.new()
+	glow_sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
+uniform vec4 col : source_color;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	float r = length(UV - 0.5) * 2.0;
+	float flick = 0.9 + 0.1 * sin(TIME * 7.0 + MODEL_MATRIX[3].x) * sin(TIME * 3.1);
+	ALBEDO = col.rgb * pow(max(0.0, 1.0 - r), 2.2) * flick;
+}
+"""
+	var glow := ShaderMaterial.new()
+	glow.shader = glow_sh
+	glow.set_shader_parameter("col", Color(1.0, 0.45, 0.15) * 0.55)
+	var body := SphereMesh.new()
+	body.radius = 0.5
+	body.height = 1.0
+	body.radial_segments = 14
+	body.rings = 8
+	var lid := _cyl(0.12, 0.14, 0.06, 10)
+	var cord := _cyl(0.008, 0.008, 1.0, 4)
+	var gq := QuadMesh.new()
+	gq.size = Vector2(2.4, 2.4)
+	var x := _x0 + 14.0
+	while x < _x1 - 14.0:
+		x += rng.randf_range(14.0, 26.0)
+		var gb: float = world.ground_below(x, 30.0)
+		if gb == -INF or gb < -2.0:
+			continue
+		var z := rng.randf_range(-3.4, -2.2)
+		var y := gb + rng.randf_range(2.6, 3.6)
+		var root := Node3D.new()
+		root.position = Vector3(x, y, z)
+		add_child(root)
+		var b := MeshInstance3D.new()
+		b.mesh = body
+		b.material_override = paper
+		b.scale = Vector3(0.32, 0.42, 0.32)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(b)
+		for yy in [0.22, -0.22]:
+			var l := MeshInstance3D.new()
+			l.mesh = lid
+			l.material_override = cap
+			l.position = Vector3(0, yy, 0)
+			root.add_child(l)
+		var c := MeshInstance3D.new()
+		c.mesh = cord
+		c.material_override = cap
+		c.scale = Vector3(1, 3.0, 1)
+		c.position = Vector3(0, 1.75, 0)
+		root.add_child(c)
+		var g := MeshInstance3D.new()
+		g.mesh = gq
+		g.material_override = glow
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(g)
+		# a soft warm pool of light on the ground and the stalks nearby
+		var om := OmniLight3D.new()
+		om.light_color = Color(1.0, 0.5, 0.2)
+		om.light_energy = 1.3
+		om.omni_range = 4.5
+		om.omni_attenuation = 1.6
+		root.add_child(om)
+
+
+## Shafts of moonlight slanting down through the stalks behind the path.
+func _rays() -> void:
+	if not theme.has("ray"):
+		return
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	var x := _x0 + 10.0
+	while x < _x1:
+		x += rng.randf_range(9.0, 18.0)
+		var m := ShaderMaterial.new()
+		m.shader = Looks.shader(Looks.RAY)
+		var c: Color = _col("ray")
+		c.a = rng.randf_range(0.5, 1.0)
+		m.set_shader_parameter("col", c)
+		m.set_shader_parameter("phase", rng.randf_range(0, 20.0))
+		var wdt := rng.randf_range(1.5, 4.5)
+		var z := rng.randf_range(-12.0, -5.5)
+		var mi := _mesh(q, m, Vector3(x, 7.0, z), Vector3(0, 0, deg_to_rad(rng.randf_range(24.0, 32.0))), Vector3(wdt, 26.0, 1), false)
+		mi.sorting_offset = -10.0
 
 
 ## A dark forest floor behind the path, so the bamboo in the back stands on something.
