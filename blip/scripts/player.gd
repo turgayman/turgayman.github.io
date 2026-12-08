@@ -6,8 +6,8 @@ extends Node2D
 const Cosmetics = preload("res://scripts/cosmetics.gd")
 const HW := 15.0  # half width of the hitbox
 const HH := 22.0  # half height
-const RUN := 610.0
-const ACC_GROUND := 6900.0
+const RUN := 540.0
+const ACC_GROUND := 6200.0
 const DEC_GROUND := 7600.0
 const ACC_AIR := 4300.0
 const DEC_AIR := 1500.0

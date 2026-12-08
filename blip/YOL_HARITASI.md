@@ -57,7 +57,7 @@ Boss kuralları (tatlı zorluk): ölünce boss'un kaybettiği can geri gelmez; b
 | 3.5 ✅ | **Haftalık etkinlik** (her hafta yeni hedef, 3 ödül basamağı) ve **Sezon Yolu** (4 haftalık sezon, 30 kademe ücretsiz ödül; Altın Bilet sırası Faz 4'te satışa açılacak) |
 | 3.7 ✅ | **32 ciddi boss**: her dünyada 4 boss (her 3 bölümde bir), Kenney Monster Builder parçalarından çizilen 28 yeni canavar + 4 klasik boss yeni adlarıyla (Zehir Kütlesi, Kum Yutan, Buz İğnesi, Magma Lordu). Saldırılar: şok dalgası, yağmur, dikenler, lazer, top olup duvara çarpma, minyonlar; can yarıya inince öfke modu |
 | 3.8 ✅ | **Boss Kulesi**: 32 katlı boss savaşı, ilk zafer + her 8 katta sandık |
-| 3.9 ✅ | **Daha dolu yol**: daha hızlı koşu, her bölümde üstüne zıplanan düşmanlar, hediye kutuları (kalkan / mıknatıs / x2 altın), değerli taşlar; gerçek altın para görselleri |
+| 3.9 ✅ | **Daha dolu yol**: her bölümde üstüne zıplanan düşmanlar, hediye kutuları (kalkan / mıknatıs / x2 altın), değerli taşlar; gerçek altın para görselleri |
 | 3.10 ✅ | **Yeni ana menü**: Devam Et (kalınan bölüm ve bayraktan), Bölüm Seç, Boss Kulesi; Sezon Yolu 50 kademe ve daha hızlı, günde 4 görev (boss, ezme, hediye, taş) |
 | 3.6 ➡️ | Skor tabloları (Google Play Games / Game Center) → Faz 5'e taşındı (yayın hesabı gerekiyor) |
 

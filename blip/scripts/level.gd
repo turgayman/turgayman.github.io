@@ -77,6 +77,7 @@ var _dead_t := 0.0
 var _hitstop := 0.0
 var _shake := 0.0
 var _cam_pos := Vector2.ZERO
+var _look_x := 0.0
 var _attempts: Array = []  # [rec_pos, rec_frame, died]
 var _star_this_life := false
 var _clear_t := 0.0
@@ -214,6 +215,7 @@ func _ready() -> void:
 		Game.set_resume(world_index, level_index, _cp)
 	else:
 		_respawn(true)
+	_look_x = 0.0
 	_cam_pos = _cam_target(true)
 	camera.position = _cam_pos
 	Sfx.music(world["music"])
@@ -951,7 +953,7 @@ func _notification(what: int) -> void:
 func _cam_target(_snap: bool) -> Vector2:
 	var vs := get_viewport_rect().size
 	var p: Vector2 = player.position if state != "results" else _cam_pos
-	var look := Vector2(clampf(player.vel.x * 0.22, -150.0, 150.0), clampf(player.vel.y * 0.08, -40.0, 90.0))
+	var look := Vector2(_look_x, clampf(player.vel.y * 0.08, -40.0, 90.0))
 	var t := p + look + Vector2(0, -30)
 	var half := vs * 0.5
 	var minx := half.x
@@ -977,6 +979,9 @@ func _cam_target(_snap: bool) -> Vector2:
 
 
 func _update_camera(dt: float) -> void:
+	# the look-ahead eases over slowly, so turning around does not swing the whole view
+	var want := clampf(player.vel.x * 0.2, -110.0, 110.0)
+	_look_x = move_toward(_look_x, want, dt * 260.0)
 	if state != "results":
 		var tgt := _cam_target(false)
 		var k := 1.0 - exp(-dt * 7.0)

@@ -1,8 +1,12 @@
 extends CanvasLayer
 ## On-screen controls for phones. The screen is split into big invisible zones, so there is no
-## button to aim at: the first quarter moves left, the second quarter moves right (slide across
-## to turn), the right half jumps. Drag down to duck. The drawn icons are small hints at the
+## button to aim at: a thumb that lands in the first quarter moves left, in the second quarter
+## right; the right half jumps. After landing the thumb steers by sliding: it turns only once it
+## has slid FLIP pixels back from the furthest point it reached, so a thumb resting near the
+## middle never makes Blip wobble. Drag down to duck. The drawn icons are small hints at the
 ## very bottom edge so they never cover Blip. Multi-touch.
+
+const FLIP := 40.0
 
 const UI = preload("res://scripts/ui.gd")
 
@@ -59,12 +63,16 @@ func _input(e: InputEvent) -> void:
 			if e.position.y < 110.0:
 				return  # top bar belongs to the HUD
 			var zone := "move" if e.position.x < vs.x * 0.45 else "jump"
-			_touches[e.index] = {"zone": zone, "pos": e.position, "start": e.position}
+			var d0 := -1 if e.position.x < _split() else 1
+			_touches[e.index] = {"zone": zone, "pos": e.position, "start": e.position, "dir": d0, "anchor": e.position.x}
 		else:
 			_touches.erase(e.index)
 	else:
 		if _touches.has(e.index):
-			_touches[e.index]["pos"] = e.position
+			var t: Dictionary = _touches[e.index]
+			t["pos"] = e.position
+			if t["zone"] == "move":
+				_steer(t, e.position.x)
 	_refresh()
 
 
@@ -72,12 +80,11 @@ func _refresh() -> void:
 	var dir := 0
 	var down := false
 	var jump := false
-	var split := _split()
 	for k in _touches:
 		var t: Dictionary = _touches[k]
 		var p: Vector2 = t["pos"]
 		if t["zone"] == "move":
-			dir = -1 if p.x < split else 1
+			dir = int(t["dir"])
 			var st: Vector2 = t["start"]
 			if p.y - st.y > 70.0:
 				down = true
@@ -86,6 +93,25 @@ func _refresh() -> void:
 	if jump and not _jump:
 		_jump_flash = 1.0
 	_apply(dir, down, jump)
+
+
+## Sliding steers with a dead band: the anchor follows the thumb while it keeps going the same way,
+## and the direction turns only after the thumb comes back FLIP pixels from it.
+func _steer(t: Dictionary, x: float) -> void:
+	var a: float = t["anchor"]
+	if int(t["dir"]) == 1:
+		if x > a:
+			a = x
+		elif x < a - FLIP:
+			t["dir"] = -1
+			a = x
+	else:
+		if x < a:
+			a = x
+		elif x > a + FLIP:
+			t["dir"] = 1
+			a = x
+	t["anchor"] = a
 
 
 func _apply(dir: int, down: bool, jump: bool) -> void:

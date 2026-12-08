@@ -795,3 +795,98 @@ func _only_extras() -> void:
 			d.player.frozen = false
 			await _wait(0.35)
 			await _shot("ex_%s_gift_open" % d.level_id)
+
+
+## `--only=human`: plays with the phone controls like a person would. The left thumb rests near
+## the middle of the move zone and trembles; the right thumb taps jump at walls, gaps and spikes.
+## Prints how often Blip turned on its own and how much the camera lurched.
+func _only_human() -> void:
+	Game.touch_enabled = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for slot in [0, 1, 2, 4]:
+		var d = LevelScript.new()
+		d.setup(0, slot)
+		Game.main.set_screen_now(d)
+		await _wait(1.6)
+		var split: float = d.touch._split()
+		var base := split + 14.0
+		var noise := 0.0
+		_touch(0, true, Vector2(base, 600))
+		var jump_t := 0.0
+		var flips := 0
+		var tdir_changes := 0
+		var last_sign := 0.0
+		var last_tdir := 0
+		var lurch := 0
+		var prev_cam: float = d.camera.position.x
+		var prev_dcam := 0.0
+		var best := 0.0
+		var stuck_t := 0.0
+		var last_best := 0.0
+		var frames := 0
+		var shot_done := false
+		while frames < 120 * 22 and d.state != "results" and d.state != "clear":
+			frames += 1
+			noise = clampf(noise + rng.randf_range(-3.0, 3.0), -18.0, 18.0)
+			_touch(0, true, Vector2(base + noise, 600 + noise * 0.3), true)
+			var pl = d.player
+			if pl.alive and d.state == "play":
+				var pos: Vector2 = pl.position
+				var ahead_wall: bool = d.point_solid(pos + Vector2(46, 0)) or d.point_solid(pos + Vector2(46, -30))
+				var no_floor: bool = pl.on_floor and not d.point_solid(pos + Vector2(52, 40)) and d.oneway_below(Rect2(pos + Vector2(40, 20), Vector2(20, 20))) == null
+				var spike: bool = d.hazard_at(Rect2(pos + Vector2(30, -10), Vector2(70, 40)))
+				if jump_t <= 0.0 and (pl.on_floor or pl.wall_dir != 0) and (ahead_wall or no_floor or spike or stuck_t > 0.6):
+					jump_t = rng.randf_range(0.22, 0.4)
+					_touch(1, true, Vector2(1100 + rng.randf_range(-40, 40), 560))
+					stuck_t = 0.0
+				if pos.x > best + 4.0:
+					best = pos.x
+					stuck_t = 0.0
+				else:
+					stuck_t += 1.0 / 120.0
+				var sg: float = signf(pl.vel.x) if absf(pl.vel.x) > 120.0 else 0.0
+				if sg != 0.0 and last_sign != 0.0 and sg != last_sign:
+					flips += 1
+				if sg != 0.0:
+					last_sign = sg
+			if jump_t > 0.0:
+				jump_t -= 1.0 / 120.0
+				if jump_t <= 0.0:
+					_touch(1, false, Vector2(1100, 560))
+			if d.touch._dir != last_tdir:
+				if last_tdir != 0:
+					tdir_changes += 1
+				last_tdir = d.touch._dir
+			var cx: float = d.camera.position.x
+			var dcam: float = cx - prev_cam
+			if absf(dcam - prev_dcam) > 3.0:
+				lurch += 1
+			prev_dcam = dcam
+			prev_cam = cx
+			if frames == 120 * 6 and not shot_done:
+				shot_done = true
+				await _shot("human_%d" % slot)
+			await get_tree().physics_frame
+		_touch(0, false, Vector2(base, 600))
+		_touch(1, false, Vector2(1100, 560))
+		print("HUMAN slot=", slot, " state=", d.state, " time=", snappedf(frames / 120.0, 0.01), " deaths=", d.deaths,
+			" progress=", int(best), "/", int(d.width_px), " self_turns=", flips, " touch_dir_changes=", tdir_changes,
+			" cam_lurch=", lurch)
+		await _wait(0.3)
+
+
+func _touch(idx: int, pressed: bool, at: Vector2, drag := false) -> void:
+	var e: InputEvent
+	if drag:
+		var dr := InputEventScreenDrag.new()
+		dr.index = idx
+		dr.position = at
+		e = dr
+	else:
+		var t := InputEventScreenTouch.new()
+		t.index = idx
+		t.pressed = pressed
+		t.position = at
+		e = t
+	Input.parse_input_event(e)
