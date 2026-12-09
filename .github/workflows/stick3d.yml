@@ -117,6 +117,8 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER=upload
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEY_PASS"
           mkdir -p build/play
+          # Play wants a higher version code on every upload: the run number grows by itself
+          sed -i "s/^version\/code=.*/version\/code=${GITHUB_RUN_NUMBER}/; s/^version\/name=.*/version\/name=\"1.4.${GITHUB_RUN_NUMBER}\"/" export_presets.cfg
           "$GODOT" --headless --install-android-build-template --export-release "Android Play" build/play/StickKungFu3D.aab 2>&1 | grep -v "Storing File" | tail -80
           rm -f "$RUNNER_TEMP/upload.keystore"
           test -f build/play/StickKungFu3D.aab
