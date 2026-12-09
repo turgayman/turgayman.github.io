@@ -29,6 +29,7 @@ const GETUP_T := 0.42
 var _rng := RandomNumberGenerator.new()
 var _bob := 0.0
 var _step := 0.0
+var _idle_speed := randf_range(0.85, 1.15)
 var _gravity := 40.0
 var speed := 3.6
 var boss_name := ""
@@ -656,6 +657,11 @@ func take_hit(dmg: int, kb: Vector2, info: Dictionary) -> bool:
 		return false
 	hp -= dmg
 	rig.flash(Color(1, 1, 1), 0.08)
+	if not is_boss():
+		rig.recoil(24.0 if bool(info.get("heavy", false)) else 15.0)
+		rig.squash(-0.08)
+	else:
+		rig.recoil(6.0)
 	_hits_recent += 1.0
 	_hit_t = 0.0
 	if is_boss():
@@ -730,8 +736,9 @@ func _animate(dt: float) -> void:
 		if not alive:
 			rig.scale = Vector3.ONE * maxf(0.01, 1.0 - dead_t * 1.5)
 		return
-	var p: Dictionary
+	var p: Dictionary = {}
 	var rate := 16.0
+	rig.lean_add = 0.0
 	_hit_t += dt
 	if not alive and is_boss():
 		# the beaten boss sinks to one knee, holds, then falls on his face
@@ -750,8 +757,9 @@ func _animate(dt: float) -> void:
 			p = Poses.tumble(dead_t)
 			rate = 30.0
 		else:
-			p = Poses.dead()
-			rate = 12.0
+			rig.play("fall_face" if _hit_alt else "knockdown", 0.12)
+			if rig.clip == "fall_face" and rig.clip_t < 0.9:
+				rig.clip_t = 0.9  # skip the stagger, straight into the fall
 		# sink and fade out after a moment
 		if dead_t > 0.9 and not is_boss():
 			rig.position.y = -(dead_t - 0.9) * 0.6
@@ -764,11 +772,10 @@ func _animate(dt: float) -> void:
 			p = Poses.tumble(_air_t)
 			rate = 30.0
 		elif _down_t < DOWN_T:
-			p = Poses.down(_down_t)
-			rate = 22.0
+			rig.drive("knockdown", 0.72 + _down_t * 0.4, 0.12)
 		else:
-			p = Poses.getup((_down_t - DOWN_T) / GETUP_T)
-			rate = 26.0
+			var gk := clampf((_down_t - DOWN_T) / GETUP_T, 0.0, 1.0)
+			rig.drive("getup_back", lerpf(1.35, 2.85, gk), 0.1)
 	elif stun > 0.0 and _hit_kind == "gut":
 		p = Poses.hurt_gut()
 		rate = 40.0
@@ -783,15 +790,12 @@ func _animate(dt: float) -> void:
 		match kind:
 			"bandit":
 				if ai == "wind":
-					# the wind-up builds: sinking into the stance, trembling with intent
+					# the wind-up builds: drawing back into the stance, trembling with intent
 					var k := Poses._ease(clampf(ai_t / 0.4, 0.0, 1.0))
-					p = Poses.mix(Poses.brawl_idle(anim_t), Poses.lunge_wind(), k)
-					p["lean"] += sin(anim_t * 55.0) * 1.8 * k
-					p["hip_y"] -= 0.04 * k
-					rate = 24.0
+					rig.drive("lunge_punch", lerpf(0.0, 0.3, k), 0.15)
+					rig.lean_add = sin(anim_t * 55.0) * 1.5 * k - 6.0 * k
 				elif ai == "strike":
-					p = _strike_pose(Poses.lunge(), Poses.brawl_idle(anim_t))
-					rate = 55.0 if atk_phase() == "active" else 24.0
+					drive_strike("lunge_punch", 0.45, 0.4)
 				else:
 					p = _walk_or_idle(dt)
 			"guard":
@@ -818,6 +822,9 @@ func _animate(dt: float) -> void:
 			"lotus":
 				p = _lotus_pose(dt)
 				rate = 60.0 if atk_phase() == "active" or ai == "dash" else 22.0
+	if p.is_empty():
+		sync_visual(dt)
+		return
 	# the blow squashes the body for an instant, then it springs back
 	if _hit_t < 0.3 and alive:
 		p = p.duplicate()
@@ -846,6 +853,16 @@ func _strike_pose(hit: Dictionary, guard: Dictionary) -> Dictionary:
 
 func _walk_or_idle(dt: float) -> Dictionary:
 	var spd := absf(vel.x)
+	if kind == "bandit":
+		# motion capture: a boxer's bounce, a prowling walk, a run when chasing
+		if spd > 4.5:
+			rig.play("run", 0.15, clampf(spd / 6.2, 0.7, 1.3))
+		elif spd > 0.4:
+			rig.play("walk", 0.18, clampf(spd / 1.7, 0.7, 1.8))
+			rig.lean_add = 6.0
+		else:
+			rig.play("guard_box", 0.22, _idle_speed)
+		return {}
 	if spd > 0.4:
 		_step += dt * (5.0 + spd * 1.2)
 		return Poses.stalk(_step, clampf(spd / 7.0, 0.25, 0.7))

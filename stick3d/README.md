@@ -35,3 +35,6 @@ APK: https://github.com/turgayman/turgayman.github.io/releases/download/stick3d-
 - Karakterler, sahneler ve efektler kodla üretilmiştir (hazır model yok).
 - Yazı tipleri: Cinzel ve Marcellus (SIL Open Font License, `assets/fonts/OFL-*.txt`).
 - Sesler ve müzikler: OpenGameArt.org'daki CC0 eserler, ayrıntılar `assets/AUDIO_CREDITS.md`.
+- Hareket yakalama (mocap): karakter hareketleri CMU Graphics Lab Motion Capture Database'den
+  (mocap.cs.cmu.edu) alınıp `tools/mocap_build.py` ile oyunun gövdesine uyarlandı. Ayrıntılar
+  `assets/mocap/CREDITS.md`.

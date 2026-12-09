@@ -6,6 +6,8 @@ const RigScript = preload("res://scripts/rig.gd")
 const Poses = preload("res://scripts/poses.gd")
 
 var cam: Camera3D
+var mode := "poses"  # or "clips": the motion capture clips, a row each
+const CLIP_ROWS := ["guard_box", "ready", "walk", "spin_kick", "fall_face", "getup_face", "straight", "lunge_punch", "box_hook", "flip_back"]
 
 
 func _rows() -> Array:
@@ -35,6 +37,18 @@ func _rows() -> Array:
 	return rows
 
 
+func _clip_rows() -> Array:
+	var rows := []
+	for nm in CLIP_ROWS:
+		var r := []
+		var ln: float = RigScript.clip_len(nm)
+		for i in 7:
+			var t := ln * float(i) / 6.0
+			r.append(["%s %.2f" % [nm, t], {"clip": nm, "t": t}])
+		rows.append(r)
+	return rows
+
+
 func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -49,7 +63,7 @@ func _ready() -> void:
 	sun.rotation_degrees = Vector3(-40, 30, 0)
 	sun.light_energy = 1.2
 	add_child(sun)
-	var rows := _rows()
+	var rows := _clip_rows() if mode == "clips" else _rows()
 	for ri in rows.size():
 		var row: Array = rows[ri]
 		for ci in row.size():
@@ -60,7 +74,11 @@ func _ready() -> void:
 				"accent": Color(0.8, 0.06, 0.09)})
 			rig.position = Vector3(ci * 2.3, -ri * 2.6, 0)
 			rig.face(1.0, true)
-			rig.snap_pose(row[ci][1])
+			var spec: Dictionary = row[ci][1]
+			if spec.has("clip"):
+				rig.drive(String(spec["clip"]), float(spec["t"]), 0.0)
+			else:
+				rig.snap_pose(spec)
 			rig._apply()
 			var lb := Label3D.new()
 			lb.text = String(row[ci][0])

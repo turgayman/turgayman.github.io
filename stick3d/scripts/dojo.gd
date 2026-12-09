@@ -193,24 +193,16 @@ func _process(dt: float) -> void:
 	_pop = maxf(0.0, _pop - dt * 2.5)
 	if _hero != null:
 		_kata_t += dt
-		var p := Poses.idle(_t)
-		var rate := 6.0
 		var kk := _kata_t - 4.0
+		var kata_len: float = RigScript.clip_len("front_kick") / 0.85
 		if _pop > 0.0:
-			p = Poses.palm()
-			rate = 14.0
-		elif kk > 0.0:
-			if kk < 0.4:
-				p = Poses.jab_wind()
-			elif kk < 0.8:
-				p = Poses.jab()
-				rate = 14.0
-			elif kk < 1.3:
-				p = Poses.kick()
-				rate = 12.0
-			elif kk > 2.4:
+			_hero.set_pose(Poses.palm(), 14.0)
+		elif kk > 0.0 and kk < kata_len:
+			_hero.play("front_kick", 0.3, 0.85)
+		else:
+			if kk >= kata_len:
 				_kata_t = 0.0
-		_hero.set_pose(p, rate)
+			_hero.play("stance", 0.4, 0.7)
 		_hero.wind = 0.6
 		_hero.tick(dt)
 		_hero.rotation.y = sin(_t * 0.4) * 0.6 - 0.3

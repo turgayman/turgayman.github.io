@@ -32,6 +32,13 @@ const HEAL_T := 0.95
 const FLIP_T := 0.5
 const FLIPS := ["front", "front", "twist"]
 
+## Attacks played from motion capture: clip, wind-up taken from before the impact (s),
+## follow-through kept after it (s).
+const STRIKE_CLIPS := {"jab": ["jab", 0.25, 0.3], "cross": ["cross", 0.25, 0.35],
+	"kick": ["round_kick", 0.32, 0.5], "air": ["air_kick", 0.12, 0.35]}
+const FLIP_CLIPS := {"front": "flip_front", "twist": "flip_back"}
+const IDLE_CLIP := "guard_box"
+
 const ATTACKS := {
 	"jab": {"start": 0.05, "active": 0.07, "recover": 0.17, "box": Rect2(0.1, 0.9, 1.15, 0.55), "dmg": 1,
 		"kb": Vector2(3.5, 2.0), "stop": 0.05, "lunge": 2.6, "next": "cross", "fx": "slash_h"},
@@ -527,6 +534,8 @@ func take_hit(dmg: int, kb: Vector2, info: Dictionary) -> bool:
 	vel = Vector2(kb.x, maxf(kb.y, 6.5))
 	set_state("hurt")
 	rig.flash(Color(1, 0.3, 0.25), 0.12)
+	rig.recoil(18.0)
+	rig.squash(-0.1)
 	stage.on_player_hurt(info)
 	if hp <= 0:
 		hp = 0
@@ -550,11 +559,12 @@ func _animate(dt: float) -> void:
 		_air_run = clampf((absf(vel.x) - 3.5) / (RUN - 3.5), 0.0, 1.0)
 	else:
 		_air_t += dt
+	rig.lean_add = 0.0
 	if not alive:
-		rig.set_pose(Poses.dead(), 10.0)
+		rig.play("knockdown", 0.1)
 		sync_visual(dt)
 		return
-	var p: Dictionary
+	var p: Dictionary = {}
 	var rate := 18.0
 	if state == "hurt":
 		p = Poses.hurt()
@@ -565,6 +575,9 @@ func _animate(dt: float) -> void:
 	elif state == "dash":
 		p = Poses.dash()
 		rate = 45.0
+	elif attacking() and STRIKE_CLIPS.has(atk_name):
+		var sc: Array = STRIKE_CLIPS[atk_name]
+		drive_strike(String(sc[0]), float(sc[1]), float(sc[2]))
 	elif attacking():
 		var ph := atk_phase()
 		p = _attack_pose(atk_name, ph)
@@ -593,6 +606,9 @@ func _animate(dt: float) -> void:
 		if sliding:
 			p = Poses.wall()
 			rate = 25.0
+		elif _flip_t > 0.0 and FLIP_CLIPS.has(_flip_kind):
+			var fk := 1.0 - _flip_t / _flip_len
+			rig.drive(String(FLIP_CLIPS[_flip_kind]), fk * RigScript.clip_len(String(FLIP_CLIPS[_flip_kind])), 0.06)
 		elif _flip_t > 0.0:
 			p = Poses.flip(_flip_kind, 1.0 - _flip_t / _flip_len)
 			rate = 60.0
@@ -613,8 +629,14 @@ func _animate(dt: float) -> void:
 		elif spd > 0.6:
 			var amt := clampf(spd / RUN, 0.0, 1.0)
 			_run_ph += dt * (6.0 + spd * 1.05)
-			p = Poses.run(_run_ph, amt)
-			rate = 22.0
+			if signf(vel.x) != facing and spd > 3.0:
+				p = Poses.skid()
+				rate = 22.0
+			elif spd < 2.6:
+				rig.play("walk", 0.18, clampf(spd / 1.6, 0.6, 1.6))
+			else:
+				rig.play("run", 0.12, clampf(spd / 6.2, 0.75, 1.45))
+				rig.lean_add = 9.0 * amt
 			# footstep dust
 			var side := 1 if sin(_run_ph) > 0.0 else -1
 			if side != _step_side:
@@ -622,12 +644,10 @@ func _animate(dt: float) -> void:
 				if spd > 5.0:
 					stage.fx.dust(Vector3(pos.x - facing * 0.2, pos.y, 0), 1, 0.6)
 					Sfx.play("step", -16.0, 1.0, 0.15)
-			if signf(vel.x) != facing and spd > 3.0:
-				p = Poses.skid()
 		else:
-			p = Poses.idle(anim_t)
-			rate = 10.0
-	rig.set_pose(p, rate)
+			rig.play(IDLE_CLIP, 0.22)
+	if not p.is_empty():
+		rig.set_pose(p, rate)
 	# invulnerability blink
 	if invuln > 0.0 and state != "dash":
 		rig.visible = int(invuln * 16.0) % 2 == 0

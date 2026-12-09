@@ -124,23 +124,16 @@ func _process(dt: float) -> void:
 	_t += dt
 	# the hero breathes in the wind, and now and then runs a slow kata
 	_kata_t += dt
-	var p := Poses.idle(_t)
-	var rate := 6.0
 	var kk := _kata_t - 6.0
-	if kk > 0.0:
-		if kk < 0.5:
-			p = Poses.jab_wind()
-		elif kk < 0.9:
-			p = Poses.jab()
-			rate = 14.0
-		elif kk < 1.4:
-			p = Poses.cross()
-			rate = 12.0
-		elif kk > 2.6:
-			_kata_t = 0.0
+	var kata_len: float = RigScript.clip_len("round_kick") / 0.8
 	if _start_t >= 0.0:
-		p = Poses.jab_wind()
-	hero.set_pose(p, rate)
+		hero.set_pose(Poses.jab_wind(), 10.0)
+	elif kk > 0.0 and kk < kata_len:
+		hero.play("round_kick", 0.3, 0.8)
+	else:
+		if kk >= kata_len:
+			_kata_t = 0.0
+		hero.play("stance", 0.4, 0.7)
 	hero.tick(dt)
 	# a slow push in, then idle drift
 	var push := 1.0 - exp(-_t * 0.35)

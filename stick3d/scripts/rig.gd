@@ -1,17 +1,76 @@
 extends Node3D
-## A 3D stickman built from capsules and spheres. Poses are joint angles in the side view
-## (degrees around Z); the whole body turns around Y when the fighter changes direction, so it
-## swings through the depth like a real 3D character. Optional extras: a cloth scarf (verlet
-## ribbon), straw hat, shield, iron gauntlets, prayer beads.
+## The stick fighter's body. Every frame it is a set of 22 joint positions in the rig's local
+## space (x forward, y up, z towards the body's right side, which faces the camera when the
+## fighter faces right), and the body is drawn from them: tapered limbs between joints, round
+## joints, a head that looks where the chest points.
+##
+## Two sources of joints, crossfaded:
+##   * motion capture clips (CMU mocap retargeted onto this body by tools/mocap_build.py),
+##     played with play() or driven frame by frame with drive();
+##   * the procedural poses (joint angles, see poses.gd) for anything without a clip,
+##     set with set_pose() and solved here by forward kinematics.
+## On top: an upper-body recoil and a squash, for hits. The whole rig turns about Y when the
+## fighter changes direction, so it swings through the depth like a real 3D character.
 
 const BLEND_KEYS := ["lean", "head", "ua_f", "la_f", "ua_b", "la_b", "th_f", "sh_f", "th_b", "sh_b",
 	"ft_f", "ft_b", "hip_y", "hip_x", "twist", "spin", "roll", "yaw", "sq"]
 const WRAP_KEYS := ["spin", "roll", "yaw"]
 ## Follow-through: the ends of the limbs settle a little after the body leads.
-const LAG := {"la_f": 0.72, "la_b": 0.72, "sh_f": 0.8, "sh_b": 0.8, "ft_f": 0.65, "ft_b": 0.65, "head": 0.6}  # full turns: blend the short way round
+const LAG := {"la_f": 0.72, "la_b": 0.72, "sh_f": 0.8, "sh_b": 0.8, "ft_f": 0.65, "ft_b": 0.65, "head": 0.6}
 
 const SCARF_N := 12
 const SCARF_SEG := 0.11
+
+# joints (same order as tools/bvh.py)
+const HIPS := 0
+const SPINE := 1
+const CHEST := 2
+const NECK := 3
+const HEAD := 4
+const HEAD_TOP := 5
+const L_SH := 6
+const L_EL := 7
+const L_WR := 8
+const L_HA := 9
+const R_SH := 10
+const R_EL := 11
+const R_WR := 12
+const R_HA := 13
+const L_HIP := 14
+const L_KN := 15
+const L_AN := 16
+const L_TO := 17
+const R_HIP := 18
+const R_KN := 19
+const R_AN := 20
+const R_TO := 21
+const NJ := 22
+## The body: parent, child, rest length (body height ~1.8). Must match tools/mocap_build.py.
+const BONES := [
+	[HIPS, SPINE, 0.20], [SPINE, CHEST, 0.22], [CHEST, NECK, 0.08], [NECK, HEAD, 0.07], [HEAD, HEAD_TOP, 0.26],
+	[CHEST, L_SH, 0.17], [L_SH, L_EL, 0.29], [L_EL, L_WR, 0.25], [L_WR, L_HA, 0.07],
+	[CHEST, R_SH, 0.17], [R_SH, R_EL, 0.29], [R_EL, R_WR, 0.25], [R_WR, R_HA, 0.07],
+	[HIPS, L_HIP, 0.11], [L_HIP, L_KN, 0.44], [L_KN, L_AN, 0.44], [L_AN, L_TO, 0.14],
+	[HIPS, R_HIP, 0.11], [R_HIP, R_KN, 0.44], [R_KN, R_AN, 0.44], [R_AN, R_TO, 0.14],
+]
+## Drawn limbs: from, to, radius at from, radius at to (x size x bulk).
+const LIMBS := [
+	[HIPS, SPINE, 0.082, 0.088], [SPINE, CHEST, 0.088, 0.1], [CHEST, HEAD, 0.038, 0.034],
+	[CHEST, L_SH, 0.06, 0.052], [L_SH, L_EL, 0.05, 0.04], [L_EL, L_WR, 0.04, 0.031],
+	[CHEST, R_SH, 0.06, 0.052], [R_SH, R_EL, 0.05, 0.04], [R_EL, R_WR, 0.04, 0.031],
+	[HIPS, L_HIP, 0.075, 0.064], [L_HIP, L_KN, 0.064, 0.048], [L_KN, L_AN, 0.048, 0.034], [L_AN, L_TO, 0.036, 0.026],
+	[HIPS, R_HIP, 0.075, 0.064], [R_HIP, R_KN, 0.064, 0.048], [R_KN, R_AN, 0.048, 0.034], [R_AN, R_TO, 0.036, 0.026],
+]
+## Round joints: joint, radius.
+const KNOBS := [[HIPS, 0.085], [SPINE, 0.088], [CHEST, 0.1], [L_SH, 0.054], [R_SH, 0.054], [L_EL, 0.041],
+	[R_EL, 0.041], [L_HIP, 0.066], [R_HIP, 0.066], [L_KN, 0.049], [R_KN, 0.049], [L_AN, 0.036], [R_AN, 0.036],
+	[L_TO, 0.027], [R_TO, 0.027]]
+const UPPER := [SPINE, CHEST, NECK, HEAD, HEAD_TOP, L_SH, L_EL, L_WR, L_HA, R_SH, R_EL, R_WR, R_HA]
+
+# ---- the clip library, shared by every rig
+static var _db := {}
+static var _data := PackedFloat32Array()
+static var _db_ok := false
 
 var size := 1.0
 var bulk := 1.0  # limb thickness multiplier
@@ -23,9 +82,28 @@ var eye_color := Color(0.05, 0.05, 0.05)
 var style := "hero"
 var cast_shadows := true
 
+# procedural pose (joint angles)
 var cur := {}
 var target := {}
 var blend := 18.0
+
+# clip playback
+var clip := ""  # "" = procedural pose
+var clip_t := 0.0
+var clip_speed := 1.0
+var _driven := false
+var _snap := PackedVector3Array()
+var _fade := 1.0
+var _fade_len := 0.12
+# additive layers
+var _recoil := 0.0
+var _recoil_v := 0.0
+var _sq := 0.0
+var _sq_v := 0.0
+var lean_add := 0.0  # degrees, forward; set by the owner every frame if wanted
+
+var _p := PackedVector3Array()  # final joints, rig space
+var _tmp := PackedVector3Array()
 
 var _mat_body: StandardMaterial3D
 var _mat_head: StandardMaterial3D
@@ -39,12 +117,13 @@ var _glow := 0.0
 var _turn := 0.0  # current yaw in radians
 
 var _pivot: Node3D
-var _hips: Node3D
-var _spine: Node3D
+var _pelvis: Node3D
 var _chest: Node3D
 var _neck: Node3D
 var _head: Node3D
-var _j := {}  # joint nodes by key
+var _limbs: Array = []  # [MeshInstance3D, a, b, rest length]
+var _knobs: Array = []  # [MeshInstance3D, joint]
+var _fists: Array = []  # [MeshInstance3D, wrist, hand]
 var _ends := {}  # hand / foot end nodes
 
 # scarf
@@ -59,7 +138,76 @@ var _ghost_list: Array = []
 var wind := 0.0
 
 
+# ---------------------------------------------------------------- clip library
+
+static func _load_db() -> void:
+	if _db_ok:
+		return
+	_db_ok = true
+	var js := FileAccess.get_file_as_string("res://assets/mocap/clips.json")
+	var parsed = JSON.parse_string(js)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("mocap clips missing")
+		return
+	_data = FileAccess.get_file_as_bytes("res://assets/mocap/clips.bin").to_float32_array()
+	var clips: Dictionary = parsed["clips"]
+	for k in clips:
+		var c: Dictionary = clips[k]
+		_db[k] = {"off": int(c["offset"]), "n": int(c["frames"]), "loop": bool(c["loop"]),
+			"hit": float(c.get("hit", -1.0)), "fps": float(c["fps"])}
+
+
+static func has_clip(nm: String) -> bool:
+	_load_db()
+	return _db.has(nm)
+
+
+## Length in seconds (a loop's period).
+static func clip_len(nm: String) -> float:
+	_load_db()
+	if not _db.has(nm):
+		return 0.0
+	var c: Dictionary = _db[nm]
+	return float(int(c["n"]) - (0 if bool(c["loop"]) else 1)) / float(c["fps"])
+
+
+## When the strike lands, in seconds into the clip (-1 when it has none).
+static func clip_hit(nm: String) -> float:
+	_load_db()
+	return float(_db[nm]["hit"]) if _db.has(nm) else -1.0
+
+
+func _sample(nm: String, t: float, out: PackedVector3Array) -> void:
+	var c: Dictionary = _db[nm]
+	var n: int = c["n"]
+	var f := t * float(c["fps"])
+	var i0: int
+	var i1: int
+	var w: float
+	if bool(c["loop"]):
+		f = fposmod(f, float(n))
+		i0 = int(f)
+		i1 = (i0 + 1) % n
+		w = f - float(i0)
+	else:
+		f = clampf(f, 0.0, float(n - 1))
+		i0 = int(f)
+		i1 = mini(i0 + 1, n - 1)
+		w = f - float(i0)
+	var b0: int = (int(c["off"]) + i0) * NJ * 3
+	var b1: int = (int(c["off"]) + i1) * NJ * 3
+	var s := size
+	for j in NJ:
+		var k0 := b0 + j * 3
+		var k1 := b1 + j * 3
+		out[j] = Vector3(lerpf(_data[k0], _data[k1], w), lerpf(_data[k0 + 1], _data[k1 + 1], w),
+			lerpf(_data[k0 + 2], _data[k1 + 2], w)) * s
+
+
+# ---------------------------------------------------------------- setup
+
 func setup(opts: Dictionary) -> void:
+	_load_db()
 	size = float(opts.get("size", 1.0))
 	bulk = float(opts.get("bulk", 1.0))
 	body_color = opts.get("body", body_color)
@@ -67,7 +215,7 @@ func setup(opts: Dictionary) -> void:
 	accent = opts.get("accent", accent)
 	eye_color = opts.get("eye", eye_color)
 	style = String(opts.get("style", "hero"))
-	_mat_body = _mat(body_color, 0.55, 0.0)
+	_mat_body = _mat(body_color, 0.5, 0.0)
 	_mat_body.rim_enabled = true
 	_mat_body.rim = 1.0
 	_mat_body.rim_tint = 0.55
@@ -83,6 +231,9 @@ func setup(opts: Dictionary) -> void:
 	_mat_metal = _mat(Color(0.38, 0.4, 0.44), 0.3, 0.85)
 	_mat_metal.rim_enabled = true
 	_mat_metal.rim = 0.5
+	_p.resize(NJ)
+	_tmp.resize(NJ)
+	_snap.resize(NJ)
 	_build()
 	var wpn := String(opts.get("weapon", ""))
 	if wpn != "":
@@ -113,6 +264,10 @@ static func pose_default() -> Dictionary:
 
 # ---------------------------------------------------------------- construction
 
+func _shadow(mi: GeometryInstance3D) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _sphere(parent: Node3D, r: float, mat: Material, pos: Vector3 = Vector3.ZERO, sc: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -124,115 +279,100 @@ func _sphere(parent: Node3D, r: float, mat: Material, pos: Vector3 = Vector3.ZER
 	mi.material_override = mat
 	mi.position = pos
 	mi.scale = sc
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shadow(mi)
 	parent.add_child(mi)
 	return mi
 
 
-## A bone hanging down from the joint node: capsule from 0 to -len along local Y.
-func _bone(parent: Node3D, length: float, r: float, mat: Material) -> Node3D:
-	var mi := MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = r
-	cm.height = length + r * 2.0
-	cm.radial_segments = 10
-	cm.rings = 2
-	mi.mesh = cm
-	mi.material_override = mat
-	mi.position = Vector3(0, -length * 0.5, 0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	var e := Node3D.new()
-	e.position = Vector3(0, -length, 0)
-	parent.add_child(e)
-	return e
-
-
-func _joint(parent: Node3D, pos: Vector3, key: String) -> Node3D:
-	var n := Node3D.new()
-	n.position = pos
-	parent.add_child(n)
-	if key != "":
-		_j[key] = n
-	return n
-
-
 func _build() -> void:
 	var s := size
-	var lr := 0.045 * s * bulk  # limb radius
+	var thick := s * bulk
+	var boss := style == "boss"
 	_pivot = Node3D.new()
-	_pivot.position = Vector3(0, 0.95 * s, 0)
 	add_child(_pivot)
-	_hips = Node3D.new()
-	_pivot.add_child(_hips)
-	# torso
-	_spine = _joint(_hips, Vector3.ZERO, "")
-	var torso_len := 0.5 * s
-	var mi := MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = 0.062 * s * bulk * (1.35 if style == "boss" else 1.0)
-	cm.height = torso_len + cm.radius * 2.0
-	cm.radial_segments = 12
-	mi.mesh = cm
-	mi.material_override = _mat_body
-	mi.position = Vector3(0, torso_len * 0.5, 0)
-	_spine.add_child(mi)
-	_chest = _joint(_spine, Vector3(0, torso_len, 0), "")
-	_neck = _joint(_chest, Vector3(0, 0.06 * s, 0), "")
-	_head = _joint(_neck, Vector3(0, 0.15 * s, 0), "")
+	for l in LIMBS:
+		var a: int = l[0]
+		var b: int = l[1]
+		var rest := _rest(a, b) * s
+		var r0: float = float(l[2]) * thick
+		var r1: float = float(l[3]) * thick
+		if boss and (b == SPINE or b == CHEST or b == L_SH or b == R_SH):
+			r0 *= 1.35
+			r1 *= 1.35
+		var mi := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.bottom_radius = r0
+		cy.top_radius = r1
+		cy.height = rest
+		cy.radial_segments = 12
+		cy.rings = 1
+		cy.cap_top = false
+		cy.cap_bottom = false
+		mi.mesh = cy
+		mi.material_override = _mat_body
+		_shadow(mi)
+		_pivot.add_child(mi)
+		_limbs.append([mi, a, b, rest])
+	for k in KNOBS:
+		var r: float = float(k[1]) * thick
+		if boss and (int(k[0]) == CHEST or int(k[0]) == SPINE):
+			r *= 1.35
+		_knobs.append([_sphere(_pivot, r, _mat_body), int(k[0])])
+	# fists
+	for side in [[L_WR, L_HA], [R_WR, R_HA]]:
+		var fist := _sphere(_pivot, 0.05 * thick, _mat_body, Vector3.ZERO, Vector3(1.0, 1.15, 0.9))
+		_fists.append([fist, side[0], side[1]])
+	# frames that follow the body (head, neck, chest, pelvis, hands, feet)
+	_pelvis = Node3D.new()
+	_pivot.add_child(_pelvis)
+	_chest = Node3D.new()
+	_pivot.add_child(_chest)
+	_neck = Node3D.new()
+	_pivot.add_child(_neck)
+	_head = Node3D.new()
+	_pivot.add_child(_head)
 	_build_head(s)
-	# sash / belt
+	for nm in ["hand_f", "hand_b", "foot_f", "foot_b"]:
+		var e := Node3D.new()
+		_pivot.add_child(e)
+		_ends[nm] = e
+	if boss:
+		_sphere(_ends["hand_f"], 0.11 * s, _mat_metal)
+		_sphere(_ends["hand_b"], 0.11 * s, _mat_metal)
 	if style != "hero":
+		# a sash
 		var belt := MeshInstance3D.new()
 		var tm := TorusMesh.new()
-		tm.inner_radius = 0.05 * s * bulk * (1.35 if style == "boss" else 1.0)
+		tm.inner_radius = 0.078 * thick * (1.35 if boss else 1.0)
 		tm.outer_radius = tm.inner_radius + 0.035 * s
 		belt.mesh = tm
 		belt.material_override = _mat_acc
-		belt.position = Vector3(0, 0.06 * s, 0)
-		_spine.add_child(belt)
-	# arms (front = +z towards the camera when facing right)
-	var sh_off := 0.07 * s * bulk * (1.4 if style == "boss" else 1.0)
-	for side in ["f", "b"]:
-		var z := sh_off if side == "f" else -sh_off
-		var sh := _joint(_chest, Vector3(0, -0.02 * s, z), "ua_" + side)
-		_sphere(sh, lr * 1.15, _mat_body)
-		var el := _bone(sh, 0.3 * s, lr, _mat_body)
-		var elj := _joint(el, Vector3.ZERO, "la_" + side)
-		_sphere(elj, lr, _mat_body)
-		var hand := _bone(elj, 0.28 * s, lr * 0.92, _mat_body)
-		_ends["hand_" + side] = hand
-		if style == "boss":
-			_sphere(hand, 0.11 * s, _mat_metal)
-		else:
-			_sphere(hand, lr * 1.35, _mat_body)
-		if style == "guard" and side == "f":
-			var sh_mi := MeshInstance3D.new()
-			var cy := CylinderMesh.new()
-			cy.top_radius = 0.3 * s
-			cy.bottom_radius = 0.3 * s
-			cy.height = 0.05 * s
-			cy.radial_segments = 18
-			sh_mi.mesh = cy
-			sh_mi.material_override = _mat_metal
-			sh_mi.rotation = Vector3(0, 0, PI * 0.5)
-			sh_mi.position = Vector3(0.09 * s, 0.12 * s, 0.05 * s)
-			hand.add_child(sh_mi)
-			var boss_knob := _sphere(sh_mi, 0.07 * s, _mat_acc, Vector3(0, 0.03 * s, 0))
-			boss_knob.scale = Vector3(1, 0.5, 1)
-	# legs
-	var hip_off := 0.06 * s * bulk
-	for side in ["f", "b"]:
-		var z2 := hip_off if side == "f" else -hip_off
-		var hp := _joint(_hips, Vector3(0, 0, z2), "th_" + side)
-		_sphere(hp, lr * 1.2, _mat_body)
-		var kn := _bone(hp, 0.46 * s, lr * 1.05, _mat_body)
-		var knj := _joint(kn, Vector3.ZERO, "sh_" + side)
-		_sphere(knj, lr * 1.05, _mat_body)
-		var ank := _bone(knj, 0.44 * s, lr, _mat_body)
-		var ftj := _joint(ank, Vector3.ZERO, "ft_" + side)
-		var toe := _bone(ftj, 0.13 * s, lr * 0.9, _mat_body)
-		_ends["foot_" + side] = toe
+		belt.position = Vector3(0, 0.05 * s, 0)
+		_pelvis.add_child(belt)
+	if style == "guard":
+		var sh_mi := MeshInstance3D.new()
+		var cy2 := CylinderMesh.new()
+		cy2.top_radius = 0.3 * s
+		cy2.bottom_radius = 0.3 * s
+		cy2.height = 0.05 * s
+		cy2.radial_segments = 18
+		sh_mi.mesh = cy2
+		sh_mi.material_override = _mat_metal
+		sh_mi.rotation = Vector3(0, 0, PI * 0.5)
+		sh_mi.position = Vector3(0.09 * s, 0.12 * s, 0.05 * s)
+		_ends["hand_f"].add_child(sh_mi)
+		var knob := _sphere(sh_mi, 0.07 * s, _mat_acc, Vector3(0, 0.03 * s, 0))
+		knob.scale = Vector3(1, 0.5, 1)
+
+
+static func _rest(a: int, b: int) -> float:
+	for bn in BONES:
+		if int(bn[0]) == a and int(bn[1]) == b:
+			return float(bn[2])
+	# chest -> head skips the neck
+	if a == CHEST and b == HEAD:
+		return 0.15
+	return 0.1
 
 
 func _build_head(s: float) -> void:
@@ -310,11 +450,10 @@ func _build_head(s: float) -> void:
 			var a := float(i) / 14.0 * TAU
 			_sphere(_chest, 0.035 * s, _mat_acc, Vector3(cos(a) * 0.13 * s, -0.04 * s + sin(a) * 0.02 * s, sin(a) * 0.13 * s))
 
-
 func _build_scarf() -> void:
 	_scarf_on = true
 	_scarf_anchor = Node3D.new()
-	_scarf_anchor.position = Vector3(-0.05 * size, -0.02 * size, 0)
+	_scarf_anchor.position = Vector3(-0.06 * size, -0.03 * size, 0)
 	_neck.add_child(_scarf_anchor)
 	_scarf_mesh = ImmediateMesh.new()
 	_scarf_inst = MeshInstance3D.new()
@@ -324,7 +463,7 @@ func _build_scarf() -> void:
 	_scarf_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_scarf_inst)
 	# a knot at the neck
-	var knot := _sphere(_neck, 0.06 * size, _mat_acc, Vector3(-0.02 * size, -0.03 * size, 0), Vector3(1.0, 0.7, 1.25))
+	var knot := _sphere(_neck, 0.062 * size, _mat_acc, Vector3(-0.03 * size, -0.03 * size, 0), Vector3(1.0, 0.7, 1.3))
 	knot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	reset_scarf()
 
@@ -341,18 +480,67 @@ func reset_scarf() -> void:
 		_sp_old[i] = p
 
 
-# ---------------------------------------------------------------- per-frame
+# ---------------------------------------------------------------- control
 
-## Sets the pose to blend towards. `rate` is how fast (1/s, exponential).
+## Procedural pose to blend towards. `rate` is how fast (1/s, exponential).
 func set_pose(p: Dictionary, rate: float = 18.0) -> void:
+	if clip != "":
+		_begin_fade(0.14)
+		clip = ""
+		# start the angles at the new pose; the crossfade hides the jump
+		for k in BLEND_KEYS:
+			cur[k] = float(p.get(k, 90.0 if k.begins_with("ft") else 0.0))
 	target = p
 	blend = rate
 
 
 func snap_pose(p: Dictionary) -> void:
+	clip = ""
+	_fade = 1.0
 	target = p
 	for k in BLEND_KEYS:
-		cur[k] = float(p.get(k, 0.0))
+		cur[k] = float(p.get(k, 90.0 if k.begins_with("ft") else 0.0))
+
+
+## Plays a clip at its own pace (looping clips loop). Calling it again with the clip that is
+## already playing just keeps it going; `restart` starts it over.
+func play(nm: String, fade: float = 0.12, speed: float = 1.0, restart: bool = false) -> void:
+	if not _db.has(nm):
+		return
+	clip_speed = speed
+	_driven = false
+	if nm != clip or restart:
+		_begin_fade(fade)
+		clip = nm
+		clip_t = 0.0
+
+
+## Shows a clip at a chosen time (the owner keeps the clock, e.g. to time a strike).
+func drive(nm: String, t: float, fade: float = 0.1) -> void:
+	if not _db.has(nm):
+		return
+	_driven = true
+	if nm != clip:
+		_begin_fade(fade)
+		clip = nm
+	clip_t = t
+
+
+func _begin_fade(t: float) -> void:
+	for j in NJ:
+		_snap[j] = _p[j]
+	_fade = 0.0 if t > 0.0 else 1.0
+	_fade_len = maxf(t, 0.001)
+
+
+## Upper body snaps back (degrees) and springs home: a blow landing.
+func recoil(deg: float) -> void:
+	_recoil_v += deg * 22.0
+
+
+## Squash (<0) or stretch (>0) of the whole body, springing back.
+func squash(v: float) -> void:
+	_sq_v += v * 30.0
 
 
 func face(f: float, instant: bool = false) -> void:
@@ -372,16 +560,28 @@ func glow(v: float) -> void:
 	_glow = v
 
 
+# ---------------------------------------------------------------- per-frame
+
 func tick(dt: float) -> void:
-	var k0 := 1.0 - exp(-dt * blend)
-	for key in BLEND_KEYS:
-		var k := k0 if not LAG.has(key) else 1.0 - exp(-dt * blend * float(LAG[key]))
-		var a: float = cur.get(key, 0.0)
-		var b: float = target.get(key, 90.0 if key.begins_with("ft") else 0.0)
-		if key in WRAP_KEYS:
-			cur[key] = wrapf(a + wrapf(b - a, -180.0, 180.0) * k, -180.0, 180.0)
-		else:
-			cur[key] = lerpf(a, b, k)
+	if clip == "":
+		var k0 := 1.0 - exp(-dt * blend)
+		for key in BLEND_KEYS:
+			var k := k0 if not LAG.has(key) else 1.0 - exp(-dt * blend * float(LAG[key]))
+			var a: float = cur.get(key, 0.0)
+			var b: float = target.get(key, 90.0 if key.begins_with("ft") else 0.0)
+			if key in WRAP_KEYS:
+				cur[key] = wrapf(a + wrapf(b - a, -180.0, 180.0) * k, -180.0, 180.0)
+			else:
+				cur[key] = lerpf(a, b, k)
+	elif not _driven:
+		clip_t += dt * clip_speed
+	if _fade < 1.0:
+		_fade = minf(1.0, _fade + dt / _fade_len)
+	# springs: recoil and squash
+	_recoil_v += (-_recoil * 260.0 - _recoil_v * 22.0) * dt
+	_recoil += _recoil_v * dt
+	_sq_v += (-_sq * 300.0 - _sq_v * 20.0) * dt
+	_sq += _sq_v * dt
 	# turn around Y through the depth
 	var want := 0.0 if facing > 0.0 else PI
 	_turn = lerp_angle(_turn, want, 1.0 - exp(-dt * 16.0))
@@ -403,27 +603,142 @@ func tick(dt: float) -> void:
 		_tick_scarf(dt)
 
 
+## Solves the joints and moves the body's meshes onto them.
 func _apply() -> void:
+	if clip != "" and _db.has(clip):
+		_sample(clip, clip_t, _tmp)
+	else:
+		_fk(cur, _tmp)
+	if _fade < 1.0:
+		var w := smoothstep(0.0, 1.0, _fade)
+		for j in NJ:
+			_tmp[j] = _snap[j].lerp(_tmp[j], w)
+	# keep the bones their length (blends shorten them)
+	_p[HIPS] = _tmp[HIPS]
 	var s := size
-	_pivot.position = Vector3(float(cur["hip_x"]) * s, (0.95 + float(cur["hip_y"])) * s, 0)
-	_pivot.rotation = Vector3(deg_to_rad(float(cur["roll"])), deg_to_rad(float(cur["yaw"])), -deg_to_rad(float(cur["spin"])))
-	# squash and stretch along the body
-	var sq := clampf(float(cur["sq"]), -0.3, 0.3)
-	_pivot.scale = Vector3(1.0 - sq * 0.45, 1.0 + sq, 1.0 - sq * 0.45)
-	_spine.rotation = Vector3(0, deg_to_rad(float(cur["twist"])), -deg_to_rad(float(cur["lean"])))
-	_head.rotation.z = -deg_to_rad(float(cur["head"]))
-	for key in ["ua_f", "la_f", "ua_b", "la_b", "th_f", "sh_f", "th_b", "sh_b"]:
-		var n: Node3D = _j[key]
-		var ang: float = cur[key]
-		if key.begins_with("ua"):
-			# arms hang from the (leaning) chest; keep the authored angle in hip space
-			ang += float(cur["lean"])
-		n.rotation.z = deg_to_rad(ang)
-	for side in ["f", "b"]:
-		var world_ang: float = cur["ft_" + side]
-		var leg: float = float(cur["th_" + side]) + float(cur["sh_" + side])
-		var fj: Node3D = _j["ft_" + side]
-		fj.rotation.z = deg_to_rad(world_ang - leg)
+	for bn in BONES:
+		var a: int = bn[0]
+		var b: int = bn[1]
+		var d := _tmp[b] - _tmp[a]
+		var ln := d.length()
+		_p[b] = _p[a] + (d / ln if ln > 0.0001 else Vector3.UP) * float(bn[2]) * s
+	# additive: upper body lean / recoil about the hips
+	var ang := deg_to_rad(lean_add - _recoil)
+	if absf(ang) > 0.0005:
+		var rb := Basis(Vector3(0, 0, 1), -ang)
+		var h := _p[HIPS]
+		for j in UPPER:
+			_p[j] = h + rb * (_p[j] - h)
+	# squash about the feet
+	var sq := clampf(_sq, -0.3, 0.3)
+	if absf(sq) > 0.001:
+		var hx := _p[HIPS].x
+		var hz := _p[HIPS].z
+		for j in NJ:
+			var q := _p[j]
+			_p[j] = Vector3(hx + (q.x - hx) * (1.0 - sq * 0.45), q.y * (1.0 + sq), hz + (q.z - hz) * (1.0 - sq * 0.45))
+	_place()
+
+
+func _place() -> void:
+	for l in _limbs:
+		var mi: MeshInstance3D = l[0]
+		var a := _p[int(l[1])]
+		var b := _p[int(l[2])]
+		var d := b - a
+		var ln := d.length()
+		if ln < 0.0001:
+			continue
+		var y := d / ln
+		var hint := Vector3(0, 0, 1) if absf(y.z) < 0.9 else Vector3(1, 0, 0)
+		var x := y.cross(hint).normalized()
+		var z := x.cross(y)
+		mi.transform = Transform3D(Basis(x, y * (ln / float(l[3])), z), (a + b) * 0.5)
+	for k in _knobs:
+		(k[0] as MeshInstance3D).position = _p[int(k[1])]
+	# the body's frame: up the spine, right across the shoulders
+	var right := _p[R_SH] - _p[L_SH]
+	var up := (_p[CHEST] - _p[HIPS]).normalized()
+	var fwd := up.cross(right).normalized()
+	if fwd.length() < 0.5:
+		fwd = Vector3(1, 0, 0)
+	var torso := Basis(fwd, up, fwd.cross(up)).orthonormalized()
+	_chest.transform = Transform3D(torso, _p[CHEST])
+	var hip_right := _p[R_HIP] - _p[L_HIP]
+	var pf := Vector3.UP.cross(hip_right).normalized()
+	var up2 := (_p[SPINE] - _p[HIPS]).normalized()
+	if pf.length() < 0.5:
+		pf = fwd
+	_pelvis.transform = Transform3D(Basis(pf, up2, pf.cross(up2)).orthonormalized(), _p[HIPS])
+	# head: looks along the chest, tilted with the neck
+	var hup := (_p[HEAD_TOP] - _p[HEAD]).normalized()
+	var hf := (fwd - hup * fwd.dot(hup)).normalized()
+	if hf.length() < 0.5:
+		hf = fwd
+	var hb := Basis(hf, hup, hf.cross(hup))
+	_head.transform = Transform3D(hb, _p[HEAD] + hup * 0.12 * size)
+	_neck.transform = Transform3D(hb, _p[NECK])
+	# fists and hands (a hand's -Y runs along the forearm, for weapons)
+	for f in _fists:
+		var w0 := _p[int(f[1])]
+		var w1 := _p[int(f[2])]
+		var fm: MeshInstance3D = f[0]
+		var fy := (w0 - w1).normalized()
+		var fx := fy.cross(Vector3(0, 0, 1)).normalized()
+		if fx.length() < 0.5:
+			fx = Vector3(1, 0, 0)
+		fm.transform = Transform3D(Basis(fx, fy * 1.15, fx.cross(fy) * 0.9), w0.lerp(w1, 0.55))
+	_set_hand(_ends["hand_f"], R_EL, R_WR, R_HA)
+	_set_hand(_ends["hand_b"], L_EL, L_WR, L_HA)
+	(_ends["foot_f"] as Node3D).position = _p[R_TO]
+	(_ends["foot_b"] as Node3D).position = _p[L_TO]
+
+
+func _set_hand(n: Node3D, el: int, wr: int, ha: int) -> void:
+	var y := (_p[el] - _p[wr]).normalized()
+	var x := y.cross(Vector3(0, 0, 1)).normalized()
+	if x.length() < 0.5:
+		x = Vector3(1, 0, 0)
+	n.transform = Transform3D(Basis(x, y, x.cross(y)), _p[wr].lerp(_p[ha], 0.5))
+
+
+## Forward kinematics of a procedural pose (joint angles in degrees, side view).
+## "f" limbs are the body's right side (+z), "b" the left.
+func _fk(c: Dictionary, out: PackedVector3Array) -> void:
+	var s := size
+	var sq := clampf(float(c.get("sq", 0.0)), -0.3, 0.3)
+	var rb := Basis.from_euler(Vector3(deg_to_rad(float(c["roll"])), deg_to_rad(float(c["yaw"])), -deg_to_rad(float(c["spin"]))))
+	rb = rb * Basis.from_scale(Vector3(1.0 - sq * 0.45, 1.0 + sq, 1.0 - sq * 0.45))
+	var root := Transform3D(rb, Vector3(float(c["hip_x"]) * s, (0.99 + float(c["hip_y"])) * s, 0))
+	var lean := float(c["lean"])
+	var spine := root * Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(float(c["twist"])), -deg_to_rad(lean))), Vector3.ZERO)
+	out[HIPS] = root.origin
+	out[SPINE] = spine * Vector3(0, 0.2 * s, 0)
+	out[CHEST] = spine * Vector3(0, 0.42 * s, 0)
+	out[NECK] = spine * Vector3(0, 0.5 * s, 0)
+	out[HEAD] = spine * Vector3(0, 0.57 * s, 0)
+	var hb := spine.basis * Basis(Vector3(0, 0, 1), -deg_to_rad(float(c["head"])))
+	out[HEAD_TOP] = out[HEAD] + hb * Vector3(0, 0.26 * s, 0)
+	for side in 2:
+		var sd := "f" if side == 0 else "b"
+		var zz := 1.0 if side == 0 else -1.0
+		var i_sh := R_SH if side == 0 else L_SH
+		var sh := spine * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(float(c["ua_" + sd]) + lean)), Vector3(0, 0.38 * s, 0.165 * s * zz))
+		var el := sh * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(float(c["la_" + sd]))), Vector3(0, -0.29 * s, 0))
+		out[i_sh] = sh.origin
+		out[i_sh + 1] = el.origin
+		out[i_sh + 2] = el * Vector3(0, -0.25 * s, 0)
+		out[i_sh + 3] = el * Vector3(0, -0.32 * s, 0)
+		var i_hip := R_HIP if side == 0 else L_HIP
+		var th := float(c["th_" + sd])
+		var shn := float(c["sh_" + sd])
+		var hp := root * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(th)), Vector3(0, -0.04 * s, 0.1 * s * zz))
+		var kn := hp * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(shn)), Vector3(0, -0.44 * s, 0))
+		var an := kn * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(float(c["ft_" + sd]) - th - shn)), Vector3(0, -0.44 * s, 0))
+		out[i_hip] = hp.origin
+		out[i_hip + 1] = kn.origin
+		out[i_hip + 2] = an.origin
+		out[i_hip + 3] = an * Vector3(0, -0.14 * s, 0)
 
 
 func _tick_scarf(dt: float) -> void:
@@ -476,12 +791,16 @@ func _tick_scarf(dt: float) -> void:
 		_scarf_mesh.surface_add_vertex(p3 - side * wdt)
 	_scarf_mesh.surface_end()
 
-
 func end_pos(key: String) -> Vector3:
 	var n: Node3D = _ends.get(key)
 	if n == null:
 		return global_position
 	return n.global_position
+
+
+## Rig-space joint position (see the joint constants).
+func joint(j: int) -> Vector3:
+	return _p[j]
 
 
 ## The body's meshes (not the scarf), for afterimages.

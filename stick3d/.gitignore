@@ -2,3 +2,4 @@
 .godot/
 *.import
 *.uid
+tools/__pycache__/

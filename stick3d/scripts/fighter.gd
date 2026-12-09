@@ -246,3 +246,24 @@ func sync_visual(dt: float) -> void:
 	position = Vector3(pos.x, pos.y, z_depth)
 	rig.face(facing)
 	rig.tick(dt)
+
+
+## Drives a motion capture strike so that its impact lands on the attack's active window:
+## the wind-up is squeezed into the start phase, the impact is held through the active
+## phase, and the follow-through plays out over the recovery.
+func drive_strike(nm: String, lead: float = 0.3, tail: float = 0.45) -> void:
+	var hit: float = RigScript.clip_hit(nm)
+	var ln: float = RigScript.clip_len(nm)
+	var st: float = atk.get("start", 0.1)
+	var ac: float = atk.get("active", 0.1)
+	var rc: float = atk.get("recover", 0.2)
+	var t0 := maxf(0.0, hit - lead)
+	var t: float
+	if atk_t < st:
+		var k := clampf(atk_t / st, 0.0, 1.0)
+		t = lerpf(t0, hit, k * k * (3.0 - 2.0 * k) * 0.35 + k * 0.65)
+	elif atk_t < st + ac:
+		t = lerpf(hit, hit + 0.05, (atk_t - st) / ac)
+	else:
+		t = lerpf(hit + 0.05, minf(ln, hit + tail), clampf((atk_t - st - ac) / rc, 0.0, 1.0))
+	rig.drive(nm, t, 0.05)

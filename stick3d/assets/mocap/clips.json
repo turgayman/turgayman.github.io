@@ -1,0 +1,339 @@
+{
+ "joints": [
+  "hips",
+  "spine",
+  "chest",
+  "neck",
+  "head",
+  "head_top",
+  "l_shoulder",
+  "l_elbow",
+  "l_wrist",
+  "l_hand",
+  "r_shoulder",
+  "r_elbow",
+  "r_wrist",
+  "r_hand",
+  "l_hip",
+  "l_knee",
+  "l_ankle",
+  "l_toe",
+  "r_hip",
+  "r_knee",
+  "r_ankle",
+  "r_toe"
+ ],
+ "rig": [
+  [
+   "hips",
+   "spine",
+   0.2
+  ],
+  [
+   "spine",
+   "chest",
+   0.22
+  ],
+  [
+   "chest",
+   "neck",
+   0.08
+  ],
+  [
+   "neck",
+   "head",
+   0.07
+  ],
+  [
+   "head",
+   "head_top",
+   0.26
+  ],
+  [
+   "chest",
+   "l_shoulder",
+   0.17
+  ],
+  [
+   "l_shoulder",
+   "l_elbow",
+   0.29
+  ],
+  [
+   "l_elbow",
+   "l_wrist",
+   0.25
+  ],
+  [
+   "l_wrist",
+   "l_hand",
+   0.07
+  ],
+  [
+   "chest",
+   "r_shoulder",
+   0.17
+  ],
+  [
+   "r_shoulder",
+   "r_elbow",
+   0.29
+  ],
+  [
+   "r_elbow",
+   "r_wrist",
+   0.25
+  ],
+  [
+   "r_wrist",
+   "r_hand",
+   0.07
+  ],
+  [
+   "hips",
+   "l_hip",
+   0.11
+  ],
+  [
+   "l_hip",
+   "l_knee",
+   0.44
+  ],
+  [
+   "l_knee",
+   "l_ankle",
+   0.44
+  ],
+  [
+   "l_ankle",
+   "l_toe",
+   0.14
+  ],
+  [
+   "hips",
+   "r_hip",
+   0.11
+  ],
+  [
+   "r_hip",
+   "r_knee",
+   0.44
+  ],
+  [
+   "r_knee",
+   "r_ankle",
+   0.44
+  ],
+  [
+   "r_ankle",
+   "r_toe",
+   0.14
+  ]
+ ],
+ "clips": {
+  "stance": {
+   "frames": 35,
+   "fps": 60.0,
+   "loop": true,
+   "src": "135_04",
+   "hips_y": 0.808,
+   "offset": 0
+  },
+  "ready": {
+   "frames": 65,
+   "fps": 60.0,
+   "loop": true,
+   "src": "135_11",
+   "hips_y": 0.651,
+   "offset": 35
+  },
+  "guard_box": {
+   "frames": 95,
+   "fps": 60.0,
+   "loop": true,
+   "src": "13_17",
+   "hips_y": 0.904,
+   "offset": 100
+  },
+  "run": {
+   "frames": 40,
+   "fps": 60.0,
+   "loop": true,
+   "src": "16_35",
+   "hips_y": 0.968,
+   "offset": 195
+  },
+  "walk": {
+   "frames": 71,
+   "fps": 60.0,
+   "loop": true,
+   "src": "16_15",
+   "hips_y": 1.002,
+   "offset": 235
+  },
+  "jump": {
+   "frames": 120,
+   "fps": 60.0,
+   "loop": false,
+   "src": "118_01",
+   "hips_y": 0.848,
+   "offset": 306
+  },
+  "flip_back": {
+   "frames": 33,
+   "fps": 60.0,
+   "loop": false,
+   "src": "87_03",
+   "hips_y": 1.066,
+   "offset": 426
+  },
+  "flip_front": {
+   "frames": 33,
+   "fps": 60.0,
+   "loop": false,
+   "src": "87_03",
+   "hips_y": 1.066,
+   "offset": 459
+  },
+  "spin_kick": {
+   "frames": 54,
+   "fps": 60.0,
+   "loop": false,
+   "src": "88_06",
+   "hit": 0.35,
+   "reach": 0.916,
+   "hips_y": 0.951,
+   "offset": 492
+  },
+  "jab": {
+   "frames": 21,
+   "fps": 60.0,
+   "loop": false,
+   "src": "13_17",
+   "hit": 0.233,
+   "reach": 0.471,
+   "hips_y": 0.988,
+   "offset": 546
+  },
+  "cross": {
+   "frames": 36,
+   "fps": 60.0,
+   "loop": false,
+   "src": "13_17",
+   "hit": 0.183,
+   "reach": 0.563,
+   "hips_y": 0.942,
+   "offset": 567
+  },
+  "straight": {
+   "frames": 33,
+   "fps": 60.0,
+   "loop": false,
+   "src": "144_20",
+   "hit": 0.217,
+   "reach": 0.682,
+   "hips_y": 0.957,
+   "offset": 603
+  },
+  "round_kick": {
+   "frames": 84,
+   "fps": 60.0,
+   "loop": false,
+   "src": "135_07",
+   "hit": 0.5,
+   "reach": 0.857,
+   "hips_y": 0.791,
+   "offset": 636
+  },
+  "front_kick": {
+   "frames": 60,
+   "fps": 60.0,
+   "loop": false,
+   "src": "135_04",
+   "hit": 0.55,
+   "reach": 0.805,
+   "hips_y": 0.784,
+   "offset": 720
+  },
+  "lunge_punch": {
+   "frames": 72,
+   "fps": 60.0,
+   "loop": false,
+   "src": "135_09",
+   "hit": 0.783,
+   "reach": 0.618,
+   "hips_y": 0.809,
+   "offset": 780
+  },
+  "air_kick": {
+   "frames": 45,
+   "fps": 60.0,
+   "loop": false,
+   "src": "90_05",
+   "hit": 0.117,
+   "reach": 0.904,
+   "hips_y": 1.145,
+   "offset": 852
+  },
+  "knockdown": {
+   "frames": 72,
+   "fps": 60.0,
+   "loop": false,
+   "src": "90_18",
+   "hips_y": 1.042,
+   "offset": 897
+  },
+  "fall_face": {
+   "frames": 111,
+   "fps": 60.0,
+   "loop": false,
+   "src": "90_16",
+   "hips_y": 1.047,
+   "offset": 969
+  },
+  "getup_back": {
+   "frames": 186,
+   "fps": 60.0,
+   "loop": false,
+   "src": "140_08",
+   "hips_y": 0.1,
+   "offset": 1080
+  },
+  "getup_face": {
+   "frames": 228,
+   "fps": 60.0,
+   "loop": false,
+   "src": "140_01",
+   "hips_y": 0.148,
+   "offset": 1266
+  },
+  "box_jab": {
+   "frames": 42,
+   "fps": 60.0,
+   "loop": false,
+   "src": "13_17",
+   "hit": 0.217,
+   "reach": 0.316,
+   "hips_y": 0.895,
+   "offset": 1494
+  },
+  "box_hook": {
+   "frames": 48,
+   "fps": 60.0,
+   "loop": false,
+   "src": "13_17",
+   "hit": 0.2,
+   "reach": 0.689,
+   "hips_y": 0.909,
+   "offset": 1536
+  },
+  "sword_idle": {
+   "frames": 59,
+   "fps": 60.0,
+   "loop": true,
+   "src": "02_07",
+   "hips_y": 1.006,
+   "offset": 1584
+  }
+ }
+}

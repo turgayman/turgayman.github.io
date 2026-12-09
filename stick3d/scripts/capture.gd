@@ -31,6 +31,9 @@ func _ready() -> void:
 		if a == "--only=poses":
 			_pose_sheet.call_deferred()
 			return
+		if a == "--only=clips":
+			_pose_sheet.call_deferred("clips")
+			return
 		if a == "--only=stage2":
 			_stage2_tour.call_deferred()
 			return
@@ -470,10 +473,23 @@ func _moves_tour() -> void:
 	get_tree().quit()
 
 
-func _pose_sheet() -> void:
+func _pose_sheet(mode: String = "poses") -> void:
 	var g = load("res://scripts/posegallery.gd").new()
+	g.mode = mode
 	Game.main.set_screen_now(g)
 	await _wait(0.2)
+	if mode == "clips":
+		# close-ups, a row at a time, from the game camera's height and a little to the side
+		var rows: int = g.CLIP_ROWS.size()
+		for ri in rows:
+			g.cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+			g.cam.fov = 30.0
+			g.cam.position = Vector3(6.9, -ri * 2.6 + 0.2, 13.0)
+			g.cam.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
+			await _wait(0.05)
+			await _shot("clip_" + String(g.CLIP_ROWS[ri]))
+		get_tree().quit()
+		return
 	await _shot("poses_side")
 	for c in g.get_children():
 		if c is Node3D and c.has_method("snap_pose"):
