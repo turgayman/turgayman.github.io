@@ -890,3 +890,172 @@ func _touch(idx: int, pressed: bool, at: Vector2, drag := false) -> void:
 		t.position = at
 		e = t
 	Input.parse_input_event(e)
+
+
+## `--only=slow16`: 1-6 played by pressing the buttons slowly, a little at a time, like the
+## player does. Every frame checks that Blip can be seen: inside the view, drawn with a width,
+## not inside a wall. Shots of the first few problems are saved.
+func _only_slow16() -> void:
+	get_tree().root.content_scale_size = Vector2i(1560, 720)
+	get_tree().root.size = Vector2i(1560, 720)
+	var slot: int = Game.normal_slot(0, 5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 3
+	var shots := 0
+	var problems := {}
+	var total := 0
+	for run in 12:
+		var d = LevelScript.new()
+		d.setup(0, slot)
+		Game.main.set_screen_now(d)
+		await _wait(1.6)
+		var t := 0
+		var next := 0
+		var rel_r := -1
+		var rel_l := -1
+		var rel_j := -1
+		var best_y := 99999.0
+		while t < 120 * 40 and d.state != "results" and d.state != "clear":
+			t += 1
+			if t >= next:
+				# one slow press: right, right+jump, jump, a little left
+				var r := rng.randf()
+				var hold := rng.randi_range(8, 50)
+				if r < 0.45:
+					_press("right", true)
+					rel_r = t + hold
+				elif r < 0.8:
+					_press("right", true)
+					_press("jump", true)
+					rel_r = t + hold + 20
+					rel_j = t + rng.randi_range(6, 30)
+				elif r < 0.93:
+					_press("jump", true)
+					rel_j = t + rng.randi_range(6, 30)
+				else:
+					_press("left", true)
+					rel_l = t + rng.randi_range(5, 20)
+				next = t + rng.randi_range(25, 110)
+			if t == rel_r:
+				_press("right", false)
+			if t == rel_l:
+				_press("left", false)
+			if t == rel_j:
+				_press("jump", false)
+			await get_tree().physics_frame
+			var pl = d.player
+			if not pl.alive or d.state != "play":
+				continue
+			total += 1
+			best_y = minf(best_y, pl.position.y)
+			var why := ""
+			var sp: Vector2 = pl.get_global_transform_with_canvas().origin
+			var vr := Rect2(Vector2.ZERO, d.get_viewport_rect().size)
+			if not vr.grow(-4.0).has_point(sp + Vector2(0, -20)):
+				why = "offscreen"
+			elif pl.facing == 0.0:
+				why = "facing0"
+			elif not pl.visible or not pl.is_visible_in_tree():
+				why = "hidden"
+			elif pl.modulate.a < 0.5 or pl.self_modulate.a < 0.5:
+				why = "faded"
+			elif is_nan(pl.position.x) or is_nan(pl.position.y):
+				why = "nan"
+			elif d.point_solid(pl.position) or d.point_solid(pl.position + Vector2(0, -12)):
+				why = "in_wall"
+			if why != "":
+				problems[why] = int(problems.get(why, 0)) + 1
+				if shots < 8 and int(problems[why]) % 30 == 1:
+					shots += 1
+					print("PROBLEM ", why, " run=", run, " t=", t, " pos=", pl.position, " vel=", pl.vel, " screen=", sp,
+						" cam=", d.camera.position, " floor=", pl.on_floor, " wall=", pl.wall_dir, " frame=", pl._frame)
+					await _shot("slow16_%s_%d" % [why, run])
+		_press("right", false)
+		_press("left", false)
+		_press("jump", false)
+		print("RUN ", run, " state=", d.state, " deaths=", d.deaths, " highest_y=", int(best_y), " t=", t / 120)
+	print("SLOW16 frames=", total, " problems=", problems)
+
+
+## `--only=pix16`: 1-6 with slow touch presses; every few frames the real rendered picture is
+## checked for Blip's green body around where Blip should be.
+func _only_pix16() -> void:
+	get_tree().root.content_scale_size = Vector2i(1560, 720)
+	get_tree().root.size = Vector2i(1560, 720)
+	Game.touch_enabled = true
+	var slot: int = Game.normal_slot(0, 5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 5
+	var body := Color8(93, 212, 170)
+	var misses := 0
+	var checks := 0
+	var shots := 0
+	for run in 6:
+		var climber := run >= 3  # runs 3..5 play the way the tip says
+		var d = LevelScript.new()
+		d.setup(0, slot)
+		Game.main.set_screen_now(d)
+		await _wait(1.6)
+		var mx: float = d.touch._split() * 1.5
+		var t := 0
+		var next := 0
+		var rel_m := -1
+		var rel_j := -1
+		var best_y := 99999.0
+		if climber:
+			_touch(0, true, Vector2(mx, 620))
+		while t < 120 * 30 and d.state != "results" and d.state != "clear":
+			t += 1
+			if t >= next:
+				if climber:
+					_touch(1, true, Vector2(1400 + rng.randf_range(-60, 60), 600))
+					rel_j = t + rng.randi_range(80, 260)
+					next = rel_j + rng.randi_range(15, 60)
+				else:
+					var r := rng.randf()
+					if r < 0.5:
+						_touch(0, true, Vector2(mx + rng.randf_range(-30, 30), 620))
+						rel_m = t + rng.randi_range(10, 60)
+					if r > 0.3:
+						_touch(1, true, Vector2(1400 + rng.randf_range(-60, 60), 600))
+						rel_j = t + rng.randi_range(6, 35)
+					next = t + rng.randi_range(25, 100)
+			if t == rel_m:
+				_touch(0, false, Vector2(mx, 620))
+			if t == rel_j:
+				_touch(1, false, Vector2(1400, 600))
+			await get_tree().physics_frame
+			var pl = d.player
+			if pl.alive:
+				best_y = minf(best_y, pl.position.y)
+			if t % 2 != 0 or not pl.alive or d.state != "play":
+				continue
+			var deaths0: int = d.deaths
+			await RenderingServer.frame_post_draw
+			if not pl.alive or d.deaths != deaths0 or d.state != "play":
+				continue
+			var img := get_viewport().get_texture().get_image()
+			var sp: Vector2 = pl.get_global_transform_with_canvas().origin
+			var n := 0
+			for yy in range(int(sp.y) - 60, int(sp.y) + 20, 3):
+				for xx in range(int(sp.x) - 40, int(sp.x) + 40, 3):
+					if xx < 0 or yy < 0 or xx >= img.get_width() or yy >= img.get_height():
+						continue
+					var c := img.get_pixel(xx, yy)
+					if absf(c.r - body.r) + absf(c.g - body.g) + absf(c.b - body.b) < 0.2:
+						n += 1
+			checks += 1
+			if n < 6:
+				misses += 1
+				print("MISS run=", run, " t=", t, " n=", n, " pos=", pl.position, " screen=", sp, " frame=", pl._frame)
+				if shots < 6:
+					shots += 1
+					img.save_png(Game.capture_dir + "/miss_%d_%d.png" % [run, t])
+			if climber and t % 240 == 0 and shots < 10:
+				shots += 1
+				img.save_png(Game.capture_dir + "/climb_%d_%d.png" % [run, t])
+		_touch(0, false, Vector2(mx, 620))
+		_touch(1, false, Vector2(1400, 600))
+		print("RUN ", run, " climber=", climber, " deaths=", d.deaths, " state=", d.state, " time=", snappedf(t / 120.0, 0.1), " highest_y=", int(best_y))
+		await _wait(0.5)
+	print("PIX16 checks=", checks, " misses=", misses)

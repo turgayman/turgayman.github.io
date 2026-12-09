@@ -147,7 +147,7 @@ func _level_card(w: int, li: int) -> Button:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", -2)
 	b.add_child(v)
-	var num := UI.label("%d-%d" % [w + 1, li + 1] if unlocked else "?", 40 if small else 46, wd["color"] if unlocked else Color.WHITE)
+	var num := UI.label(Game.level_label(w, li) if unlocked else "?", 40 if small else 46, wd["color"] if unlocked else Color.WHITE)
 	if is_boss:
 		# the boss itself instead of a number
 		num.text = " "

@@ -44,7 +44,10 @@ static func populate(lv) -> void:
 		else:
 			var gm := Gem.new()
 			lv.add_child(gm)
-			gm.setup(lv, pos, {"tex": GEMS[lv.world_index % GEMS.size()]})
+			# never the colour of this level's goal crystal, so a bonus gem is not mistaken for the goal
+			var goal_gem: String = lv.goal.gem if lv.goal != null else ""
+			var pick: Array = GEMS.filter(func(g): return g != goal_gem and g != "gem_blue")
+			gm.setup(lv, pos, {"tex": pick[lv.world_index % pick.size()]})
 			lv.objects.append(gm)
 	# walkers on long flat floors the path runs over
 	if lv.mode == "story" and lv.world_index == 0 and lv.level_index < 2:
@@ -88,6 +91,12 @@ static func _solid(k: int) -> bool:
 
 ## Runs of floor at least 5 tiles long with two clear tiles above, that coins pass over (so the
 ## path goes there), away from the start, the flags and the crystal. [x0, x1, top_row]
+static func _tall_wall(lv, x: int, y: int) -> bool:
+	if x < 0 or x >= lv.w:
+		return false
+	return _solid(lv.cell(x, y - 1)) and _solid(lv.cell(x, y - 2)) and _solid(lv.cell(x, y - 3))
+
+
 static func _floor_segments(lv, coins: Array) -> Array:
 	var out: Array = []
 	var avoid: Array = [lv.spawn_pos]
@@ -106,6 +115,13 @@ static func _floor_segments(lv, coins: Array) -> Array:
 			while x < lv.w and _solid(lv.cell(x, y)) and lv.cell(x, y - 1) == TL.EMPTY and lv.cell(x, y - 2) == TL.EMPTY:
 				x += 1
 			var x1 := x - 1
+			# keep away from the foot of a tall wall: that is where Blip stops to climb
+			if _tall_wall(lv, x1 + 1, y):
+				x1 -= 4
+			if _tall_wall(lv, x0 - 1, y):
+				x0 += 4
+			if x1 - x0 < 3:
+				continue
 			# cut out the start, the flags and the crystal (2 tiles each side)
 			var parts: Array = [[x0, x1]]
 			for av: Vector2 in avoid:

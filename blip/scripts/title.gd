@@ -79,7 +79,7 @@ func _ready() -> void:
 	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(pl)
 	var ld: Dictionary = Game.Levels.WORLDS[c.x]["levels"][c.y]
-	var what := "%d-%d  ·  %s" % [c.x + 1, c.y + 1, String(ld.get("name", ""))]
+	var what := "%s  ·  %s" % [Game.level_label(c.x, c.y), String(ld.get("name", ""))]
 	if ld.has("boss"):
 		what = "BOSS  ·  " + String(ld.get("name", "")).to_upper()
 	var cp := Game.resume_flag(c.x, c.y)

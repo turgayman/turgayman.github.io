@@ -85,7 +85,7 @@ var _paused := false
 var _pause_menu
 var _intro_t := 1.6
 ## Short tips for levels that teach a move, shown at the start and after a death.
-const HINTS := {"1-6": "İPUCU: Duvara doğru basılı tut ve zıpla, duvara tırmanırsın!"}
+const HINTS := {"1-6": "TIRMANMAK İÇİN: duvara doğru bas ve ZIPLA'yı basılı tut!"}
 var hint := ""
 var hint_t := 0.0
 
@@ -115,7 +115,7 @@ func setup(wi: int, li: int) -> void:
 	level_index = li
 	world = Levels.WORLDS[wi]
 	data = world["levels"][li]
-	level_id = "%d-%d" % [wi + 1, li + 1]
+	level_id = Game.level_label(wi, li)
 	hint = HINTS.get(level_id, "")
 	terrain = world["terrain"]
 	gem_color = world["gem_color"]

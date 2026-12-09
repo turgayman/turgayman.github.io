@@ -227,6 +227,9 @@ func tick(dt: float) -> void:
 			_do_jump()
 		elif _wall_coyote > 0.0:
 			_do_wall_jump(_last_wall, ax == float(_last_wall) and _inner_wall(_last_wall))
+	elif jump_held and not on_floor and wall_dir != 0 and ax == float(wall_dir) and vel.y > -40.0 and _inner_wall(wall_dir):
+		# holding toward a wall with jump held keeps climbing it, no timing needed
+		_do_wall_jump(wall_dir, true)
 
 	# --- move & collide
 	_was_floor = on_floor
@@ -326,6 +329,7 @@ func _do_wall_jump(dir: int, climb: bool = false) -> void:
 	vel.x = -float(dir) * (CLIMB_X if climb else WALL_JUMP_X)
 	vel.y = -(CLIMB_Y if climb else WALL_JUMP_Y)
 	_jumping = true
+	_boost = climb  # a climb is always a full hop, even from a short tap
 	_buffer = 0.0
 	_wall_coyote = 0.0
 	_wall_lock = CLIMB_LOCK if climb else WALL_LOCK

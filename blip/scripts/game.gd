@@ -180,6 +180,17 @@ static func is_boss_level(w: int, l: int) -> bool:
 	return l >= 0 and l < lv.size() and (lv[l] as Dictionary).has("boss")
 
 
+## What the player sees: normal levels are numbered 1-1 ... 1-12 and the bosses 1-B1 ... 1-B4.
+static func level_label(w: int, l: int) -> String:
+	var lv: Array = Levels.WORLDS[w]["levels"]
+	var boss := is_boss_level(w, l)
+	var c := 0
+	for i in mini(l + 1, lv.size()):
+		if (lv[i] as Dictionary).has("boss") == boss:
+			c += 1
+	return "%d-%s%d" % [w + 1, "B" if boss else "", c]
+
+
 ## Slot of the n-th (0 based) normal level of a world.
 static func normal_slot(w: int, n: int) -> int:
 	var lv: Array = Levels.WORLDS[w]["levels"]
