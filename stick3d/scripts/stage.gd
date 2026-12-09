@@ -209,6 +209,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if Net.online_info.is_connected(_on_online_info):
+		Net.online_info.disconnect(_on_online_info)
 	if coop:
 		if Net.got.is_connected(_on_net):
 			Net.got.disconnect(_on_net)
@@ -2158,7 +2160,8 @@ func _survival_over() -> void:
 	_surv_over = true
 	finished = true
 	var reached := maxi(0, wave - 1)
-	var gold := reached * 8
+	var event := not coop and idx == Meta.week_theme(StageData.STAGES.size())
+	var gold := reached * 8 * (Meta.EVENT_GOLD_K if event else 1)
 	if gold > 0:
 		Meta.add_gold(gold)
 	var record := reached > best_wave
@@ -2176,15 +2179,16 @@ func _survival_over() -> void:
 	create_tween().tween_property(bg, "color:a", 0.74, 1.0)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.anchor_top = 0.3
-	box.anchor_bottom = 0.3
+	box.anchor_top = 0.14
+	box.anchor_bottom = 0.14
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_END
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_clear_layer.add_child(box)
 	var lines := [["DÜŞTÜN", 64, Color(0.85, 0.12, 0.1), Game.font_title],
 		["%d dalga dayandın" % reached, 36, Color(0.96, 0.93, 0.86), Game.font_title],
 		[("YENİ REKOR!" if record else "en iyi: %d" % maxi(best_wave, reached)), 26, Color(1.0, 0.85, 0.45) if record else Color(0.8, 0.8, 0.8), Game.font_ui],
-		["+%d altın" % (gold + gold_run), 26, Color(1.0, 0.8, 0.3), Game.font_ui]]
+		["+%d altın%s" % [gold + gold_run, "  (haftalık etkinlik x%d)" % Meta.EVENT_GOLD_K if event else ""], 26, Color(1.0, 0.8, 0.3), Game.font_ui]]
 	for ln in lines:
 		var l := Label.new()
 		l.text = String(ln[0])
@@ -2195,12 +2199,25 @@ func _survival_over() -> void:
 		l.add_theme_constant_override("outline_size", 8)
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		box.add_child(l)
+	# the weekly board, when the relay server is reachable
+	if not coop and reached > 0 and Net.online_ready():
+		_board_label = Label.new()
+		_board_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_board_label.add_theme_font_override("font", Game.font_ui)
+		_board_label.add_theme_font_size_override("font_size", 20)
+		_board_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.8))
+		_board_label.add_theme_constant_override("outline_size", 6)
+		_board_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		_board_label.text = "Haftalık sıralamaya gönderiliyor…"
+		box.add_child(_board_label)
+		Net.online_info.connect(_on_online_info)
+		Net.submit_score(reached, idx)
 	var m = MenuScript.new()
 	m.set_anchors_preset(Control.PRESET_CENTER)
-	m.anchor_top = 0.74
-	m.anchor_bottom = 0.74
+	m.anchor_top = 0.8
+	m.anchor_bottom = 0.8
 	m.font_size = 30
-	m.line_h = 50.0
+	m.line_h = 48.0
 	if coop:
 		m.set_items(["TEKRAR", "LOBİYE DÖN"] if is_host else ["LOBİYE DÖN"])
 	else:
@@ -2211,6 +2228,28 @@ func _survival_over() -> void:
 	m.chosen.connect(_on_over_choice)
 	if coop and not is_host:
 		hud.message("Ev sahibi seçiyor...", 6.0)
+
+
+var _board_label: Label
+var _rank := 0
+
+
+func _on_online_info(d: Dictionary) -> void:
+	if _board_label == null or not is_instance_valid(_board_label):
+		return
+	match String(d.get("op", "")):
+		"rank":
+			_rank = int(d.get("rank", 0))
+			_board_label.text = "Haftalık sıralama: %d." % _rank
+		"board":
+			var top: Array = d.get("top", [])
+			var lines: Array = []
+			if _rank > 0:
+				lines.append("Haftalık sıralama: %d." % _rank)
+			for k in mini(3, top.size()):
+				var e: Dictionary = top[k]
+				lines.append("%d. %s  ·  %d dalga" % [k + 1, String(e.get("name", "?")), int(e.get("wave", 0))])
+			_board_label.text = "\n".join(lines)
 
 
 func _on_over_choice(i: int) -> void:

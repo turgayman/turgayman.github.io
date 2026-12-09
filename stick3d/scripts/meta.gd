@@ -402,3 +402,35 @@ func belt_progress() -> float:
 	var a := float(BELTS[i]["pts"])
 	var b := float(BELTS[i + 1]["pts"])
 	return clampf((float(rank_points()) - a) / (b - a), 0.0, 1.0)
+
+
+# ---------------------------------------------------------------- online name and the weekly event
+
+## The name shown on the online boards: picked once, "Ninja" and four digits.
+func nick() -> String:
+	var n := String(_g("profile", "nick", ""))
+	if n == "":
+		n = "Ninja%04d" % (randi() % 10000)
+		_s("profile", "nick", n)
+		save()
+	return n
+
+
+## ISO year and week of today, e.g. [2026, 50]. The relay server counts weeks the same way.
+static func iso_week() -> Array:
+	var d := Time.get_date_dict_from_system()
+	var day := Time.get_unix_time_from_datetime_dict({"year": d["year"], "month": d["month"], "day": d["day"]})
+	var wd := (int(d["weekday"]) + 6) % 7  # Monday = 0
+	var thu := day + (3 - wd) * 86400
+	var td := Time.get_date_dict_from_unix_time(thu)
+	var jan1 := Time.get_unix_time_from_datetime_dict({"year": td["year"], "month": 1, "day": 1})
+	return [int(td["year"]), int((thu - jan1) / 86400) / 7 + 1]
+
+
+## This week's Hayatta Kalma event: the chapter whose yard pays double gold.
+static func week_theme(chapters: int = 5) -> int:
+	var w := iso_week()
+	return (int(w[0]) * 53 + int(w[1])) % chapters
+
+
+const EVENT_GOLD_K := 2

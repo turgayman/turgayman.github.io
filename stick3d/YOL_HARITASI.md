@@ -48,17 +48,19 @@ Tek telefonda iki kişi oynama iptal edildi: her oyuncu kendi telefonundan oynar
 
 | # | İş |
 |---|---|
-| 3.1 ⏳ | Oda kodu ile arkadaşla düello / ortak oyun |
-| 3.2 ⏳ | Hızlı eşleşme, sıralama puanı (lig: Bronz → Yeşim → Ejderha) |
-| 3.3 ⏳ | Haftalık turnuva, liderlik tablosu |
-| 3.4 ⏳ | Gecikmeye dayanıklı ağ kodu (girdi gecikmesi + tahmin) |
+| 3.1 ✅ | Oda kodu ile arkadaşla düello / ortak oyun (4 harfli kod, internet üzerinden) |
+| 3.2 🔶 | Hızlı eşleşme ✅ · sıralama puanı ve lig (Bronz → Yeşim → Ejderha) ⏳ |
+| 3.3 🔶 | Haftalık Hayatta Kalma liderlik tablosu ✅ · düello turnuvası ⏳ |
+| 3.4 🔶 | Ping'e göre ayarlanan girdi gecikmesi ✅ · tahmin/geri sarma ⏳ |
 
-Not: online için küçük bir sunucu gerekiyor (oda eşleştirme ve aktarma). Kod hazır olduğunda
-barındırma için senin bir hesabın gerekecek (ücretsiz katman yeterli olabilir); o adımda söyleyeceğim.
+Sunucu kodu hazır: `server/relay.py` (oda kodu, hızlı eşleşme, mesaj aktarma, haftalık tablo).
+Oyuna girmesi için bir yere kurulması gerekiyor; adımlar `server/KURULUM.md` içinde. Sunucu
+adresi oyuna girilene kadar ÇEVRİMİÇİ menüsü "sunucu henüz açılmadı" der, Wi-Fi modları çalışır.
 
 ## FAZ 4 — Canlı oyun
 
-Sezonlar, etkinlik bölümleri (Fener Bayramı, Kış Festivali), yeni bölümler ve bosslar, kostüm setleri.
+- ✅ Haftalık etkinlik: her hafta bir diyarın Hayatta Kalma arenası çift altın verir (haritada "HAFTALIK x2")
+- ⏳ Sezonlar, etkinlik bölümleri (Fener Bayramı, Kış Festivali), yeni bölümler ve bosslar, kostüm setleri
 
 ## FAZ 5 — Gelir ve yayın (sen isteyince)
 

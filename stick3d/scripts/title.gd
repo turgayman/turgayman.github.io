@@ -245,7 +245,7 @@ func _draw_title() -> void:
 	var hint := "Dokun / Enter" if not Game.touch_enabled else ""
 	if hint != "":
 		var fu: Font = Game.font_ui
-		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v1.3  ·  Destan: 5 bölüm  ·  Hayatta Kalma  ·  Wi-Fi: düello ve birlikte oyun", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
+		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v1.4  ·  Destan: 5 bölüm  ·  Hayatta Kalma  ·  Wi-Fi ve çevrimiçi: düello, birlikte oyun", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
 
 
 func _menu_items() -> Array:

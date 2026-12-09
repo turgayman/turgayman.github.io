@@ -280,6 +280,15 @@ func _draw_map() -> void:
 		line2 += "      En iyi süre: " + (Game.fmt_time(bt) if bt > 0.0 else "—") + "   ·   Hedef: " + Game.fmt_time(par)
 	_txt(Vector2(36, by + 28), line2, 18, Color(0.8, 0.8, 0.78), Game.font_ui, false, 4)
 	if s_idx >= 0 and _open(sel):
-		_txt(Vector2(36, by + 60), "Yıldızlar: bitir · hiç ölme · hedef sürenin altında", 16, Color(0.95, 0.75, 0.4, 0.8), Game.font_ui, false, 4)
+		var best := Meta.stat("survival_best")
+		_txt(Vector2(36, by + 60), "Yıldızlar: bitir · hiç ölme · hedef sürenin altında" + ("   ·   Hayatta Kalma rekoru: %d dalga" % best if best > 0 else ""), 16, Color(0.95, 0.75, 0.4, 0.8), Game.font_ui, false, 4)
+	# this week's event: one chapter's yard pays double in Hayatta Kalma
+	var ev := Meta.week_theme(StageData.CHAPTERS.size())
+	if ev < _nodes.size():
+		var ec := _nodes[ev] + Vector2(0, -64.0)
+		var pulse := 0.6 + 0.4 * sin(_t * 4.0)
+		_txt(ec + Vector2(0, -24.0 if ev == sel else 0.0), "HAFTALIK x%d" % Meta.EVENT_GOLD_K, 15, Color(1.0, 0.8, 0.3, pulse), Game.font_title, true, 5)
+		if ev == sel and _open(sel):
+			_txt(Vector2(vs.x * 0.62 - 20, by - 18), "Haftalık etkinlik: bu diyarda Hayatta Kalma altını x%d" % Meta.EVENT_GOLD_K, 16, Color(1.0, 0.8, 0.3), Game.font_ui, false, 4)
 	if _go_t >= 0.0:
 		_c.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 1, 1, clampf(_go_t / 0.45, 0.0, 1.0) * 0.6))

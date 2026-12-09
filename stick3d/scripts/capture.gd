@@ -76,6 +76,15 @@ func _ready() -> void:
 		if a.begins_with("--only=coophost"):
 			_coop_tour.call_deferred("host", a.substr(15))
 			return
+		if a == "--only=onlinequick":
+			_coop_tour.call_deferred("online", "")
+			return
+		if a.begins_with("--only=onlinecode="):
+			_coop_tour.call_deferred("code", a.substr(18))
+			return
+		if a.begins_with("--only=onlinejoin="):
+			_coop_tour.call_deferred("codejoin", a.substr(18))
+			return
 		if a.begins_with("--only=coopjoin="):
 			_coop_tour.call_deferred("join", a.substr(16))
 			return
@@ -597,6 +606,14 @@ func _lobby_shot() -> void:
 	l._show_chapters()
 	await _wait(0.3)
 	await _shot("lobby_chapters")
+	Net.stop()
+	l._show_online()
+	await _wait(0.3)
+	await _shot("lobby_online")
+	l._code = "KRTA"
+	l._state = "code_host"
+	await _wait(0.3)
+	await _shot("lobby_code")
 	get_tree().quit()
 
 
@@ -1344,6 +1361,24 @@ func _coop_tour(kind: String, arg: String) -> void:
 		if arg.begins_with("survival"):
 			mode = "survival"
 		Net.host()
+	elif kind == "online":
+		print("online: quick ", Net.online_quick())
+	elif kind == "code":
+		# open a room and leave its code in a file for the other copy
+		Net.room_code.connect(func(c: String) -> void:
+			print("online: room ", c)
+			var f := FileAccess.open(arg, FileAccess.WRITE)
+			f.store_string(c))
+		print("online: host ", Net.online_host())
+	elif kind == "codejoin":
+		var code := ""
+		var w := 0.0
+		while code == "" and w < 15.0:
+			await _wait(0.5)
+			w += 0.5
+			if FileAccess.file_exists(arg):
+				code = FileAccess.get_file_as_string(arg).strip_edges()
+		print("online: join ", code, " ", Net.online_join(code))
 	else:
 		Net.join(arg)
 	var t := 0.0
@@ -1351,7 +1386,7 @@ func _coop_tour(kind: String, arg: String) -> void:
 	var on_msg := func(msg: Array) -> void:
 		if int(msg[0]) == Net.HELLO and Net.role == "host":
 			Net.remote_look = msg[2]
-			var o := {"mode": mode, "stage": 1, "seed": 4242, "delay": 3, "epoch": 1}
+			var o := {"mode": mode, "stage": 1, "seed": 4242, "delay": Net.suggest_delay(), "epoch": 1}
 			Net.send(Net.coop_msg(o))
 			o["host"] = true
 			o["look"] = [Net.remote_look_mine(), msg[2]]
@@ -1359,7 +1394,7 @@ func _coop_tour(kind: String, arg: String) -> void:
 		elif int(msg[0]) == Net.COOP and Net.role == "client":
 			opts.merge(Net.coop_opts(msg, false))
 	Net.got.connect(on_msg)
-	while opts.is_empty() and t < 20.0:
+	while opts.is_empty() and t < 30.0:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	Net.got.disconnect(on_msg)
@@ -1372,6 +1407,7 @@ func _coop_tour(kind: String, arg: String) -> void:
 		"seed": int(opts["seed"]), "delay": int(opts["delay"]), "epoch": 1, "look": opts["look"]})
 	s.coop_bot = true
 	Game.main.set_screen_now(s)
+	print("coop tour %s: role %s online %s delay %d rtt %.3f" % [kind, Net.role, str(Net.online), int(opts["delay"]), Net.rtt])
 	for i in 8:
 		await _wait(3.0)
 		await _shot("coop_%s_%02d" % [kind, i])

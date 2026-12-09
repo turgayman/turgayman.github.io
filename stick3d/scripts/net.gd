@@ -43,6 +43,19 @@ var _join_t := -1.0
 var _ping_t := 0.0
 var _connected := false
 
+# online: both phones talk through the relay server over a WebSocket (see server/relay.py)
+signal room_code(code: String)
+signal online_info(msg: Dictionary)  # {"op": "rank"} after a score, {"op": "board"} for the week
+const DEFAULT_SERVER := ""  # wss://... once the relay is hosted
+var online := false
+var _ws: WebSocketPeer
+var _ws_open := false
+var _ws_wait := 0.0
+var _ws_first := {}
+var _side: WebSocketPeer  # short calls: scores and the weekly board
+var _side_q: Array = []
+var _side_t := 0.0
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -56,7 +69,7 @@ func room_name() -> String:
 
 
 func connected() -> bool:
-	return _connected and peer != null
+	return _connected and (peer != null or _ws != null)
 
 
 ## This device's addresses on the local network (to show, and to type in on the other phone).
@@ -130,6 +143,14 @@ func join(ip: String) -> Error:
 
 
 func stop() -> void:
+	if _ws != null:
+		if _connected:
+			send([BYE])
+			_ws.poll()
+		_ws.close()
+	_ws = null
+	_ws_open = false
+	online = false
 	if peer != null:
 		if _connected:
 			send([BYE])
@@ -168,7 +189,8 @@ func _on_peer_out(id: int) -> void:
 ## The look this phone sends: the costume chosen in the Dojo.
 func remote_look_mine() -> Dictionary:
 	var mk: Dictionary = Meta.mask()
-	return {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color(), "name": room_name()}
+	# on the internet the other side sees the game nickname, never the phone's model
+	return {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color(), "name": Meta.nick() if online else room_name()}
 
 
 ## The message that sends both phones into a co-op game (see main.start_coop for opts).
@@ -186,6 +208,10 @@ func coop_opts(msg: Array, host: bool) -> Dictionary:
 # ---------------------------------------------------------------- traffic
 
 func send(msg: Array, reliable: bool = true) -> void:
+	if _ws != null:
+		if _connected and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			_ws.send(var_to_bytes(msg))
+		return
 	if peer == null or _remote == 0:
 		return
 	peer.set_target_peer(_remote)
@@ -199,23 +225,9 @@ func poll() -> void:
 	if peer != null:
 		peer.poll()
 		while peer != null and peer.get_available_packet_count() > 0:
-			var raw: PackedByteArray = peer.get_packet()
-			var v = bytes_to_var(raw)
-			if typeof(v) != TYPE_ARRAY or (v as Array).is_empty():
-				continue
-			var msg: Array = v
-			match int(msg[0]):
-				PING:
-					send([PONG, msg[1]], false)
-				PONG:
-					var r := float(Time.get_ticks_msec() - int(msg[1])) / 1000.0
-					rtt = r if rtt <= 0.0 else lerpf(rtt, r, 0.2)
-				BYE:
-					_connected = false
-					_remote = 0
-					left.emit("bye")
-				_:
-					got.emit(msg)
+			_handle(bytes_to_var(peer.get_packet()))
+	if _ws != null:
+		_ws_poll()
 	if role == "search" and _udp != null:
 		while _udp.get_available_packet_count() > 0:
 			var pk := _udp.get_packet().get_string_from_utf8()
@@ -225,9 +237,33 @@ func poll() -> void:
 				rooms[ip] = {"name": parts[2], "t": _t, "busy": parts[3] == "1"}
 
 
+func _handle(v) -> void:
+	if typeof(v) != TYPE_ARRAY or (v as Array).is_empty():
+		return
+	var msg: Array = v
+	match int(msg[0]):
+		PING:
+			send([PONG, msg[1]], false)
+		PONG:
+			var r := float(Time.get_ticks_msec() - int(msg[1])) / 1000.0
+			rtt = r if rtt <= 0.0 else lerpf(rtt, r, 0.2)
+		BYE:
+			_connected = false
+			_remote = 0
+			left.emit("bye")
+		_:
+			got.emit(msg)
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	poll()
+	_side_poll()
+	if _ws != null and not _ws_open:
+		_ws_wait += dt
+		if _ws_wait > 8.0:
+			stop()
+			left.emit("server")
 	if role == "host" and _udp != null:
 		_beacon_t -= dt
 		if _beacon_t <= 0.0:
@@ -258,3 +294,156 @@ func _beacon() -> void:
 	for t in targets:
 		_udp.set_dest_address(t, BEACON_PORT)
 		_udp.put_packet(msg)
+
+
+# ---------------------------------------------------------------- online
+
+## The relay's address: --server=ws://... on the command line, user://online.cfg, or the default.
+func server_url() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--server="):
+			return a.substr(9)
+	var cf := ConfigFile.new()
+	if cf.load("user://online.cfg") == OK:
+		var u := String(cf.get_value("online", "server", ""))
+		if u != "":
+			return u
+	return DEFAULT_SERVER
+
+
+func online_ready() -> bool:
+	return server_url() != ""
+
+
+func online_host() -> Error:
+	return _ws_start({"op": "host", "v": VERSION})
+
+
+func online_join(code: String) -> Error:
+	return _ws_start({"op": "join", "code": code.to_upper().strip_edges(), "v": VERSION})
+
+
+func online_quick() -> Error:
+	return _ws_start({"op": "quick", "v": VERSION})
+
+
+## How many steps ahead the controls are sent: more over the internet, by the measured ping.
+func suggest_delay() -> int:
+	if not online:
+		return 3
+	return clampi(int(ceil(rtt * 30.0)) + 2, 4, 10)
+
+
+func _ws_start(first: Dictionary) -> Error:
+	stop()
+	var url := server_url()
+	if url == "":
+		return ERR_UNCONFIGURED
+	_ws = WebSocketPeer.new()
+	var err := _ws.connect_to_url(url)
+	if err != OK:
+		_ws = null
+		return err
+	role = "online"
+	online = true
+	_ws_open = false
+	_ws_wait = 0.0
+	_ws_first = first
+	return OK
+
+
+func _ws_poll() -> void:
+	_ws.poll()
+	var st := _ws.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
+		if not _ws_open:
+			_ws_open = true
+			_ws.send_text(JSON.stringify(_ws_first))
+		while _ws != null and _ws.get_available_packet_count() > 0:
+			var raw := _ws.get_packet()
+			if _ws.was_string_packet():
+				var d = JSON.parse_string(raw.get_string_from_utf8())
+				if typeof(d) == TYPE_DICTIONARY:
+					_ws_control(d)
+			else:
+				_handle(bytes_to_var(raw))
+	elif st == WebSocketPeer.STATE_CLOSED:
+		var was := _connected
+		var opened := _ws_open
+		_ws = null
+		_ws_open = false
+		_connected = false
+		_remote = 0
+		role = ""
+		online = false
+		left.emit("gone" if was else ("server" if not opened else "closed"))
+
+
+func _ws_control(d: Dictionary) -> void:
+	match String(d.get("op", "")):
+		"room":
+			room_code.emit(String(d.get("code", "")))
+		"paired":
+			role = "host" if bool(d.get("host", false)) else "client"
+			_remote = 1
+			_connected = true
+			_ping_t = 0.0
+			if role == "client":
+				send([HELLO, VERSION, remote_look_mine()])
+			joined.emit()
+		"left":
+			_connected = false
+			_remote = 0
+			left.emit("gone")
+		"error":
+			var why := String(d.get("reason", "bad"))
+			stop()
+			left.emit("err_" + why)
+		_:
+			online_info.emit(d)
+
+
+## Sends a Hayatta Kalma result to this week's board; the rank comes back as online_info.
+func submit_score(wave: int, theme: int) -> void:
+	_side_call([{"op": "score", "name": Meta.nick(), "wave": wave, "theme": theme}, {"op": "top"}])
+
+
+func fetch_board() -> void:
+	_side_call([{"op": "top"}])
+
+
+func _side_call(msgs: Array) -> void:
+	if not online_ready():
+		return
+	if _side != null:
+		_side.close()
+	_side = WebSocketPeer.new()
+	if _side.connect_to_url(server_url()) != OK:
+		_side = null
+		return
+	_side_q = msgs.duplicate()
+	_side_t = 0.0
+
+
+func _side_poll() -> void:
+	if _side == null:
+		return
+	_side.poll()
+	_side_t += get_process_delta_time()
+	var st := _side.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
+		for m in _side_q:
+			_side.send_text(JSON.stringify(m))
+		_side_q = []
+		while _side.get_available_packet_count() > 0:
+			var d = JSON.parse_string(_side.get_packet().get_string_from_utf8())
+			if typeof(d) == TYPE_DICTIONARY:
+				online_info.emit(d)
+				if String(d.get("op", "")) == "board":
+					_side.close()
+	elif st == WebSocketPeer.STATE_CLOSED:
+		_side = null
+		return
+	if _side_t > 10.0:
+		_side.close()
+		_side = null
