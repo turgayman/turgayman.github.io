@@ -30,6 +30,8 @@ aynı telefonda / aynı Wi-Fi'da da, internetten de oynanır. Her oturum bir öd
 | 1.7 ✅ | **Günlük ödül** (7 günlük seri, 7. gün büyük ödül) | Her gün geri gelme alışkanlığı |
 | 1.8 ⏳ | Yeni hareketler Dojo'da açılır: Ejderha Yumruğu (chi), Kasırga Tekmesi, Gök Gürültüsü Dalışı | Güçlenme hissi |
 | 1.9 ⏳ | Günlük görevler, başarımlar, ustalık rütbeleri (Beyaz kuşaktan Usta'ya) | Uzun vadeli hedef |
+| 1.10 ✅ | **Siluet ninja görünümü**: siyah gölge başlık, parlayan göz yarığı, kırmızı alın bandı, katana; kılıç kesikleri, alçak kılıç gardı, kollar arkada ninja koşusu; kırmızı dikenli dönen bıçak tuzakları | Tek bakışta okunan, karizmatik kahraman |
+| 1.11 ⏳ | Daha fazla ninja hareketi: havada aşağı kesik, duvarda koşu, shuriken (chi), sırtta kın | Çeviklik hissi |
 
 ## FAZ 2 — İki telefonla çok oyunculu (aynı Wi-Fi, internet gerekmez)
 
