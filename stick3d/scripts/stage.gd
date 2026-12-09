@@ -13,6 +13,7 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const MenuScript = preload("res://scripts/ui_menu.gd")
 const StageData = preload("res://scripts/stage_data.gd")
 const CinemaScript = preload("res://scripts/cinema.gd")
+const ResultsScript = preload("res://scripts/results.gd")
 
 const CAM_DIST := 10.0
 const CAM_FOV := 38.0
@@ -61,6 +62,13 @@ var _nt := 0.0
 var _boss_timer := 0.0
 var _red_k := 0.0
 var _pause_cd := 0.0
+var coins: Array = []
+var gold_run := 0
+var _dmg_carry := 0.0
+var _coin_mesh: CylinderMesh
+var _coin_mat: StandardMaterial3D
+
+const COIN_DROP := {"bandit": 3, "guard": 5, "spear": 5, "archer": 4, "lantern": 2}
 
 
 func setup(stage_index: int) -> void:
@@ -142,6 +150,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Meta.save()
 	Engine.time_scale = 1.0
 	AudioServer.playback_speed_scale = 1.0
 	Sfx.ambience("")
@@ -193,6 +202,7 @@ func _physics_process(dt: float) -> void:
 		e.tick(dt)
 	_enemy_attack_fx()
 	_tick_projectiles(dt)
+	_tick_coins(dt)
 	_resolve_combat()
 	_tick_arenas(dt)
 	_tick_boss(dt)
@@ -303,6 +313,17 @@ func _resolve_combat() -> void:
 					continue
 				player.atk_hits.append(e)
 				_player_hits(e, hb.intersection(hurt).get_center())
+			# arrows and thrown blades can be struck out of the air
+			for pr in projectiles:
+				if pr["team"] != 1 or not (pr["kind"] in ["arrow", "blade"]) or pr["t"] <= 0.0:
+					continue
+				if hb.intersects(_proj_box(pr)):
+					pr["cut"] = true
+					var cp: Vector2 = pr["p"]
+					fx.sparks(Vector3(cp.x, cp.y, 0.3), Color(1.0, 0.85, 0.5), 10, player.facing)
+					fx.ring(Vector3(cp.x, cp.y, 0.3), Color(1.0, 0.9, 0.7), 1.2)
+					Sfx.play("clash", -4.0, 1.3, 0.1)
+					hitstop(0.04)
 	# enemy strikes and contact damage
 	if player.alive and _hazard_t <= 0.0:
 		var pr: Rect2 = player.hurtbox().grow(-0.04)
@@ -347,7 +368,7 @@ func _player_hits(e, at: Vector2) -> void:
 	var kb := Vector2(kbv.x * player.facing, kbv.y)
 	if nm == "pogo":
 		kb = Vector2(signf(e.pos.x - player.pos.x) * 2.0, -4.0)
-	var dmg := int(a.get("dmg", 1))
+	var dmg := scaled_dmg(int(a.get("dmg", 1)))
 	if e.take_hit(dmg, kb, info):
 		var heavy := bool(a.get("heavy", false)) or dmg >= 2
 		fx.hit(p3, player.facing, heavy)
@@ -376,7 +397,9 @@ func _enemy_attack_fx() -> void:
 		_atk_seen[key] = e.atk
 		if e.kind == "tao" and e.atk_name == "punch":
 			fx.boss_swipe(e)
-		elif e.kind == "bandit" or e.kind == "guard":
+		elif e.kind == "lotus" and (e.atk_name == "slash" or e.atk_name == "fan"):
+			fx.boss_swipe(e)
+		elif e.kind == "bandit" or e.kind == "guard" or e.kind == "spear":
 			fx.boss_swipe_small(e)
 
 
@@ -498,7 +521,7 @@ func _tick_projectiles(dt: float) -> void:
 			node.visible = pr["delay"] <= 0.0
 			keep.append(pr)
 			continue
-		if pr["kind"] == "rock" and pr["warn"] > 0.0:
+		if (pr["kind"] == "rock" or pr["kind"] == "petal") and pr["warn"] > 0.0:
 			pr["warn"] -= dt
 			var disc: MeshInstance3D = pr["disc"]
 			disc.scale = Vector3.ONE * (0.6 + 0.4 * sin(time * 20.0) * 0.5 + 0.4)
@@ -506,6 +529,9 @@ func _tick_projectiles(dt: float) -> void:
 			node.position = Vector3(pr["p"].x, pr["p"].y, 0)
 			continue
 		pr["t"] += dt
+		if pr["kind"] == "petal" and not pr.has("snd"):
+			pr["snd"] = true
+			Sfx.play("dash", -14.0, 1.8, 0.2)
 		if pr["kind"] == "rock":
 			var rv: Vector2 = pr["v"]
 			rv.y -= 30.0 * dt
@@ -514,8 +540,34 @@ func _tick_projectiles(dt: float) -> void:
 		pr["p"] = p
 		node.position = Vector3(p.x, p.y, 0)
 		var done: bool = pr["t"] >= pr["life"]
-		var box := Rect2(p.x - pr["w"] * 0.5, p.y - (pr["h"] * 0.5 if pr["kind"] == "palm" else 0.0), pr["w"], pr["h"])
+		var box := _proj_box(pr)
+		if pr.get("cut", false):
+			done = true
 		match pr["kind"]:
+			"arrow", "blade":
+				if pr["kind"] == "arrow":
+					fx.trail(Vector3(p.x - signf(pr["v"].x) * 0.4, p.y, 0.1), Color(1.0, 0.85, 0.55, 0.6), 0.26)
+				else:
+					node.rotation.z += dt * 22.0 * signf(pr["v"].x)
+					fx.trail(Vector3(p.x, p.y, 0.1), Color(1.0, 0.3, 0.25, 0.5), 0.4)
+				if world.point_solid(p):
+					done = true
+					fx.sparks(Vector3(p.x, p.y, 0.2), Color(0.9, 0.8, 0.6), 6)
+					Sfx.play("wood", -12.0, 1.6, 0.2)
+				if not done and _enemy_proj_hits(pr, box):
+					done = true
+			"petal":
+				var pv: Vector2 = pr["v"]
+				pv.x = sin(pr["t"] * 5.0 + float(pr["seed"])) * 2.2
+				pr["v"] = pv
+				node.rotation.z += dt * 4.0
+				node.rotation.y += dt * 3.0
+				var pgy: float = pr["ground"]
+				if p.y <= pgy + 0.2:
+					done = true
+					fx.burst(Vector3(p.x, pgy + 0.2, 0.1), Color(1.0, 0.35, 0.4), 8, 2.0)
+				elif _enemy_proj_hits(pr, box):
+					done = true
 			"palm":
 				fx.trail(Vector3(p.x - signf(pr["v"].x) * 0.3, p.y, 0.2), Color(0.55, 0.8, 1.0, 0.6), 0.35)
 				if world.point_solid(p):
@@ -525,7 +577,7 @@ func _tick_projectiles(dt: float) -> void:
 					if e.alive and e.ai != "spawn" and not pr["hit"].has(e) and box.intersects(e.hurtbox()):
 						pr["hit"].append(e)
 						var info := {"atk": "palm", "dir": signf(pr["v"].x), "heavy": true}
-						if e.take_hit(int(pr["dmg"]), Vector2(signf(pr["v"].x) * 9.0, 4.0), info):
+						if e.take_hit(scaled_dmg(int(pr["dmg"])), Vector2(signf(pr["v"].x) * 9.0, 4.0), info):
 							fx.hit(Vector3(e.center().x, e.center().y, 0.3), signf(pr["v"].x), true, Color(0.7, 0.9, 1.0))
 							Sfx.play("hit_heavy", -2.0, 1.1, 0.1)
 							hitstop(0.06)
@@ -574,6 +626,219 @@ func _tick_projectiles(dt: float) -> void:
 		else:
 			keep.append(pr)
 	projectiles = keep
+
+
+## The hero's damage with the Dojo's Tiger Claw: fractions carry over to the next blow.
+func scaled_dmg(base: int) -> int:
+	var f := float(base) * Meta.power_mult() + _dmg_carry
+	var d := int(floor(f))
+	_dmg_carry = f - float(d)
+	return maxi(1, d)
+
+
+func _proj_box(pr: Dictionary) -> Rect2:
+	var p: Vector2 = pr["p"]
+	var centred: bool = pr["kind"] != "wave" and pr["kind"] != "rock"
+	return Rect2(p.x - pr["w"] * 0.5, p.y - (pr["h"] * 0.5 if centred else 0.0), pr["w"], pr["h"])
+
+
+## An enemy missile reaching the hero: a hit, or a perfect dodge through it.
+func _enemy_proj_hits(pr: Dictionary, box: Rect2) -> bool:
+	if not player.alive or _hazard_t > 0.0 or not box.intersects(player.hurtbox()):
+		return false
+	if player.dodging():
+		if not pr.has("dodged"):
+			pr["dodged"] = true
+			_perfect_dodge()
+		return false
+	var d := signf(pr["v"].x)
+	if d == 0.0:
+		d = signf(player.pos.x - pr["p"].x + 0.01)
+	player.take_hit(int(pr["dmg"]), Vector2(d * 5.0, 4.5), {"dir": d})
+	return true
+
+
+func spawn_arrow(e, aim: float) -> void:
+	var node := Node3D.new()
+	add_child(node)
+	var shaft := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.03
+	cy.bottom_radius = 0.03
+	cy.height = 0.95
+	cy.radial_segments = 5
+	shaft.mesh = cy
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.45, 0.32, 0.2)
+	shaft.material_override = wm
+	shaft.rotation.z = PI * 0.5
+	node.add_child(shaft)
+	var tip := MeshInstance3D.new()
+	var cn := CylinderMesh.new()
+	cn.top_radius = 0.0
+	cn.bottom_radius = 0.05
+	cn.height = 0.16
+	cn.radial_segments = 4
+	tip.mesh = cn
+	tip.material_override = _glow_mat(Color(1.0, 0.75, 0.4, 1.0))
+	tip.rotation.z = -PI * 0.5
+	tip.position = Vector3(0.5, 0, 0)
+	node.add_child(tip)
+	var fl := MeshInstance3D.new()
+	var fb := BoxMesh.new()
+	fb.size = Vector3(0.22, 0.16, 0.01)
+	fl.mesh = fb
+	fl.material_override = _glow_mat(Color(0.9, 0.2, 0.15, 0.9))
+	fl.position = Vector3(-0.42, 0, 0)
+	node.add_child(fl)
+	var dir: float = e.facing
+	var v := Vector2(cos(aim) * dir, sin(aim)) * 16.0
+	node.rotation.z = atan2(v.y, v.x)
+	var from: Vector2 = e.bow_point()
+	_new_proj("arrow", from, v, 1.6, 0.6, 0.2, 1, 1, node)
+	fx.sparks(Vector3(from.x, from.y, 0.2), Color(1.0, 0.85, 0.5), 4, dir)
+	Sfx.play("twang", -3.0, 1.0, 0.1)
+
+
+## The Lotus flicks her sword and three crimson crescents fan out at the hero.
+func spawn_blades(e, target: Vector2) -> void:
+	var from: Vector2 = e.pos + Vector2(e.facing * 0.8, 1.1)
+	var base := (target - from).angle()
+	var spread: Array = [-0.22, 0.0, 0.22] if not e.phase2 else [-0.3, -0.1, 0.1, 0.3]
+	for a in spread:
+		var node := Node3D.new()
+		add_child(node)
+		var mi := MeshInstance3D.new()
+		mi.mesh = fx._arc_mesh(0.42, 70.0, -70.0, 0.12, 14)
+		mi.material_override = _glow_mat(Color(1.0, 0.25, 0.2, 0.9))
+		node.add_child(mi)
+		var core := MeshInstance3D.new()
+		core.mesh = fx._arc_mesh(0.42, 50.0, -50.0, 0.05, 12)
+		core.material_override = _glow_mat(Color(1.0, 0.9, 0.8, 1.0))
+		node.add_child(core)
+		var ang: float = base + float(a)
+		var v := Vector2(cos(ang), sin(ang)) * 11.5
+		_new_proj("blade", from, v, 1.6, 0.6, 0.6, 1, 1, node)
+	fx.ring(Vector3(from.x, from.y, 0.3), Color(1.0, 0.35, 0.3), 1.8)
+	Sfx.play("palm", -6.0, 1.4, 0.1)
+
+
+## Crimson petals rain from the sky over the arena; each landing spot glows first.
+func petal_storm(e) -> void:
+	var n := 7
+	var x0: float = arena_x0 + 1.2 if arena_x0 > -INF else e.pos.x - 9.0
+	var x1: float = arena_x1 - 1.2 if arena_x1 < INF else e.pos.x + 9.0
+	var xs: Array = []
+	xs.append(clampf(player.pos.x, x0, x1))
+	for i in n - 1:
+		xs.append(_rng.randf_range(x0, x1))
+	for i in xs.size():
+		var x: float = xs[i]
+		var node := Node3D.new()
+		add_child(node)
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.55, 0.4)
+		mi.mesh = q
+		var pm := _glow_mat(Color(1.0, 0.3, 0.38, 0.95))
+		pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = pm
+		node.add_child(mi)
+		var gy: float = world.ground_below(x, 14.0)
+		var pr := _new_proj("petal", Vector2(x, gy + 9.0), Vector2(0.0, -6.5), 4.0, 0.6, 0.5, 1, 1, node, 0.0)
+		pr["warn"] = 0.6 + float(i) * 0.16
+		pr["ground"] = gy
+		pr["seed"] = _rng.randf() * TAU
+		var disc := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.5
+		cyl.bottom_radius = 0.5
+		cyl.height = 0.02
+		disc.mesh = cyl
+		disc.material_override = _glow_mat(Color(1.0, 0.25, 0.35, 0.5))
+		add_child(disc)
+		disc.position = Vector3(x, gy + 0.03, 0)
+		pr["disc"] = disc
+	shake(0.3)
+
+
+# ---------------------------------------------------------------- gold
+
+func drop_coins(at: Vector2, n: int, value: int) -> void:
+	if _coin_mesh == null:
+		_coin_mesh = CylinderMesh.new()
+		_coin_mesh.top_radius = 0.13
+		_coin_mesh.bottom_radius = 0.13
+		_coin_mesh.height = 0.035
+		_coin_mesh.radial_segments = 14
+		_coin_mat = StandardMaterial3D.new()
+		_coin_mat.albedo_color = Color(1.0, 0.78, 0.25)
+		_coin_mat.metallic = 0.9
+		_coin_mat.roughness = 0.25
+		_coin_mat.emission_enabled = true
+		_coin_mat.emission = Color(1.0, 0.65, 0.15)
+		_coin_mat.emission_energy_multiplier = 0.9
+		_coin_mat.rim_enabled = true
+		_coin_mat.rim = 0.8
+	for i in n:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _coin_mesh
+		mi.material_override = _coin_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.rotation.x = PI * 0.5
+		add_child(mi)
+		var v := Vector2(_rng.randf_range(-3.5, 3.5), _rng.randf_range(6.0, 10.0))
+		var c := {"p": at + Vector2(_rng.randf_range(-0.3, 0.3), 0.0), "v": v, "t": 0.0, "node": mi,
+			"value": value, "spin": _rng.randf_range(5.0, 9.0), "pull": false}
+		mi.position = Vector3(c["p"].x, c["p"].y, 0.15)
+		if value > 1:
+			mi.scale = Vector3.ONE * 1.35
+		coins.append(c)
+
+
+func _tick_coins(dt: float) -> void:
+	if coins.is_empty():
+		return
+	var keep: Array = []
+	var pc: Vector2 = player.center()
+	var rng_m := Meta.magnet_range()
+	for c in coins:
+		c["t"] += dt
+		var p: Vector2 = c["p"]
+		var v: Vector2 = c["v"]
+		var mi: MeshInstance3D = c["node"]
+		var d := pc - p
+		if player.alive and c["t"] > 0.35 and (c["pull"] or d.length() < rng_m):
+			# drawn to the hero, faster and faster
+			c["pull"] = true
+			v = v.lerp(d.normalized() * (10.0 + c["t"] * 8.0), 1.0 - exp(-dt * 9.0))
+		else:
+			v.y -= 26.0 * dt
+			v.x = move_toward(v.x, 0.0, 2.0 * dt)
+			var gy: float = world.ground_below(p.x, p.y + 0.3)
+			if p.y + v.y * dt < gy + 0.14 and v.y < 0.0:
+				p.y = gy + 0.14
+				v.y = -v.y * 0.45 if v.y < -2.0 else 0.0
+				v.x *= 0.6
+		p += v * dt
+		c["p"] = p
+		c["v"] = v
+		mi.position = Vector3(p.x, p.y + (0.06 * sin(c["t"] * 4.0) if not c["pull"] else 0.0), 0.15)
+		mi.rotation.y += dt * float(c["spin"])
+		if player.alive and p.distance_to(pc) < 0.55:
+			gold_run += int(c["value"])
+			Meta.add_gold(int(c["value"]))
+			hud.gold_ping(gold_run)
+			fx.sparks(Vector3(p.x, p.y, 0.3), Color(1.0, 0.85, 0.35), 4)
+			Sfx.play("coin", -9.0, 1.0 + minf(0.4, float(gold_run % 10) * 0.04), 0.05)
+			mi.queue_free()
+			continue
+		if c["t"] > 14.0:
+			mi.queue_free()
+			continue
+		mi.visible = c["t"] < 11.0 or int(c["t"] * 10.0) % 2 == 0
+		keep.append(c)
+	coins = keep
 
 
 func _clear_projectiles(team: int = -1) -> void:
@@ -716,7 +981,7 @@ func _tick_boss(dt: float) -> void:
 				arena_x1 = INF
 				_close_gates(boss_gates, false)
 				scenery.open_exit()
-				Sfx.music("forest", 2.0)
+				Sfx.music(String(data.get("music", "forest")), 2.0)
 				Sfx.play("gong", -2.0, 1.1)
 				hud.message("Tapınağın kapısı açıldı", 2.6)
 
@@ -727,7 +992,7 @@ func boss_phase2(e) -> void:
 	fx.embers(Vector3(e.pos.x, e.pos.y, 0), Color(1.0, 0.35, 0.1), 20)
 	Sfx.play("roar", 0.0, 0.85)
 	Sfx.play("gong", -4.0, 0.7)
-	hud.message("Tao öfkelendi!", 1.8)
+	hud.message(String(data.get("boss", {}).get("rage", "Usta öfkelendi!")), 1.8)
 	_clear_projectiles(1)
 	cinema.boss_rage(e)
 
@@ -754,6 +1019,10 @@ func on_enemy_died(e) -> void:
 	Sfx.play("enemy_die", -3.0, 1.0, 0.1)
 	hitstop(0.09)
 	shake(0.35)
+	if e.is_boss():
+		drop_coins(c, 30, 5)
+	else:
+		drop_coins(c, int(COIN_DROP.get(e.kind, 2)), 1)
 	if e.is_boss():
 		boss_state = "dead"
 		_boss_timer = 0.0
@@ -866,7 +1135,6 @@ func _respawn_after_death() -> void:
 	_clear_projectiles()
 	fx.clear_all()
 	player.spawn_at(respawn)
-	player.chi = 0
 	_cam_pos = Vector2(player.pos.x + 2.0, player.pos.y + _cam_height())
 	_cam_y_anchor = player.pos.y
 	_hitstop = 0.0
@@ -910,6 +1178,10 @@ func _tick_exit() -> void:
 
 
 func _show_clear() -> void:
+	var par := float(data.get("par", 9999.0))
+	var got := 1 | (2 if deaths == 0 else 0) | (4 if time <= par else 0)
+	var fresh: int = Meta.record_clear(idx, deaths, time, par)
+	var n_new := (fresh & 1) + ((fresh >> 1) & 1) + ((fresh >> 2) & 1)
 	_clear_layer = CanvasLayer.new()
 	_clear_layer.layer = 20
 	add_child(_clear_layer)
@@ -918,43 +1190,43 @@ func _show_clear() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_clear_layer.add_child(bg)
 	var tw := create_tween()
-	tw.tween_property(bg, "color:a", 0.72, 1.0)
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clear_layer.add_child(root)
-	var lines := [
-		["BÖLÜM TAMAMLANDI", 54, Game.font_title, Color(0.96, 0.92, 0.85), 0.3],
-		[String(data["name"]), 26, Game.font_ui, Color(0.8, 0.15, 0.12), 0.38],
-		["Süre  " + Game.fmt_time(time) + "      Ölüm  " + str(deaths), 26, Game.font_ui, Color(0.85, 0.85, 0.85), 0.48],
-		["Yeni bölümler yakında...", 20, Game.font_ui, Color(0.6, 0.6, 0.6), 0.56],
-	]
-	for l in lines:
-		var lb := Label.new()
-		lb.text = l[0]
-		lb.add_theme_font_override("font", l[2])
-		lb.add_theme_font_size_override("font_size", l[1])
-		lb.add_theme_color_override("font_color", l[3])
-		lb.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-		lb.add_theme_constant_override("outline_size", 8)
-		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lb.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		lb.anchor_top = l[4]
-		lb.anchor_bottom = l[4]
-		lb.modulate.a = 0.0
-		root.add_child(lb)
-		create_tween().tween_property(lb, "modulate:a", 1.0, 0.8).set_delay(0.6)
+	tw.tween_property(bg, "color:a", 0.74, 1.0)
+	var res = ResultsScript.new()
+	res.title_text = "BÖLÜM TAMAMLANDI"
+	res.stage_name = String(data["num"]) + "  ·  " + String(data["name"])
+	res.time = time
+	res.deaths = deaths
+	res.par = par
+	res.got = got
+	res.fresh = fresh
+	res.gold_run = gold_run
+	res.bonus = n_new * Meta.STAR_BONUS
+	_clear_layer.add_child(res)
+	var has_next := idx + 1 < StageData.STAGES.size()
 	var m = MenuScript.new()
 	m.set_anchors_preset(Control.PRESET_CENTER)
-	m.anchor_top = 0.74
-	m.anchor_bottom = 0.74
-	m.set_items(["ANA MENÜ", "TEKRAR OYNA"])
-	root.add_child(m)
-	m.chosen.connect(func(i: int) -> void:
-		if i == 0:
-			Game.main.show_title()
-		else:
-			Game.main.start_stage(idx))
+	m.anchor_top = 0.8
+	m.anchor_bottom = 0.8
+	m.font_size = 30
+	m.line_h = 50.0
+	m.set_items(["SONRAKİ BÖLÜM" if has_next else "DESTAN HARİTASI", "TEKRAR OYNA", "DOJO"])
+	m.visible = false
+	_clear_layer.add_child(m)
+	get_tree().create_timer(2.2, true, false, true).timeout.connect(func() -> void: m.visible = true)
+	m.chosen.connect(_on_clear_choice.bind(has_next))
+
+
+func _on_clear_choice(i: int, has_next: bool) -> void:
+	match i:
+		0:
+			if has_next:
+				Game.main.start_stage(idx + 1)
+			else:
+				Game.main.show_map()
+		1:
+			Game.main.start_stage(idx)
+		2:
+			Game.main.show_dojo()
 
 
 # ---------------------------------------------------------------- pause
@@ -993,7 +1265,7 @@ func _build_pause() -> void:
 	_pause_menu.set_anchors_preset(Control.PRESET_CENTER)
 	_pause_menu.anchor_top = 0.45
 	_pause_menu.anchor_bottom = 0.45
-	_pause_menu.set_items(["DEVAM", "FENERDEN BAŞLA", "ANA MENÜ"])
+	_pause_menu.set_items(["DEVAM", "FENERDEN BAŞLA", "DESTAN HARİTASI", "ANA MENÜ"])
 	_pause_layer.add_child(_pause_menu)
 	_pause_menu.chosen.connect(_on_pause_choice)
 	_pause_menu.back.connect(func() -> void:
@@ -1026,6 +1298,8 @@ func _on_pause_choice(i: int) -> void:
 			if player.alive:
 				Game.change(_respawn_after_death, 0.35, 0.5)
 		2:
+			Game.main.show_map()
+		3:
 			Game.main.show_title()
 
 

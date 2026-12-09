@@ -1,0 +1,62 @@
+# Stick Kung Fu Fight 3D — Yol Haritası
+
+Hedef: mobilde "bir bölüm daha" dedirten, sinematik bir kung fu destanı. Yalnız da, arkadaşla
+aynı telefonda / aynı Wi-Fi'da da, internetten de oynanır. Her oturum bir ödülle biter.
+
+İşaretler: ✅ bitti · 🔨 yapılıyor · ⏳ sırada
+
+## Ekip yapısı (her özellik bu süzgeçten geçer)
+
+| Masa | Sorumluluk | Her teslimde kontrol |
+|---|---|---|
+| Oyun tasarımı | Bölüm akışı, düşman dengesi, ödül ekonomisi | Her bölüm otomatik oyuncuyla baştan sona geçilir |
+| Dövüş | Saldırı pencereleri, işaretleme (telegraph), vuruş hissi | Her düşman saldırısı önceden okunur, cezalandırılabilir |
+| Sanat yönetimi | Bölüm temaları, renk paleti, karakter siluetleri | Karakterler her arka planda okunur (koyu figür, açık dünya) |
+| Işık ve VFX | Ay/güneş ışığı, sis, parçacık, vuruş efektleri | Telefonda 60 fps hedefi, efekt ekranı kapatmaz |
+| Ses | Müzik katmanları, vuruş sesleri | Her vuruşun altında gövde sesi, bosslarda ayrı tema |
+| Ağ | Çok oyunculu altyapı, eşitleme | Gecikmede bile vuruş adil, kopmada oyun çökmez |
+| Kalite | Otomatik yakalama turları, piksel testleri | Her APK'dan önce hata taraması |
+
+## FAZ 1 — Destan Haritası ve Ödüller (oyuncuyu geri getiren şeyler)
+
+| # | İş | Neden |
+|---|---|---|
+| 1.1 ✅ | **Destan haritası**: 5 bölümlük yolculuk. I Gece Bambu Ormanı · II Kızıl Akçaağaç Tapınağı (gün batımı) · III Karlı Zirve Manastırı · IV Yağmurlu Fener Limanı · V Gölge İmparatorun Sarayı (ay tutulması) | Her bölüm yeni bir dünya, yeni bir merak |
+| 1.2 ✅ | **Yeni düşmanlar**: Mızrakçı (uzun menzil dürtme), Okçu (uzaktan ok atar, yakına gelince geri kaçar); sırada Gölge Ninja (ışınlanır), Zincirli Keşiş | Her bölümde öğrenilecek yeni bir şey |
+| 1.3 ✅ | **Yeni bosslar**: II Kızıl Lotus (kılıçlı, şimşek hızında atılır, yelpaze bıçaklar, ikinci evrede yaprak fırtınası); sırada III Buz Keşişi, IV Fırtına Ejderi, V Gölge İmparator | Her bölümün sonunda unutulmaz bir kavga |
+| 1.4 ✅ | **Altın**: yenilen düşmanlardan dönerek fışkıran 3D altın paralar, mıknatısla toplanır | Her vuruş ödül gibi hissettirir |
+| 1.5 ✅ | **Üç yıldız**: bitir · ölmeden bitir · hedef sürenin altında bitir; yıldızlar yeni bölümleri ve kostümleri açar | Tekrar oynamak için sebep |
+| 1.6 ✅ | **Dojo**: Can, Chi, Güç geliştirmeleri; atkı ve maske renkleri | Toplanan altının gidecek yeri |
+| 1.7 ✅ | **Günlük ödül** (7 günlük seri, 7. gün büyük ödül) | Her gün geri gelme alışkanlığı |
+| 1.8 ⏳ | Yeni hareketler Dojo'da açılır: Ejderha Yumruğu (chi), Kasırga Tekmesi, Gök Gürültüsü Dalışı | Güçlenme hissi |
+| 1.9 ⏳ | Günlük görevler, başarımlar, ustalık rütbeleri (Beyaz kuşaktan Usta'ya) | Uzun vadeli hedef |
+
+## FAZ 2 — Yerel çok oyunculu (internet gerekmez)
+
+| # | İş |
+|---|---|
+| 2.1 ⏳ | Girdi altyapısı: her oyuncunun kendi kontrolü (klavye, iki gamepad, telefonda ekranın iki yarısı) |
+| 2.2 ⏳ | **Düello**: aynı cihazda 1'e 1 dövüş, 3 raunt, özel arenalar (köprü, çatı, bambu sal) |
+| 2.3 ⏳ | **Birlikte Hikâye**: ikinci oyuncu kırmızı atkılı kahramanın yanında beyaz atkılı ikiziyle katılır |
+| 2.4 ⏳ | **Hayatta Kalma**: dalga dalga gelen düşmanlara karşı 1-2 oyuncu, rekor tablosu |
+| 2.5 ⏳ | **Aynı Wi-Fi (LAN)**: iki telefon birbirini otomatik bulur, düello ve ortak oyun |
+
+## FAZ 3 — Online
+
+| # | İş |
+|---|---|
+| 3.1 ⏳ | Oda kodu ile arkadaşla düello / ortak oyun |
+| 3.2 ⏳ | Hızlı eşleşme, sıralama puanı (lig: Bronz → Yeşim → Ejderha) |
+| 3.3 ⏳ | Haftalık turnuva, liderlik tablosu |
+| 3.4 ⏳ | Gecikmeye dayanıklı ağ kodu (girdi gecikmesi + tahmin) |
+
+Not: online için küçük bir sunucu gerekiyor (oda eşleştirme ve aktarma). Kod hazır olduğunda
+barındırma için senin bir hesabın gerekecek (ücretsiz katman yeterli olabilir); o adımda söyleyeceğim.
+
+## FAZ 4 — Canlı oyun
+
+Sezonlar, etkinlik bölümleri (Fener Bayramı, Kış Festivali), yeni bölümler ve bosslar, kostüm setleri.
+
+## FAZ 5 — Gelir ve yayın (sen isteyince)
+
+Reklam (isteğe bağlı ödüllü), kostüm paketleri, Play Store yayını.

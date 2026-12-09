@@ -1,6 +1,7 @@
 extends Node3D
 ## Title screen: the masked hero stands on a cliff edge in front of the moon, scarf in the wind,
-## bamboo forest and mist below. Menu: BAŞLA / AYARLAR / ÇIKIŞ.
+## bamboo forest and mist below. Menu: HİKÂYE (the Saga Map) / DOJO / GÜNLÜK ÖDÜL / AYARLAR / ÇIKIŞ.
+## The daily reward scroll opens by itself once a day.
 
 const SceneryScript = preload("res://scripts/scenery.gd")
 const WorldScript = preload("res://scripts/world.gd")
@@ -8,6 +9,7 @@ const RigScript = preload("res://scripts/rig.gd")
 const Poses = preload("res://scripts/poses.gd")
 const MenuScript = preload("res://scripts/ui_menu.gd")
 const StageData = preload("res://scripts/stage_data.gd")
+const ResultsScript = preload("res://scripts/results.gd")
 
 var hero
 var cam: Camera3D
@@ -22,6 +24,11 @@ var _sky_mat: ShaderMaterial
 var _start_t := -1.0
 var _kata_t := 0.0
 var _flash: ColorRect
+var _daily_root: Control
+var _daily_menu
+var _daily_t := -1.0
+var _daily_got := 0
+var _daily_auto := false
 
 const CAM_FROM := Vector3(-1.6, 0.9, 7.6)
 const HERO_X := 0.55
@@ -73,8 +80,9 @@ func _ready() -> void:
 	sc.make_ambient_particles(amb)
 	hero = RigScript.new()
 	add_child(hero)
-	hero.setup({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": Color(0.93, 0.91, 0.86),
-		"accent": Color(0.8, 0.06, 0.09), "scarf": true})
+	var mk: Dictionary = Meta.mask()
+	hero.setup({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": mk["col"], "eye": mk["eye"],
+		"accent": Meta.scarf_color(), "scarf": true})
 	hero.position = Vector3(HERO_X, 0.0, 0.0)
 	hero.face(1.0, true)
 	hero.snap_pose(Poses.idle(0.0))
@@ -90,12 +98,15 @@ func _ready() -> void:
 	_menu = MenuScript.new()
 	_menu.anchor_left = 0.22
 	_menu.anchor_right = 0.22
-	_menu.anchor_top = 0.56
-	_menu.anchor_bottom = 0.56
-	_menu.set_items(["BAŞLA", "AYARLAR", "ÇIKIŞ"] if not OS.has_feature("web") else ["BAŞLA", "AYARLAR"])
+	_menu.anchor_top = 0.52
+	_menu.anchor_bottom = 0.52
+	_menu.font_size = 30
+	_menu.line_h = 50.0
+	_menu.set_items(_menu_items())
 	_menu.chosen.connect(_on_menu)
 	_ui.add_child(_menu)
 	_build_settings()
+	_build_daily()
 	_menu.modulate.a = 0.0
 	_flash = ColorRect.new()
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -142,6 +153,12 @@ func _process(dt: float) -> void:
 		cam.fov = lerpf(40.0, 30.0, k)
 		_flash.color.a = clampf((_start_t - 0.45) / 0.25, 0.0, 1.0) * 0.8
 	_place_moon()
+	if not _daily_auto and _t > 2.2 and Meta.daily_ready() and Game.capture_dir == "":
+		_daily_auto = true
+		_open_daily()
+	if _daily_t >= 0.0:
+		_daily_t += dt
+		_daily_root.queue_redraw()
 	_menu.modulate.a = clampf((_t - 1.6) / 0.6, 0.0, 1.0) * (1.0 if _start_t < 0.0 else maxf(0.0, 1.0 - _start_t * 4.0))
 	_title_root.queue_redraw()
 
@@ -187,6 +204,8 @@ func _brush(from: Vector2, length: float, thick: float, reveal: float, col: Colo
 
 
 func _draw_title() -> void:
+	if _daily_t >= 0.0:
+		return
 	var vs := _title_root.size
 	var c := Vector2(vs.x * 0.24, vs.y * 0.26)
 	var reveal := Poses._ease(clampf((_t - 0.3) / 0.7, 0.0, 1.0))
@@ -216,10 +235,32 @@ func _draw_title() -> void:
 	_title_root.draw_rect(Rect2(sc - Vector2(23, 23), Vector2(46, 46)), Color(0.96, 0.9, 0.85, 0.85 * a), false, 2.0)
 	var s3 := f.get_string_size("3D", HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
 	_title_root.draw_string(f, sc + Vector2(-s3.x * 0.5, 9), "3D", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(0.98, 0.94, 0.88, a))
+	# purse and stars, top right
+	var gs := str(Meta.gold())
+	var gw := f.get_string_size(gs, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var gp := Vector2(vs.x - 44, 52)
+	_title_root.draw_circle(gp, 15, Color(1.0, 0.75, 0.2, a))
+	_title_root.draw_circle(gp, 10, Color(0.85, 0.55, 0.1, a))
+	_title_root.draw_string_outline(f, gp + Vector2(-26 - gw, 10), gs, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0, 0, 0, 0.6 * a))
+	_title_root.draw_string(f, gp + Vector2(-26 - gw, 10), gs, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.9, 0.6, a))
+	var ts := str(Meta.total_stars())
+	var tsw := f.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var sp := gp + Vector2(-26 - gw - 40, 0)
+	_title_root.draw_colored_polygon(ResultsScript.star_points(sp, 15), Color(1.0, 0.8, 0.3, a))
+	_title_root.draw_string_outline(f, sp + Vector2(-22 - tsw, 10), ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0, 0, 0, 0.6 * a))
+	_title_root.draw_string(f, sp + Vector2(-22 - tsw, 10), ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(1.0, 0.9, 0.6, a))
 	var hint := "Dokun / Enter" if not Game.touch_enabled else ""
 	if hint != "":
 		var fu: Font = Game.font_ui
-		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v1.0  ·  Bölüm I: Gece Bambu Ormanı", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
+		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v1.1  ·  Destan: 2 bölüm açık, 3 bölüm yolda", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
+
+
+func _menu_items() -> Array:
+	var daily := "GÜNLÜK ÖDÜL" + ("  !" if Meta.daily_ready() else "")
+	var l := ["HİKÂYE", "DOJO", daily, "AYARLAR"]
+	if not OS.has_feature("web"):
+		l.append("ÇIKIŞ")
+	return l
 
 
 func _on_menu(i: int) -> void:
@@ -230,15 +271,139 @@ func _on_menu(i: int) -> void:
 				_menu.enabled = false
 				Sfx.play("swing_heavy", -2.0, 0.8)
 				Sfx.play("gong", -8.0, 1.2)
-				get_tree().create_timer(0.55).timeout.connect(func(): Game.main.start_stage(0))
+				# a brand new player goes straight into the first fight; everyone else sees the map
+				var first := Meta.total_stars() == 0 and not Game.stage_unlocked(1)
+				get_tree().create_timer(0.55).timeout.connect(func():
+					if first:
+						Game.main.start_stage(0)
+					else:
+						Game.main.show_map())
 		1:
+			Game.main.show_dojo()
+		2:
+			_open_daily()
+		3:
 			_menu.visible = false
 			_menu.enabled = false
 			_set_root.visible = true
 			_settings.enabled = true
 			_settings.set_items(_settings_items(), 0)
-		2:
+		4:
 			get_tree().quit()
+
+
+# ---------------------------------------------------------------- daily reward
+
+func _build_daily() -> void:
+	_daily_root = Control.new()
+	_daily_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_daily_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_daily_root.visible = false
+	_daily_root.draw.connect(_draw_daily)
+	_ui.add_child(_daily_root)
+	_daily_menu = MenuScript.new()
+	_daily_menu.anchor_left = 0.5
+	_daily_menu.anchor_right = 0.5
+	_daily_menu.anchor_top = 0.8
+	_daily_menu.anchor_bottom = 0.8
+	_daily_menu.font_size = 30
+	_daily_menu.enabled = false
+	_daily_root.add_child(_daily_menu)
+	_daily_menu.chosen.connect(_on_daily)
+	_daily_menu.back.connect(_close_daily)
+
+
+func _open_daily() -> void:
+	_menu.enabled = false
+	_menu.visible = false
+	_daily_root.visible = true
+	_daily_menu.enabled = true
+	_daily_got = 0
+	_daily_t = 0.0
+	_daily_menu.set_items(["AL", "KAPAT"] if Meta.daily_ready() else ["KAPAT"], 0)
+	Sfx.play("gong", -8.0, 1.3)
+
+
+func _close_daily() -> void:
+	_daily_root.visible = false
+	_daily_menu.enabled = false
+	_daily_t = -1.0
+	_menu.visible = true
+	_menu.enabled = true
+	_menu.set_items(_menu_items(), 2 if Meta.daily_ready() else 0)
+
+
+func _on_daily(i: int) -> void:
+	if i == 0 and Meta.daily_ready():
+		_daily_got = Meta.claim_daily()
+		_daily_t = 0.0
+		Sfx.play("coin", -2.0, 1.0)
+		Sfx.play("gong", -4.0, 1.5)
+		_daily_menu.set_items(["KAPAT"], 0)
+		return
+	_close_daily()
+
+
+func _draw_daily() -> void:
+	var r := _daily_root
+	var vs := r.size
+	var a := clampf(_daily_t / 0.3, 0.0, 1.0)
+	r.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0.01, 0.72 * a))
+	var f: Font = Game.font_title
+	var fu: Font = Game.font_ui
+	var title := "GÜNLÜK ÖDÜL"
+	var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+	r.draw_string_outline(f, Vector2(vs.x * 0.5 - tw * 0.5, vs.y * 0.2), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, 8, Color(0, 0, 0, a))
+	r.draw_string(f, Vector2(vs.x * 0.5 - tw * 0.5, vs.y * 0.2), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color(0.96, 0.93, 0.86, a))
+	var sub := "Her gün gel, zincir uzadıkça ödül büyür. Yedinci gün büyük kese!"
+	var sw := fu.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	r.draw_string(fu, Vector2(vs.x * 0.5 - sw * 0.5, vs.y * 0.2 + 38), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.8, 0.8, 0.78, a))
+	var today := Meta.daily_day()
+	var ready := Meta.daily_ready()
+	var n: int = Meta.DAILY.size()
+	var cw := minf(130.0, (vs.x - 120.0) / n)
+	var x0 := vs.x * 0.5 - cw * n * 0.5
+	var y0 := vs.y * 0.36
+	for i in n:
+		var rc := Rect2(x0 + i * cw + 6, y0, cw - 12, 170 if i == n - 1 else 150)
+		var claimed := i < today or (i == today and not ready)
+		var cur := i == today and ready
+		var just := i == today and _daily_got > 0
+		var bgc := Color(0.1, 0.09, 0.1, 0.9 * a)
+		if cur:
+			bgc = Color(0.45, 0.06, 0.06, 0.95 * a)
+		elif claimed:
+			bgc = Color(0.15, 0.13, 0.1, 0.9 * a)
+		r.draw_rect(rc, bgc)
+		var edge := Color(1.0, 0.75, 0.3, a) if cur or just else Color(1, 1, 1, 0.15 * a)
+		r.draw_rect(rc, edge, false, 2.0 if cur else 1.0)
+		var day := "GÜN " + str(i + 1)
+		var dw := fu.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		r.draw_string(fu, Vector2(rc.get_center().x - dw * 0.5, rc.position.y + 26), day, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.85, 0.85, 0.85, a))
+		var cc := rc.get_center() + Vector2(0, 4)
+		var big := i == n - 1
+		var cr := 22.0 if big else 16.0
+		if just:
+			cr *= 1.0 + maxf(0.0, 1.0 - _daily_t * 2.0) * 0.8
+		for k in (3 if big else 1):
+			var off := Vector2((float(k) - 1.0) * 14.0, -absf(float(k) - 1.0) * -6.0) if big else Vector2.ZERO
+			r.draw_circle(cc + off, cr, Color(1.0, 0.75, 0.2, a * (0.45 if claimed and not just else 1.0)))
+			r.draw_circle(cc + off, cr * 0.66, Color(0.85, 0.55, 0.1, a * (0.45 if claimed and not just else 1.0)))
+		var amt := str(Meta.DAILY[i])
+		var aw := f.get_string_size(amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		r.draw_string(f, Vector2(rc.get_center().x - aw * 0.5, rc.end.y - 18), amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.88, 0.5, a))
+		if claimed and not just:
+			r.draw_polyline(PackedVector2Array([cc + Vector2(-14, 0), cc + Vector2(-4, 10), cc + Vector2(16, -12)]), Color(0.6, 0.95, 0.6, a), 4.0, true)
+	if _daily_got > 0:
+		var k2 := clampf(_daily_t / 0.4, 0.0, 1.0)
+		var msg := "+" + str(_daily_got) + " altın!"
+		var mw := f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+		r.draw_string_outline(f, Vector2(vs.x * 0.5 - mw * 0.5, vs.y * 0.69), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 8, Color(0, 0, 0, k2))
+		r.draw_string(f, Vector2(vs.x * 0.5 - mw * 0.5, vs.y * 0.69), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1.0, 0.85, 0.35, k2))
+	elif not ready:
+		var msg2 := "Bugünkü ödülü aldın. Yarın yine gel!"
+		var mw2 := fu.get_string_size(msg2, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		r.draw_string(fu, Vector2(vs.x * 0.5 - mw2 * 0.5, vs.y * 0.69), msg2, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.8, 0.8, 0.8, a))
 
 
 # ---------------------------------------------------------------- settings

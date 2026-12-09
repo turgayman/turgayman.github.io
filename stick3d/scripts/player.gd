@@ -89,12 +89,14 @@ var _was_heal := false
 
 func _ready() -> void:
 	team = 0
-	max_hp = 5
+	max_hp = Meta.max_hp()
 	hp = max_hp
 	hw = 0.21
 	h = 1.55
-	_init_rig({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": Color(0.93, 0.91, 0.86),
-		"accent": Color(0.8, 0.06, 0.09), "scarf": true})
+	# the costume chosen in the Dojo: mask and eye colours, scarf colour
+	var mk: Dictionary = Meta.mask()
+	_init_rig({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": mk["col"], "eye": mk["eye"],
+		"accent": Meta.scarf_color(), "scarf": true})
 	last_safe = pos
 
 
@@ -103,6 +105,7 @@ func spawn_at(p: Vector2) -> void:
 	vel = Vector2.ZERO
 	alive = true
 	hp = max_hp
+	chi = Meta.start_chi()
 	invuln = 0.6
 	stun = 0.0
 	end_attack()

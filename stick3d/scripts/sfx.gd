@@ -52,6 +52,8 @@ func _ready() -> void:
 	_gen["palm"] = _make_whoom()
 	_gen["slowmo"] = _make_slowmo()
 	_gen["boom"] = _make_boom()
+	_gen["coin"] = _make_coin()
+	_gen["twang"] = _make_twang()
 	for i in 18:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -166,6 +168,34 @@ func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	w.mix_rate = 22050
 	w.data = data
 	return w
+
+
+## A small bright coin chime: two metal partials, the second a fifth above, quick decay.
+func _make_coin() -> AudioStreamWAV:
+	var n := int(22050 * 0.28)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / 22050.0
+		var f := 1975.0 if t < 0.06 else 2637.0
+		var e := exp(-t * 18.0) * minf(1.0, t * 800.0)
+		s[i] = (sin(TAU * f * t) * 0.55 + sin(TAU * f * 2.01 * t) * 0.2 + sin(TAU * f * 3.02 * t) * 0.08) * e * 0.7
+	return _wav(s)
+
+
+## A bow string let go: a plucked low tone that bends down, with a breath of noise.
+func _make_twang() -> AudioStreamWAV:
+	var n := int(22050 * 0.3)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / 22050.0
+		var f := 180.0 + 220.0 * exp(-t * 30.0)
+		ph += TAU * f / 22050.0
+		var e := exp(-t * 16.0)
+		s[i] = (sin(ph) * 0.6 + sin(ph * 2.0) * 0.25 + randf_range(-1.0, 1.0) * 0.15 * exp(-t * 60.0)) * e * 0.8
+	return _wav(s)
 
 
 ## Bright double "ting" used as an attack warning.

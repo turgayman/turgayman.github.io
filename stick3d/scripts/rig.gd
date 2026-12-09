@@ -84,6 +84,9 @@ func setup(opts: Dictionary) -> void:
 	_mat_metal.rim_enabled = true
 	_mat_metal.rim = 0.5
 	_build()
+	var wpn := String(opts.get("weapon", ""))
+	if wpn != "":
+		_build_weapon(wpn)
 	cur = pose_default()
 	target = cur.duplicate()
 	_apply()
@@ -266,6 +269,30 @@ func _build_head(s: float) -> void:
 	else:
 		for zz in [0.05, -0.05]:
 			_sphere(_head, 0.024 * s, _mat_eye, Vector3(hr * 0.88, 0.01 * s, zz * s), Vector3(0.6, 1.0, 1.0))
+	if style == "lotus":
+		# a porcelain face with crimson war paint under the eyes and a high black hair knot
+		var hair := _mat(Color(0.03, 0.02, 0.03), 0.5, 0.0)
+		_sphere(_head, hr * 0.62, hair, Vector3(-hr * 0.35, hr * 0.8, 0), Vector3(1.0, 0.8, 0.8))
+		_sphere(_head, hr * 1.02, hair, Vector3(-hr * 0.12, hr * 0.12, 0), Vector3(0.95, 0.95, 1.0))
+		var pin := MeshInstance3D.new()
+		var pc := CylinderMesh.new()
+		pc.top_radius = 0.008 * s
+		pc.bottom_radius = 0.008 * s
+		pc.height = 0.34 * s
+		pin.mesh = pc
+		pin.material_override = _mat_acc
+		pin.position = Vector3(-hr * 0.35, hr * 0.95, 0)
+		pin.rotation_degrees = Vector3(90.0, 0.0, 20.0)
+		_head.add_child(pin)
+		for zz in [0.055, -0.055]:
+			var paint := MeshInstance3D.new()
+			var cm2 := CapsuleMesh.new()
+			cm2.radius = 0.012 * s
+			cm2.height = 0.09 * s
+			paint.mesh = cm2
+			paint.material_override = _mat_acc
+			paint.position = Vector3(hr * 0.9, -0.035 * s, zz * s)
+			_head.add_child(paint)
 	if style == "bandit" or style == "guard":
 		var hat := MeshInstance3D.new()
 		var cy2 := CylinderMesh.new()
@@ -485,3 +512,93 @@ func set_visible_body(v: bool) -> void:
 	visible = v
 	if _scarf_inst != null:
 		_scarf_inst.visible = v
+
+
+## A weapon in the lead hand. The hand node's -Y runs along the forearm, so a spear or a
+## sword held "in line" becomes a reach of the arm: a thrust puts the point straight ahead.
+func _build_weapon(kind: String) -> void:
+	var hand: Node3D = _ends.get("hand_f")
+	if hand == null:
+		return
+	var s := size
+	var wood := _mat(Color(0.32, 0.2, 0.11), 0.7, 0.0)
+	var steel := _mat(Color(0.75, 0.77, 0.8), 0.25, 0.9)
+	steel.rim_enabled = true
+	steel.rim = 0.7
+	match kind:
+		"spear":
+			var shaft := MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.022 * s
+			cy.bottom_radius = 0.022 * s
+			cy.height = 2.1 * s
+			cy.radial_segments = 6
+			shaft.mesh = cy
+			shaft.material_override = wood
+			shaft.position = Vector3(0, -0.55 * s, 0)
+			hand.add_child(shaft)
+			var tip := MeshInstance3D.new()
+			var cn := CylinderMesh.new()
+			cn.top_radius = 0.0
+			cn.bottom_radius = 0.06 * s
+			cn.height = 0.32 * s
+			cn.radial_segments = 4
+			tip.mesh = cn
+			tip.material_override = steel
+			tip.rotation_degrees = Vector3(180.0, 0.0, 0.0)
+			tip.position = Vector3(0, -1.75 * s, 0)
+			tip.scale = Vector3(1.0, 1.0, 0.35)
+			hand.add_child(tip)
+			# a red tassel under the blade
+			var ts := _sphere(hand, 0.05 * s, _mat_acc, Vector3(0, -1.52 * s, 0), Vector3(1.0, 1.6, 1.0))
+			ts.name = "tassel"
+		"sword":
+			var blade := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.06 * s, 1.05 * s, 0.012 * s)
+			blade.mesh = bm
+			var glow := _mat(Color(0.85, 0.86, 0.9), 0.15, 0.95)
+			glow.rim_enabled = true
+			glow.rim = 1.0
+			blade.material_override = glow
+			blade.position = Vector3(0, -0.62 * s, 0)
+			hand.add_child(blade)
+			var guard := MeshInstance3D.new()
+			var gm := BoxMesh.new()
+			gm.size = Vector3(0.2 * s, 0.035 * s, 0.05 * s)
+			guard.mesh = gm
+			guard.material_override = _mat_acc
+			guard.position = Vector3(0, -0.08 * s, 0)
+			hand.add_child(guard)
+			_ends["blade"] = blade
+		"bow":
+			var pts: Array[Vector3] = []
+			for i in 9:
+				var t := float(i) / 8.0 * 2.0 - 1.0
+				pts.append(Vector3(t * 0.62 * s, -(1.0 - t * t) * 0.2 * s - 0.02 * s, 0))
+			for i in pts.size() - 1:
+				var a: Vector3 = pts[i]
+				var b: Vector3 = pts[i + 1]
+				var seg := MeshInstance3D.new()
+				var sc := CylinderMesh.new()
+				var th := 0.022 * s * (1.0 - absf(float(i) - 3.5) / 6.0)
+				sc.top_radius = th
+				sc.bottom_radius = th
+				sc.height = a.distance_to(b) + 0.01
+				sc.radial_segments = 5
+				seg.mesh = sc
+				seg.material_override = wood
+				seg.position = (a + b) * 0.5
+				var d := (b - a).normalized()
+				seg.rotation.z = atan2(-d.x, d.y)
+				hand.add_child(seg)
+			var string := MeshInstance3D.new()
+			var st := CylinderMesh.new()
+			st.top_radius = 0.004 * s
+			st.bottom_radius = 0.004 * s
+			st.height = 1.24 * s
+			string.mesh = st
+			string.material_override = _mat(Color(0.85, 0.8, 0.7), 0.6, 0.0)
+			string.rotation.z = PI * 0.5
+			string.position = Vector3(0, -0.02 * s, 0)
+			hand.add_child(string)

@@ -22,6 +22,8 @@ var _hp_pop := []  # per mask pop timer
 var _prev_hp := -1
 var _prev_chi := 0
 var _chi_pop := []
+var _gold_pop := 0.0
+var _gold_show := -1.0
 
 
 func _ready() -> void:
@@ -43,6 +45,10 @@ func flash_hp() -> void:
 
 func flash_chi() -> void:
 	_chi_flash = 1.0
+
+
+func gold_ping(_run: int) -> void:
+	_gold_pop = 1.0
 
 
 func hurt() -> void:
@@ -73,6 +79,9 @@ func _process(dt: float) -> void:
 		_hp_pop[i] = maxf(0.0, _hp_pop[i] - dt * 3.0)
 	for i in _chi_pop.size():
 		_chi_pop[i] = maxf(0.0, _chi_pop[i] - dt * 4.0)
+	_gold_pop = maxf(0.0, _gold_pop - dt * 3.0)
+	var gw := float(Meta.gold())
+	_gold_show = gw if _gold_show < 0.0 else move_toward(_gold_show, gw, maxf(20.0, absf(gw - _gold_show) * 6.0) * dt)
 	if player != null:
 		if _prev_hp >= 0 and player.hp != _prev_hp:
 			var lo := mini(player.hp, _prev_hp)
@@ -208,6 +217,20 @@ func _draw_hud() -> void:
 	if _msg_t > 0.0:
 		var ma := clampf(_msg_t / 0.5, 0.0, 1.0)
 		_text(Vector2(vs.x * 0.5, vs.y * 0.24), _msg, 26, Color(1.0, 0.92, 0.75, ma), Game.font_ui, true, 8)
+	# the purse: gold counts up as coins fly in
+	if player != null:
+		var gx := vs.x - (120.0 if Game.touch_enabled else 40.0)
+		var gc := Vector2(gx, 46.0)
+		var pr := 15.0 * (1.0 + _gold_pop * 0.35)
+		_c.draw_circle(gc, pr + 3.0, Color(0, 0, 0, 0.4))
+		_c.draw_circle(gc, pr, Color(1.0, 0.75, 0.2))
+		_c.draw_circle(gc, pr * 0.66, Color(0.85, 0.55, 0.1))
+		_c.draw_rect(Rect2(gc.x - pr * 0.2, gc.y - pr * 0.2, pr * 0.4, pr * 0.4), Color(1.0, 0.85, 0.4))
+		if _gold_pop > 0.0:
+			_c.draw_circle(gc, pr * (1.6 + (1.0 - _gold_pop)), Color(1.0, 0.8, 0.3, _gold_pop * 0.3))
+		var gs := str(int(round(_gold_show)))
+		var fw := Game.font_title.get_string_size(gs, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		_text(Vector2(gc.x - pr - 12.0 - fw, gc.y + 10.0), gs, 28, Color(1.0, 0.9, 0.6).lerp(Color.WHITE, _gold_pop), Game.font_title, false, 6)
 	# pause button for touch
 	if Game.touch_enabled:
 		var pc := Vector2(vs.x - 50, 46)

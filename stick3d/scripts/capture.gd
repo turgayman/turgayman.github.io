@@ -31,6 +31,18 @@ func _ready() -> void:
 		if a == "--only=poses":
 			_pose_sheet.call_deferred()
 			return
+		if a == "--only=stage2":
+			_stage2_tour.call_deferred()
+			return
+		if a == "--only=look2":
+			_look2_tour.call_deferred()
+			return
+		if a == "--only=foes":
+			_foes_tour.call_deferred()
+			return
+		if a == "--only=meta":
+			_meta_tour.call_deferred()
+			return
 	_run.call_deferred()
 
 
@@ -645,4 +657,262 @@ func _cinema_tour() -> void:
 	await _shot("cine_death")
 	await _wait(1.0)
 	print("capture done")
+	get_tree().quit()
+
+
+# ---------------------------------------------------------------- chapter II and the saga screens
+
+## Chapter II: the maple temple, spearmen and archers, both arenas and every move of the Lotus.
+func _stage2_tour() -> void:
+	st = StageScript.new()
+	st.setup(1)
+	st.auto_play = true
+	Game.main.set_screen_now(st)
+	await _wait(1.8)
+	await _shot("s2_banner")
+	await _wait(1.6)
+	await _shot("s2_start")
+	_tp(19.0, 0.0)
+	await _wait(1.0)
+	await _shot("s2_spear_idle")
+	await _wait(1.2)
+	await _shot("s2_spear_attack")
+	for i in 8:
+		await _tap("attack")
+		await _wait(0.18)
+	await _wait(0.4)
+	await _shot("s2_coins")
+	await _wait(1.2)
+	await _shot("s2_coins_collected")
+	print("gold_run=", st.gold_run, " gold=", Meta.gold())
+	_tp(38.0, 2.4)
+	await _wait(1.0)
+	await _shot("s2_steps")
+	_tp(83.0, 5.6)
+	await _wait(1.0)
+	await _shot("s2_leaf_bridge")
+	_tp(110.0, 3.6)
+	await _wait(1.6)
+	await _shot("s2_archer")
+	await _wait(0.8)
+	await _shot("s2_arrow")
+	# arena 1 with its archer and spearman
+	_tp(50.0, 3.6)
+	await _wait(2.0)
+	await _shot("s2_arena1")
+	await _wait(2.0)
+	await _shot("s2_arena1_b")
+	st._reset_arenas()
+	_tp(140.0, 6.4)
+	await _wait(1.0)
+	await _shot("s2_cliff")
+	_tp(152.0, 9.0)
+	await _wait(2.5)
+	await _shot("s2_arena2")
+	st._reset_arenas()
+	# the Crimson Lotus
+	_tp(196.0, 1.0)
+	_hold("right", true)
+	await _wait(0.5)
+	_hold("right", false)
+	await _wait(1.2)
+	await _shot("lotus_drop")
+	await _wait(1.2)
+	await _shot("lotus_banner")
+	await _wait(2.4)
+	var b = st.boss
+	if b != null and is_instance_valid(b):
+		for mv in ["dash", "fan", "dive", "combo"]:
+			_tp(b.pos.x - 5.0 * b.facing, b.pos.y)
+			b.cd = 99.0
+			b._go("chase")
+			await _wait(0.3)
+			b.move_plan = mv
+			b._combo_left = 3
+			b._dash_left = 0
+			b._fired = false
+			b._go("wind")
+			b.rig.glow(1.0)
+			await _wait(0.4)
+			await _shot("lotus_%s_wind" % mv)
+			await _wait(0.35)
+			await _shot("lotus_%s" % mv)
+			await _wait(0.4)
+			await _shot("lotus_%s_b" % mv)
+			await _wait(1.2)
+		b.cd = 0.5
+		b.hp = b.max_hp / 2 + 1
+		_tp(b.pos.x - 1.6 * b.facing, b.pos.y)
+		st.player.facing = signf(b.pos.x - st.player.pos.x)
+		for i in 3:
+			await _tap("attack")
+			await _wait(0.16)
+		await _wait(0.8)
+		await _shot("lotus_rage")
+		await _wait(1.0)
+		await _shot("lotus_petals")
+		await _wait(3.0)
+		await _shot("lotus_phase2")
+		b.hp = 1
+		_tp(b.pos.x - 1.4 * b.facing, b.pos.y)
+		for i in 6:
+			st.player.facing = signf(b.pos.x - st.player.pos.x)
+			await _tap("attack")
+			await _wait(0.16)
+		await _wait(0.8)
+		await _shot("lotus_defeated")
+		await _wait(3.2)
+		await _shot("lotus_coins")
+	print("boss_state=", st.boss_state, " gold=", Meta.gold())
+	_tp(227.0, 1.0)
+	_hold("right", true)
+	await _wait(1.0)
+	_hold("right", false)
+	await _wait(1.2)
+	await _shot("s2_clear_a")
+	await _wait(2.0)
+	await _shot("s2_clear")
+	print("capture done")
+	get_tree().quit()
+
+
+## The title with its daily scroll, the Saga Map and the Dojo.
+func _meta_tour() -> void:
+	Meta.add_gold(800)
+	var t = TitleScript.new()
+	Game.main.set_screen_now(t)
+	await _wait(2.6)
+	await _shot("meta_title")
+	t._open_daily()
+	await _wait(0.6)
+	await _shot("meta_daily")
+	t._on_daily(0)
+	await _wait(0.6)
+	await _shot("meta_daily_claimed")
+	t._close_daily()
+	Game.main.set_screen_now(load("res://scripts/map.gd").new())
+	await _wait(1.0)
+	await _shot("meta_map")
+	var m = Game.main.screen
+	m._select(1)
+	await _wait(0.5)
+	await _shot("meta_map_2")
+	m._select(3)
+	await _wait(0.5)
+	await _shot("meta_map_soon")
+	var d = load("res://scripts/dojo.gd").new()
+	Game.main.set_screen_now(d)
+	await _wait(1.0)
+	await _shot("meta_dojo")
+	d._act()
+	await _wait(0.4)
+	await _shot("meta_dojo_bought")
+	d._set_tab(1)
+	d._set_sel(2)
+	await _wait(0.6)
+	await _shot("meta_dojo_scarf")
+	d._set_tab(2)
+	d._set_sel(1)
+	await _wait(0.6)
+	await _shot("meta_dojo_mask")
+	print("capture done")
+	get_tree().quit()
+
+
+## Close looks at the new foes: the archer's draw and arrow, an arrow cut from the air,
+## the spear's sweep, the Lotus's fan of blades, and the results card.
+func _foes_tour() -> void:
+	st = StageScript.new()
+	st.setup(1)
+	st.auto_play = true
+	Game.main.set_screen_now(st)
+	st.cinema.enabled = false
+	await _wait(1.0)
+	for e in st.enemies:
+		e.queue_free()
+	st.enemies.clear()
+	_tp(8.0, 0.0)
+	st.player.invuln = 999.0
+	var ar = st.spawn_enemy("archer", Vector2(15.0, 0.0), false)
+	ar.aggro = true
+	await _wait(1.2)
+	for i in 6:
+		await _wait(0.15)
+		await _shot("foe_archer_%d" % i)
+	# an arrow struck from the air
+	ar.cd = 0.0
+	await _wait(0.85)
+	st.player.facing = 1.0
+	await _tap("attack")
+	await _wait(0.05)
+	await _shot("foe_arrow_cut")
+	print("projectiles=", st.projectiles.size())
+	ar.queue_free()
+	st.enemies.erase(ar)
+	var sp = st.spawn_enemy("spear", Vector2(11.0, 0.0), false)
+	sp.aggro = true
+	sp.cd = 0.0
+	sp.move_plan = "sweep"
+	sp._go("wind")
+	for i in 5:
+		await _wait(0.16)
+		await _shot("foe_sweep_%d" % i)
+	sp.queue_free()
+	st.enemies.erase(sp)
+	# the Lotus, fought in the open for the shots
+	st.arena_x0 = 0.0
+	st.arena_x1 = 26.0
+	var b = st.spawn_enemy("lotus", Vector2(14.0, 0.0), false, {"hp": 70})
+	b.aggro = true
+	b._go("chase")
+	b.cd = 99.0
+	await _wait(0.5)
+	for mv in ["fan", "dash", "dive"]:
+		_tp(8.0, 0.0)
+		b.pos.x = 15.0
+		b.facing = -1.0
+		b.move_plan = mv
+		b._fired = false
+		b._dash_left = 0
+		b._go("wind")
+		for i in 7:
+			await _wait(0.12)
+			await _shot("foe_lotus_%s_%d" % [mv, i])
+		await _wait(1.2)
+		b.cd = 99.0
+		b._go("chase")
+	b.phase2 = true
+	b._fired = false
+	b._go("roar")
+	for i in 5:
+		await _wait(0.3)
+		await _shot("foe_petals_%d" % i)
+	st.time = 200.0
+	st.deaths = 0
+	st.gold_run = 57
+	st.finished = true
+	st._show_clear()
+	await _wait(1.2)
+	await _shot("foe_clear_a")
+	await _wait(2.2)
+	await _shot("foe_clear_b")
+	await _wait(1.5)
+	await _shot("foe_clear_c")
+	print("capture done")
+	get_tree().quit()
+
+
+## The tall rock faces of both chapters.
+func _look2_tour() -> void:
+	for spec in [[1, 140.0, 3.6, "s2_cliff"], [1, 172.0, 9.0, "s2_cliff_top"], [0, 116.6, 6.6, "s1_wall"]]:
+		st = StageScript.new()
+		st.setup(int(spec[0]))
+		st.auto_play = true
+		Game.main.set_screen_now(st)
+		st.cinema.enabled = false
+		await _wait(0.3)
+		st.player.invuln = 0.0
+		_tp(float(spec[1]), float(spec[2]))
+		await _wait(1.2)
+		await _shot("look2_" + String(spec[3]))
 	get_tree().quit()

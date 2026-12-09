@@ -228,8 +228,9 @@ func _environment() -> void:
 	var g := Gradient.new()
 	g.set_color(0, Color(0.0, 0.008, 0.016))
 	g.set_color(1, Color(1.0, 0.96, 0.86))
-	g.add_point(0.22, Color(0.14, 0.19, 0.22))
-	g.add_point(0.6, Color(0.62, 0.62, 0.58))
+	g.set_color(0, theme.get("grade_lo", Color(0.0, 0.008, 0.016)))
+	g.add_point(0.22, theme.get("grade_lo", Color(0.0, 0.008, 0.016)).lerp(Color(0.14, 0.19, 0.22), 0.75) if theme.has("grade_lo") else Color(0.14, 0.19, 0.22))
+	g.add_point(0.6, theme.get("grade_mid", Color(0.62, 0.62, 0.58)))
 	var gt := GradientTexture1D.new()
 	gt.gradient = g
 	gt.width = 256
@@ -243,7 +244,7 @@ func _lights() -> void:
 	moon = DirectionalLight3D.new()
 	moon.light_color = _col("moon_light")
 	moon.light_energy = float(theme.get("moon_energy", 1.2))
-	moon.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
+	moon.rotation_degrees = theme.get("sun_rot", Vector3(-52.0, -38.0, 0.0))
 	moon.shadow_enabled = true
 	moon.shadow_opacity = 0.85
 	moon.shadow_blur = 1.5
@@ -271,6 +272,7 @@ uniform vec4 moon_col : source_color;
 uniform vec2 moon_pos = vec2(0.72, 0.72);
 uniform float aspect = 2.0;
 uniform float moon_r = 1.0;
+uniform float star_k = 1.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void fragment() {
 	vec2 uv = vec2(UV.x, 1.0 - UV.y);
@@ -287,7 +289,7 @@ void fragment() {
 	// stars
 	vec2 g = floor(uv * vec2(260.0 * aspect, 260.0));
 	float s = step(0.9965, hash(g)) * smoothstep(0.35, 0.9, uv.y) * (0.5 + 0.5 * sin(TIME * 2.0 + hash(g + 3.0) * 30.0));
-	c += vec3(s) * 0.7;
+	c += vec3(s) * 0.7 * star_k;
 	ALBEDO = c;
 }
 """
@@ -299,6 +301,7 @@ void fragment() {
 	m.set_shader_parameter("moon_col", _col("moon") * 1.6)
 	m.set_shader_parameter("moon_pos", theme.get("moon_pos", Vector2(0.72, 0.72)))
 	m.set_shader_parameter("moon_r", float(theme.get("moon_r", 1.0)))
+	m.set_shader_parameter("star_k", float(theme.get("stars", 1.0)))
 	var q := QuadMesh.new()
 	q.size = Vector2(380.0, 150.0)
 	var mi := MeshInstance3D.new()
@@ -412,6 +415,9 @@ func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: fl
 
 
 func _forest_layers() -> void:
+	if String(theme.get("deco", "")) == "maple":
+		_maple_forest()
+		return
 	if String(theme.get("deco", "")) != "bamboo":
 		return
 	# aerial perspective: each layer further back is paler and closer to the mist colour,
@@ -473,9 +479,70 @@ func _ground() -> void:
 			_mesh(_boulder_mesh, _mat_boulder, Vector3(cx, top - sc.y * 0.5, z_front - rng.randf_range(-0.1, 0.3)),
 				Vector3(0, rng.randf_range(0, TAU), rng.randf_range(-0.2, 0.2)), sc)
 		_grass_strip(r.position.x, r.end.x, top, z_back, z_front)
+		_cliff_face(r, top, z_front)
 
 
 var _boulder_mesh: SphereMesh
+
+
+## A tall step in the ground shows a broad flat face to the camera: face it with a dry-stone
+## retaining wall of big fitted blocks, so it reads as temple masonry rather than a painted wall.
+func _cliff_face(r: Rect2, top: float, z_front: float) -> void:
+	var low := INF
+	for side in [r.position.x - 0.4, r.end.x + 0.4]:
+		var g: float = world.ground_below(side, top + 0.5)
+		if g > -INF:
+			low = minf(low, g)
+	if low == INF or top - low < 2.5:
+		return
+	var y0 := low - 0.6
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var xf: Array[Transform3D] = []
+	var cols: Array[Color] = []
+	var y := top
+	var row := 0
+	while y > y0:
+		var hgt := rng.randf_range(0.5, 0.75)
+		if y - hgt < y0:
+			hgt = y - y0
+		var x := r.position.x
+		if row % 2 == 1:
+			x -= rng.randf_range(0.3, 0.7)
+		while x < r.end.x:
+			var wd := rng.randf_range(0.9, 1.9)
+			var x1 := minf(x + wd, r.end.x)
+			var x0 := maxf(x, r.position.x)
+			if x1 - x0 > 0.15:
+				var b := Basis().rotated(Vector3(0, 0, 1), rng.randf_range(-0.02, 0.02)).scaled(Vector3(x1 - x0 - 0.07, hgt - 0.07, 0.4))
+				xf.append(Transform3D(b, Vector3((x0 + x1) * 0.5, y - hgt * 0.5, z_front + rng.randf_range(-0.04, 0.04))))
+				var v := rng.randf_range(0.75, 1.15)
+				cols.append(Color(v, v * rng.randf_range(0.95, 1.02), v * rng.randf_range(0.92, 1.0)))
+			x += wd
+		y -= hgt
+		row += 1
+	var bm := BoxMesh.new()
+	mm.mesh = bm
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i])
+		mm.set_instance_color(i, cols[i])
+	if _mat_wall == null:
+		_mat_wall = StandardMaterial3D.new()
+		_mat_wall.albedo_color = _col("rock").lerp(Color(0.42, 0.4, 0.38), 0.45) * 1.25
+		_mat_wall.albedo_texture = _noise_tex(0.09, 31, 128)
+		_mat_wall.uv1_triplanar = true
+		_mat_wall.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		_mat_wall.vertex_color_use_as_albedo = true
+		_mat_wall.roughness = 0.92
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = _mat_wall
+	add_child(mi)
+
+
+var _mat_wall: StandardMaterial3D
 
 
 func _grass_strip(x0: float, x1: float, y: float, z_back: float, z_front: float) -> void:
@@ -776,7 +843,7 @@ void fragment() {
 
 ## Paper lanterns hung along the path: warm spots of colour in the cold moonlit forest.
 func _lanterns() -> void:
-	if String(theme.get("deco", "")) != "bamboo":
+	if not String(theme.get("deco", "")) in ["bamboo", "maple"]:
 		return
 	var paper := StandardMaterial3D.new()
 	paper.albedo_color = Color(0.75, 0.2, 0.08)
@@ -957,7 +1024,11 @@ func make_ambient_particles(parent: Node3D) -> void:
 	lq.size = Vector2(0.22, 0.22)
 	var lm := StandardMaterial3D.new()
 	lm.albedo_texture = _leaf_tex
-	lm.albedo_color = _col("bamboo").lerp(Color(0.6, 0.55, 0.3), 0.4)
+	lm.albedo_color = theme.get("leaf", _col("bamboo").lerp(Color(0.6, 0.55, 0.3), 0.4))
+	if theme.has("leaf"):
+		lm.albedo_texture = _maple_tex()
+		lv.amount = 46
+		lq.size = Vector2(0.3, 0.3)
 	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	lm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	lm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -965,3 +1036,163 @@ func make_ambient_particles(parent: Node3D) -> void:
 	lv.mesh = lq
 	lv.position = Vector3(4.0, 9.0, -1.0)
 	parent.add_child(lv)
+
+
+# ---------------------------------------------------------------- autumn maple temple
+
+var _maple_texture: ImageTexture
+
+
+## A clump of small five-pointed maple leaves (white, tinted by the material).
+func _maple_tex() -> ImageTexture:
+	if _maple_texture != null:
+		return _maple_texture
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	var leaves: Array = []
+	for i in 16:
+		var a := r.randf_range(0.0, TAU)
+		var d := sqrt(r.randf()) * 40.0
+		leaves.append([Vector2(64, 64) + Vector2(cos(a), sin(a)) * d, r.randf_range(9.0, 15.0), r.randf_range(0.0, TAU), r.randf_range(0.7, 1.0)])
+	for y in n:
+		for x in n:
+			for lf in leaves:
+				var p: Vector2 = Vector2(x, y) - lf[0]
+				var rad: float = lf[1]
+				var dist := p.length()
+				if dist > rad:
+					continue
+				var th := atan2(p.y, p.x) + float(lf[2])
+				# five pointed lobes with notches between them
+				var lobe := pow(absf(cos(th * 2.5)), 0.7)
+				if dist < rad * (0.42 + 0.58 * lobe):
+					var sh: float = lf[3] * (0.85 + 0.15 * (1.0 - dist / rad))
+					img.set_pixel(x, y, Color(sh, sh, sh, 1.0))
+					break
+	img.generate_mipmaps()
+	_maple_texture = ImageTexture.create_from_image(img)
+	return _maple_texture
+
+
+func _maple_leaf_mat(c: Color, lit: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Looks.shader(Looks.LEAVES, lit)
+	m.set_shader_parameter("leaf_tex", _maple_tex())
+	m.set_shader_parameter("col", c)
+	m.set_shader_parameter("sway", 0.12 if lit else 0.06)
+	return m
+
+
+## Maple trees: a dark trunk with a few branches and a wide crown of red and orange clumps.
+func _tree_layer(z0: float, z1: float, spacing: float, hgt: float, trunk_mat: Material, leaf_a: Material, leaf_b: Material, shadow: bool) -> void:
+	var trunk := _cyl(0.55, 1.0, 1.0, 8)
+	var tm := MultiMesh.new()
+	tm.transform_format = MultiMesh.TRANSFORM_3D
+	tm.mesh = trunk
+	var txf: Array[Transform3D] = []
+	var la: Array[Transform3D] = []
+	var lb: Array[Transform3D] = []
+	var x := _x0 - absf(z0) * 0.5
+	var xend := _x1 + absf(z0) * 0.5
+	while x < xend:
+		var px := x + rng.randf_range(-1.0, 1.0)
+		var pz := rng.randf_range(z0, z1)
+		var hh := hgt * rng.randf_range(0.7, 1.15)
+		var r := hh * rng.randf_range(0.035, 0.05)
+		var base: float = world.ground_below(px, 30.0) if absf(pz) < 5.0 else -0.6
+		if base == -INF or base < -6.0:
+			base = -6.0
+		var lean := rng.randf_range(-0.12, 0.12)
+		var b := Basis().rotated(Vector3(0, 0, 1), lean).scaled(Vector3(r, hh, r))
+		var top := Vector3(px - lean * hh, base + hh, pz)
+		txf.append(Transform3D(b, Vector3(px - lean * hh * 0.5, base + hh * 0.5 - 0.2, pz)))
+		# two branches reaching out of the upper trunk
+		for side in [-1.0, 1.0]:
+			var bl := hh * rng.randf_range(0.25, 0.4)
+			var ang: float = float(side) * rng.randf_range(0.7, 1.1) + lean
+			var bb := Basis().rotated(Vector3(0, 0, 1), ang).scaled(Vector3(r * 0.45, bl, r * 0.45))
+			var at := Vector3(px - lean * hh * 0.7, base + hh * 0.7, pz)
+			txf.append(Transform3D(bb, at + Vector3(-sin(ang), cos(ang), 0) * bl * 0.5))
+		# the crown: a wide, slightly flat dome of leaf clumps
+		var cr := hh * rng.randf_range(0.32, 0.45)
+		var nl := int(cr * 7.0) + 8
+		for j in nl:
+			var a := rng.randf_range(0.0, TAU)
+			var rr := sqrt(rng.randf())
+			var off := Vector3(cos(a) * rr * cr * 1.25, sin(a) * rr * cr * 0.6 + cr * 0.1, rng.randf_range(-0.6, 0.6))
+			var sz := rng.randf_range(1.6, 2.8) * (hh / 10.0 + 0.5)
+			var lbz := Basis().rotated(Vector3(0, 0, 1), rng.randf_range(-PI, PI)).scaled(Vector3(sz, sz, sz))
+			var xf := Transform3D(lbz, top + off)
+			if rng.randf() < 0.62:
+				la.append(xf)
+			else:
+				lb.append(xf)
+		x += spacing * rng.randf_range(0.7, 1.4)
+	tm.instance_count = txf.size()
+	for i in txf.size():
+		tm.set_instance_transform(i, txf[i])
+	var ti := MultiMeshInstance3D.new()
+	ti.multimesh = tm
+	ti.material_override = trunk_mat
+	ti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ti)
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	for pair in [[la, leaf_a], [lb, leaf_b]]:
+		var list: Array = pair[0]
+		if list.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = q
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = pair[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+func _maple_forest() -> void:
+	var mist := _col("mist")
+	var leaf: Color = theme.get("leaf", Color(0.85, 0.2, 0.08))
+	var leaf2: Color = theme.get("leaf2", Color(0.95, 0.5, 0.1))
+	var lfar: Color = theme.get("leaf_far", leaf.lerp(mist, 0.4))
+	var bark := _col("bamboo")
+	_pagodas()
+	_tree_layer(-46.0, -34.0, 5.0, 16.0, _std(bark.lerp(mist, 0.55), 1.0), _maple_leaf_mat(lfar.lerp(mist, 0.3), false), _maple_leaf_mat(lfar.lerp(mist, 0.45), false), false)
+	_tree_layer(-28.0, -18.0, 6.0, 12.0, _std(bark.lerp(mist, 0.3), 1.0), _maple_leaf_mat(lfar, false), _maple_leaf_mat(leaf2.lerp(lfar, 0.5), false), false)
+	_tree_layer(-14.0, -8.0, 9.0, 9.0, _std(bark * 1.2, 0.9), _maple_leaf_mat(leaf, true), _maple_leaf_mat(leaf2, true), false)
+	_tree_layer(-4.8, -3.0, 13.0, 7.0, _std(bark, 0.9), _maple_leaf_mat(leaf * 1.05, true), _maple_leaf_mat(leaf2 * 0.95, true), true)
+
+
+## Temple pagodas in the haze: stacked halls with flaring roofs, a gold finial on top.
+func _pagodas() -> void:
+	var far := _col("far")
+	var wall := _std(far.lerp(_col("mist"), 0.25), 1.0)
+	var roof := _std(far * 0.55, 0.8)
+	var gold := _std(Color(0.9, 0.6, 0.2), 0.4)
+	var x := _x0 + 20.0
+	while x < _x1:
+		x += rng.randf_range(55.0, 90.0)
+		var z := rng.randf_range(-62.0, -50.0)
+		var levels := rng.randi_range(3, 5)
+		var w := rng.randf_range(7.0, 9.0)
+		var y := -2.0
+		for i in levels:
+			var k := 1.0 - float(i) * 0.15
+			var hgt := 3.2 * k
+			_mesh(_box(Vector3(w * k * 0.7, hgt, w * k * 0.7)), wall, Vector3(x, y + hgt * 0.5, z), Vector3.ZERO, Vector3.ONE, false)
+			y += hgt
+			# the roof: a wide flat slab with upturned ends
+			var rw := w * k * 1.25
+			_mesh(_box(Vector3(rw, 0.5, rw * 0.9)), roof, Vector3(x, y + 0.2, z), Vector3.ZERO, Vector3.ONE, false)
+			for side in [-1.0, 1.0]:
+				_mesh(_box(Vector3(1.2, 0.35, rw * 0.9)), roof, Vector3(x + side * rw * 0.5, y + 0.45, z), Vector3(0, 0, side * 0.35), Vector3.ONE, false)
+			y += 0.6
+		_mesh(_cyl(0.05, 0.25, 3.0, 6), gold, Vector3(x, y + 1.4, z), Vector3.ZERO, Vector3.ONE, false)
