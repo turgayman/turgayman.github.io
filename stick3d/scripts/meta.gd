@@ -12,6 +12,9 @@ const UPGRADES := [
 	{"id": "chi", "name": "İÇ ATEŞ", "desc": "Her canda +3 chi ile başla", "max": 3, "cost": [120, 300, 600]},
 	{"id": "power", "name": "KAPLAN PENÇESİ", "desc": "Vuruşlar %20 daha güçlü", "max": 3, "cost": [200, 450, 900]},
 	{"id": "magnet", "name": "ALTIN NEFES", "desc": "Altınlar uzaktan çekilir", "max": 2, "cost": [100, 250]},
+	{"id": "star", "name": "SHURİKEN", "desc": "Havadayken Chi: üç shuriken (1 chi)", "max": 1, "cost": [400], "move": true},
+	{"id": "wallrun", "name": "DUVAR KOŞUSU", "desc": "Zıplayıp duvara doğru bas: yukarı koş", "max": 1, "cost": [350], "move": true},
+	{"id": "dive", "name": "KARTAL DALIŞI", "desc": "Havada Aşağı + Atıl: kılıçla çapraz dalış", "max": 1, "cost": [500], "move": true},
 ]
 
 ## Scarf and mask colours. "stars" is the number of stars needed before it can be bought.
@@ -32,6 +35,50 @@ const MASKS := [
 ]
 
 const DAILY := [60, 90, 130, 170, 220, 280, 600]
+
+## Daily quests: three are drawn each day. "n" is the goal, scaled by the day's tier.
+const QUESTS := [
+	{"id": "kills", "text": "%d düşman yen", "n": [15, 25, 40], "gold": [60, 90, 130]},
+	{"id": "dodges", "text": "%d kusursuz kaçış yap", "n": [3, 6, 10], "gold": [60, 90, 130]},
+	{"id": "clears", "text": "%d bölüm bitir", "n": [1, 2, 3], "gold": [70, 110, 160]},
+	{"id": "palms", "text": "%d Avuç Dalgası at", "n": [2, 4, 6], "gold": [50, 80, 110]},
+	{"id": "gold", "text": "%d altın topla", "n": [150, 300, 500], "gold": [50, 80, 120]},
+	{"id": "bosses", "text": "%d usta yen", "n": [1, 1, 2], "gold": [90, 90, 180]},
+	{"id": "heals", "text": "%d kez meditasyonla iyileş", "n": [1, 2, 3], "gold": [50, 70, 100]},
+	{"id": "duels", "text": "%d düello oyna", "n": [1, 2, 3], "gold": [50, 80, 110]},
+]
+
+## Achievements: reach "n" of a lifetime stat, then claim the gold.
+const ACHIEVEMENTS := [
+	{"id": "first_blood", "name": "İlk Kan", "desc": "İlk düşmanını yen", "stat": "kills", "n": 1, "gold": 30},
+	{"id": "hundred", "name": "Yüz Kılıç", "desc": "100 düşman yen", "stat": "kills", "n": 100, "gold": 150},
+	{"id": "thousand", "name": "Bin Gölge", "desc": "500 düşman yen", "stat": "kills", "n": 500, "gold": 400},
+	{"id": "tao", "name": "Demir Kırıcı", "desc": "Demir Yumruk Tao'yu yen", "stat": "boss_tao", "n": 1, "gold": 100},
+	{"id": "lotus", "name": "Lotus Solduran", "desc": "Kızıl Lotus'u yen", "stat": "boss_lotus", "n": 1, "gold": 120},
+	{"id": "frost", "name": "Buzu Eriten", "desc": "Buz Keşişi'ni yen", "stat": "boss_frost", "n": 1, "gold": 150},
+	{"id": "storm", "name": "Fırtına Dindiren", "desc": "Fırtına Ejderi'ni yen", "stat": "boss_storm", "n": 1, "gold": 180},
+	{"id": "emperor", "name": "Gölgenin Sonu", "desc": "Gölge İmparator'u yen", "stat": "boss_emperor", "n": 1, "gold": 300},
+	{"id": "wind", "name": "Rüzgâr Gibi", "desc": "25 kusursuz kaçış", "stat": "dodges", "n": 25, "gold": 100},
+	{"id": "ghost", "name": "Hayalet", "desc": "150 kusursuz kaçış", "stat": "dodges", "n": 150, "gold": 250},
+	{"id": "inner", "name": "İç Ateş", "desc": "20 Avuç Dalgası", "stat": "palms", "n": 20, "gold": 80},
+	{"id": "stars", "name": "Yıldız Yağmuru", "desc": "60 shuriken fırlat", "stat": "stars_thrown", "n": 60, "gold": 100},
+	{"id": "eagle", "name": "Kartal", "desc": "20 Kartal Dalışı", "stat": "dives", "n": 20, "gold": 100},
+	{"id": "flawless", "name": "Kusursuz", "desc": "3 bölümü ölmeden bitir", "stat": "flawless", "n": 3, "gold": 150},
+	{"id": "dragon", "name": "Altın Ejder", "desc": "Toplam 5000 altın kazan", "stat": "gold_total", "n": 5000, "gold": 200},
+	{"id": "duelist", "name": "Düello Ustası", "desc": "10 düello kazan", "stat": "duel_wins", "n": 10, "gold": 200},
+	{"id": "legend", "name": "Efsane", "desc": "Destanın beş bölümünü de bitir", "stat": "chapters", "n": 5, "gold": 500},
+]
+
+## Belt ranks, earned with rank points (stars, achievements, foes and masters beaten).
+const BELTS := [
+	{"name": "BEYAZ KUŞAK", "col": Color(0.92, 0.92, 0.9), "pts": 0},
+	{"name": "SARI KUŞAK", "col": Color(0.95, 0.8, 0.2), "pts": 60},
+	{"name": "TURUNCU KUŞAK", "col": Color(0.95, 0.5, 0.15), "pts": 150},
+	{"name": "YEŞİL KUŞAK", "col": Color(0.2, 0.65, 0.3), "pts": 280},
+	{"name": "MAVİ KUŞAK", "col": Color(0.2, 0.45, 0.9), "pts": 450},
+	{"name": "KAHVERENGİ KUŞAK", "col": Color(0.45, 0.27, 0.12), "pts": 650},
+	{"name": "SİYAH KUŞAK", "col": Color(0.05, 0.05, 0.05), "pts": 900},
+]
 const STAR_BONUS := 40  # gold for each star earned the first time
 
 var _cfg := ConfigFile.new()
@@ -66,6 +113,8 @@ func gold() -> int:
 func add_gold(n: int) -> void:
 	_s("wallet", "gold", gold() + n)
 	_s("stats", "gold_total", int(_g("stats", "gold_total", 0)) + maxi(0, n))
+	if n > 0:
+		_day_add("gold", n)
 
 
 func spend(n: int) -> bool:
@@ -226,3 +275,127 @@ func claim_daily() -> int:
 	add_gold(g)
 	save()
 	return g
+
+
+# ---------------------------------------------------------------- stats, quests, achievements, belts
+
+func stat(k: String) -> int:
+	return int(_g("stats", k, 0))
+
+
+## Counts something the player did, for achievements and today's quests.
+func track(k: String, n: int = 1) -> void:
+	_s("stats", k, stat(k) + n)
+	_day_add(k, n)
+
+
+func set_stat_max(k: String, v: int) -> void:
+	if v > stat(k):
+		_s("stats", k, v)
+
+
+func _day_add(k: String, n: int) -> void:
+	_day_roll()
+	_s("day", k, int(_g("day", k, 0)) + n)
+
+
+## A new day starts a new page of quests.
+func _day_roll() -> void:
+	if int(_g("day", "d", -1)) != _today():
+		if _cfg.has_section("day"):
+			_cfg.erase_section("day")
+		_cfg.set_value("day", "d", _today())
+
+
+func daily_quests() -> Array:
+	_day_roll()
+	var r := RandomNumberGenerator.new()
+	r.seed = _today() * 7919 + 13
+	var pool := range(QUESTS.size())
+	var out: Array = []
+	for i in 3:
+		var j: int = pool.pop_at(r.randi() % pool.size())
+		var q: Dictionary = QUESTS[j]
+		var tier := i
+		var goal: int = q["n"][tier]
+		out.append({"id": q["id"], "text": String(q["text"]) % goal, "n": goal, "gold": int(q["gold"][tier]),
+			"prog": mini(goal, int(_g("day", q["id"], 0))), "claimed": bool(_g("day", "claimed%d" % i, false))})
+	return out
+
+
+func claim_quest(i: int) -> int:
+	var q: Dictionary = daily_quests()[i]
+	if q["claimed"] or q["prog"] < q["n"]:
+		return 0
+	_s("day", "claimed%d" % i, true)
+	add_gold(int(q["gold"]))
+	save()
+	return int(q["gold"])
+
+
+func quests_ready() -> int:
+	var n := 0
+	for q in daily_quests():
+		if not q["claimed"] and q["prog"] >= q["n"]:
+			n += 1
+	return n
+
+
+func ach_claimed(id: String) -> bool:
+	return bool(_g("ach", id, false))
+
+
+func ach_done(a: Dictionary) -> bool:
+	return stat(String(a["stat"])) >= int(a["n"])
+
+
+func claim_ach(a: Dictionary) -> int:
+	if ach_claimed(a["id"]) or not ach_done(a):
+		return 0
+	_s("ach", a["id"], true)
+	add_gold(int(a["gold"]))
+	save()
+	return int(a["gold"])
+
+
+func achs_ready() -> int:
+	var n := 0
+	for a in ACHIEVEMENTS:
+		if ach_done(a) and not ach_claimed(a["id"]):
+			n += 1
+	return n
+
+
+func ach_count() -> int:
+	var n := 0
+	for a in ACHIEVEMENTS:
+		if ach_claimed(a["id"]):
+			n += 1
+	return n
+
+
+func rank_points() -> int:
+	return total_stars() * 10 + ach_count() * 15 + mini(stat("kills"), 1500) / 10 + mini(stat("bosses"), 30) * 10
+
+
+func belt_index() -> int:
+	var p := rank_points()
+	var b := 0
+	for i in BELTS.size():
+		if p >= int(BELTS[i]["pts"]):
+			b = i
+	return b
+
+
+func belt() -> Dictionary:
+	return BELTS[belt_index()]
+
+
+## 0..1 toward the next belt (1 at black).
+func belt_progress() -> float:
+	var i := belt_index()
+	if i >= BELTS.size() - 1:
+		return 1.0
+	var a := float(BELTS[i]["pts"])
+	var b := float(BELTS[i + 1]["pts"])
+	return clampf((float(rank_points()) - a) / (b - a), 0.0, 1.0)

@@ -9,7 +9,7 @@ const FxScript = preload("res://scripts/fx.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const TouchScript = preload("res://scripts/touch.gd")
 const PlayerScript = preload("res://scripts/player.gd")
-const EnemyScript = preload("res://scripts/enemy.gd")
+const EnemyScript = preload("res://scripts/foes.gd")
 const MenuScript = preload("res://scripts/ui_menu.gd")
 const StageData = preload("res://scripts/stage_data.gd")
 const CinemaScript = preload("res://scripts/cinema.gd")
@@ -69,7 +69,7 @@ var _dmg_carry := 0.0
 var _coin_mesh: CylinderMesh
 var _coin_mat: StandardMaterial3D
 
-const COIN_DROP := {"bandit": 3, "guard": 5, "spear": 5, "archer": 4, "lantern": 2}
+const COIN_DROP := {"bandit": 3, "guard": 5, "spear": 5, "archer": 4, "lantern": 2, "shade": 4, "monk": 6}
 
 
 func setup(stage_index: int) -> void:
@@ -237,6 +237,30 @@ func _process(dt: float) -> void:
 	if scenery.moon != null:
 		var base: Color = data["theme"]["moon_light"]
 		scenery.moon.light_color = base.lerp(Color(1.0, 0.45, 0.35), _red_k * 0.7)
+	if _eclipse_to != _eclipse_k:
+		_eclipse_k = move_toward(_eclipse_k, _eclipse_to, dt * 0.6)
+		if scenery.sky_mat != null:
+			scenery.sky_mat.set_shader_parameter("eclipse", _eclipse_k)
+		if scenery.env != null:
+			scenery.env.ambient_light_energy = _amb0 * (1.0 - 0.45 * _eclipse_k)
+			scenery.env.fog_light_color = _fog0.lerp(Color(0.25, 0.05, 0.3), _eclipse_k * 0.6)
+
+
+var _eclipse_k := 0.0
+var _eclipse_to := 0.0
+var _eclipse_init := false
+var _amb0 := 1.0
+var _fog0 := Color.BLACK
+
+
+## The final boss swallows the moon: the sky darkens to an eclipse.
+func set_eclipse(v: float) -> void:
+	if not _eclipse_init and scenery.env != null:
+		_eclipse_init = true
+		_amb0 = scenery.env.ambient_light_energy
+		_fog0 = scenery.env.fog_light_color
+		_eclipse_k = float(data["theme"].get("eclipse", 0.0))
+	_eclipse_to = v
 
 
 # ---------------------------------------------------------------- camera
@@ -402,8 +426,10 @@ func _enemy_attack_fx() -> void:
 			fx.boss_swipe(e)
 		elif e.kind == "lotus" and (e.atk_name == "slash" or e.atk_name == "fan"):
 			fx.boss_swipe(e)
-		elif e.kind == "bandit" or e.kind == "guard" or e.kind == "spear":
+		elif e.kind == "bandit" or e.kind == "guard" or e.kind == "spear" or e.kind == "shade":
 			fx.boss_swipe_small(e)
+		elif e.kind in ["frost", "storm", "emperor"] and e.atk_name in ["slash", "thrust", "palm"]:
+			fx.boss_swipe(e)
 
 
 # ---------------------------------------------------------------- projectiles
@@ -449,7 +475,7 @@ func spawn_palm_wave(f) -> void:
 	Sfx.play("palm", -2.0)
 
 
-func spawn_shockwave(e, dir: float) -> void:
+func spawn_shockwave(e, dir: float, col: Color = Color(1.0, 0.5, 0.15, 0.7)) -> void:
 	var node := Node3D.new()
 	add_child(node)
 	var s := SphereMesh.new()
@@ -457,16 +483,16 @@ func spawn_shockwave(e, dir: float) -> void:
 	s.height = 1.0
 	var mi := MeshInstance3D.new()
 	mi.mesh = s
-	mi.material_override = _glow_mat(Color(1.0, 0.5, 0.15, 0.7))
+	mi.material_override = _glow_mat(col)
 	mi.scale = Vector3(0.5, 1.3, 0.9)
 	mi.position = Vector3(0, 0.3, 0)
 	node.add_child(mi)
 	var gy: float = e.pos.y
-	_new_proj("wave", Vector2(e.pos.x + dir * 1.2, gy), Vector2(dir * 9.5, 0.0), 2.0, 0.7, 0.85, 1, 1, node)
+	var pw := _new_proj("wave", Vector2(e.pos.x + dir * 1.2, gy), Vector2(dir * 9.5, 0.0), 2.0, 0.7, 0.85, 1, 1, node)
+	pw["col"] = Color(col.r, col.g, col.b, 0.9)
 
 
-func drop_debris(e) -> void:
-	var n := 3
+func drop_debris(e, look: String = "rock", n: int = 3) -> void:
 	for i in n:
 		var x: float = _rng.randf_range(arena_x0 + 1.5, arena_x1 - 1.5) if arena_x0 > -INF else e.pos.x + _rng.randf_range(-8, 8)
 		if i == 0:
@@ -474,20 +500,37 @@ func drop_debris(e) -> void:
 		var node := Node3D.new()
 		add_child(node)
 		var rock := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(0.8, 0.7, 0.8)
-		rock.mesh = b
 		var rm := StandardMaterial3D.new()
-		rm.albedo_color = Color(0.3, 0.28, 0.27)
-		rm.roughness = 0.9
+		if look == "ice":
+			# a long icicle, point down
+			var cn := CylinderMesh.new()
+			cn.top_radius = 0.28
+			cn.bottom_radius = 0.0
+			cn.height = 1.3
+			cn.radial_segments = 6
+			rock.mesh = cn
+			rm.albedo_color = Color(0.75, 0.9, 1.0, 0.85)
+			rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			rm.roughness = 0.1
+			rm.metallic = 0.3
+			rm.emission_enabled = true
+			rm.emission = Color(0.3, 0.55, 0.8)
+			rock.position = Vector3(0, 0.65, 0)
+		else:
+			var b := BoxMesh.new()
+			b.size = Vector3(0.8, 0.7, 0.8)
+			rock.mesh = b
+			rm.albedo_color = Color(0.3, 0.28, 0.27)
+			rm.roughness = 0.9
+			rock.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf())
+			rock.position = Vector3(0, 0.35, 0)
 		rock.material_override = rm
-		rock.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf())
-		rock.position = Vector3(0, 0.35, 0)
 		node.add_child(rock)
 		var gy: float = world.ground_below(x, 12.0)
 		var pr := _new_proj("rock", Vector2(x, gy + 11.0), Vector2.ZERO, 4.0, 0.7, 0.7, 1, 1, node, 0.0)
 		pr["warn"] = 0.75 + float(i) * 0.25
 		pr["ground"] = gy
+		pr["look"] = look
 		# warning glow on the floor
 		var disc := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
@@ -495,7 +538,7 @@ func drop_debris(e) -> void:
 		cyl.bottom_radius = 0.6
 		cyl.height = 0.02
 		disc.mesh = cyl
-		disc.material_override = _glow_mat(Color(1.0, 0.35, 0.1, 0.5))
+		disc.material_override = _glow_mat(Color(1.0, 0.35, 0.1, 0.5) if look != "ice" else Color(0.5, 0.8, 1.0, 0.55))
 		add_child(disc)
 		disc.position = Vector3(x, gy + 0.03, 0)
 		pr["disc"] = disc
@@ -524,12 +567,14 @@ func _tick_projectiles(dt: float) -> void:
 			node.visible = pr["delay"] <= 0.0
 			keep.append(pr)
 			continue
-		if (pr["kind"] == "rock" or pr["kind"] == "petal") and pr["warn"] > 0.0:
+		if (pr["kind"] == "rock" or pr["kind"] == "petal" or pr["kind"] == "zone") and pr["warn"] > 0.0:
 			pr["warn"] -= dt
 			var disc: MeshInstance3D = pr["disc"]
 			disc.scale = Vector3.ONE * (0.6 + 0.4 * sin(time * 20.0) * 0.5 + 0.4)
 			keep.append(pr)
 			node.position = Vector3(pr["p"].x, pr["p"].y, 0)
+			if pr["kind"] == "zone" and pr["warn"] <= 0.0:
+				_zone_strike(pr)
 			continue
 		pr["t"] += dt
 		if pr["kind"] == "petal" and not pr.has("snd"):
@@ -552,12 +597,26 @@ func _tick_projectiles(dt: float) -> void:
 					fx.trail(Vector3(p.x - signf(pr["v"].x) * 0.4, p.y, 0.1), Color(1.0, 0.85, 0.55, 0.6), 0.26)
 				else:
 					node.rotation.z += dt * 22.0 * signf(pr["v"].x)
-					fx.trail(Vector3(p.x, p.y, 0.1), Color(1.0, 0.3, 0.25, 0.5), 0.4)
+					fx.trail(Vector3(p.x, p.y, 0.1), pr.get("trail", Color(1.0, 0.3, 0.25, 0.5)) if not pr.has("star") else Color(0.8, 0.8, 0.95, 0.35), 0.4 if not pr.has("star") else 0.2)
 				if world.point_solid(p):
 					done = true
 					fx.sparks(Vector3(p.x, p.y, 0.2), Color(0.9, 0.8, 0.6), 6)
 					Sfx.play("wood", -12.0, 1.6, 0.2)
-				if not done and _enemy_proj_hits(pr, box):
+				if not done and pr["team"] == 0:
+					# the hero's own shuriken
+					for e in enemies:
+						if e.alive and e.ai != "spawn" and not pr["hit"].has(e) and box.intersects(e.hurtbox()):
+							pr["hit"].append(e)
+							var sd := signf(pr["v"].x)
+							if e.take_hit(scaled_dmg(1), Vector2(sd * 3.0, 2.0), {"atk": "star", "dir": sd}):
+								fx.hit(Vector3(e.center().x, e.center().y, 0.3), sd, false, Color(1.0, 0.9, 0.7))
+								Sfx.play("hit", -4.0, 1.4, 0.1)
+								hitstop(0.02)
+								if not e.alive and not e.is_boss():
+									cinema.kill_cam(player, e, _last_of_fight(e), false)
+							done = true
+							break
+				elif not done and _enemy_proj_hits(pr, box):
 					done = true
 			"petal":
 				var pv: Vector2 = pr["v"]
@@ -589,7 +648,7 @@ func _tick_projectiles(dt: float) -> void:
 								cinema.kill_cam(player, e, _last_of_fight(e), true)
 			"wave":
 				if int(pr["t"] * 30.0) % 2 == 0:
-					fx.embers(Vector3(p.x, p.y + 0.1, 0), Color(1.0, 0.5, 0.15, 0.9), 1)
+					fx.embers(Vector3(p.x, p.y + 0.1, 0), pr.get("col", Color(1.0, 0.5, 0.15, 0.9)), 1)
 				if int(pr["t"] * 20.0) % 3 == 0:
 					fx.dust(Vector3(p.x, p.y, 0), 1, 0.8)
 				var ahead := Rect2(p.x - 0.2, p.y + 0.1, 0.4, 0.6)
@@ -605,14 +664,27 @@ func _tick_projectiles(dt: float) -> void:
 							_perfect_dodge()
 					else:
 						player.take_hit(1, Vector2(d * 6.0, 7.0), {"dir": d})
+			"zone":
+				var k: float = clampf(pr["t"] / 0.07, 0.0, 1.0) * (1.0 - clampf((pr["t"] - pr["life"] + 0.15) / 0.15, 0.0, 1.0))
+				node.scale = Vector3(1.0, maxf(0.01, k), 1.0)
+				if not pr.has("struck") and player.alive and _hazard_t <= 0.0 and box.intersects(player.hurtbox()):
+					if player.dodging():
+						if not pr.has("dodged"):
+							pr["dodged"] = true
+							_perfect_dodge()
+					else:
+						pr["struck"] = true
+						player.take_hit(int(pr["dmg"]), Vector2(signf(player.pos.x - p.x + 0.01) * 4.0, 9.0), {})
 			"rock":
 				var gy: float = pr["ground"]
-				node.rotation.x += dt * 4.0
+				var ice: bool = pr.get("look", "") == "ice"
+				if not ice:
+					node.rotation.x += dt * 4.0
 				if p.y <= gy + 0.35:
 					done = true
 					fx.dust(Vector3(p.x, gy, 0), 10, 1.5)
-					fx.sparks(Vector3(p.x, gy + 0.3, 0), Color(0.9, 0.8, 0.6), 6)
-					Sfx.play("wood", -6.0, 1.3, 0.15)
+					fx.sparks(Vector3(p.x, gy + 0.3, 0), Color(0.9, 0.8, 0.6) if not ice else Color(0.7, 0.9, 1.0), 6 if not ice else 14)
+					Sfx.play("wood", -6.0, 1.3 if not ice else 2.0, 0.15)
 					shake(0.15)
 				if player.alive and _hazard_t <= 0.0 and box.intersects(player.hurtbox()):
 					if player.dodging():
@@ -641,7 +713,7 @@ func scaled_dmg(base: int) -> int:
 
 func _proj_box(pr: Dictionary) -> Rect2:
 	var p: Vector2 = pr["p"]
-	var centred: bool = pr["kind"] != "wave" and pr["kind"] != "rock"
+	var centred: bool = pr["kind"] != "wave" and pr["kind"] != "rock" and pr["kind"] != "zone"
 	return Rect2(p.x - pr["w"] * 0.5, p.y - (pr["h"] * 0.5 if centred else 0.0), pr["w"], pr["h"])
 
 
@@ -704,7 +776,7 @@ func spawn_arrow(e, aim: float) -> void:
 
 
 ## The Lotus flicks her sword and three crimson crescents fan out at the hero.
-func spawn_blades(e, target: Vector2) -> void:
+func spawn_blades(e, target: Vector2, col: Color = Color(1.0, 0.25, 0.2, 0.9)) -> void:
 	var from: Vector2 = e.pos + Vector2(e.facing * 0.8, 1.1)
 	var base := (target - from).angle()
 	var spread: Array = [-0.22, 0.0, 0.22] if not e.phase2 else [-0.3, -0.1, 0.1, 0.3]
@@ -713,7 +785,7 @@ func spawn_blades(e, target: Vector2) -> void:
 		add_child(node)
 		var mi := MeshInstance3D.new()
 		mi.mesh = fx._arc_mesh(0.42, 70.0, -70.0, 0.12, 14)
-		mi.material_override = _glow_mat(Color(1.0, 0.25, 0.2, 0.9))
+		mi.material_override = _glow_mat(col)
 		node.add_child(mi)
 		var core := MeshInstance3D.new()
 		core.mesh = fx._arc_mesh(0.42, 50.0, -50.0, 0.05, 12)
@@ -721,9 +793,116 @@ func spawn_blades(e, target: Vector2) -> void:
 		node.add_child(core)
 		var ang: float = base + float(a)
 		var v := Vector2(cos(ang), sin(ang)) * 11.5
-		_new_proj("blade", from, v, 1.6, 0.6, 0.6, 1, 1, node)
-	fx.ring(Vector3(from.x, from.y, 0.3), Color(1.0, 0.35, 0.3), 1.8)
+		var pb := _new_proj("blade", from, v, 1.6, 0.6, 0.6, 1, 1, node)
+		pb["trail"] = Color(col.r, col.g, col.b, 0.5)
+	fx.ring(Vector3(from.x, from.y, 0.3), Color(col.r, col.g, col.b), 1.8)
 	Sfx.play("palm", -6.0, 1.4, 0.1)
+
+
+## A spot on the floor glows, then strikes: ice spikes bursting up, a bolt of lightning or a
+## pillar of shadow. The damage box stands on the ground, `hgt` tall, for `active` seconds.
+func spawn_zone(x: float, gy: float, w: float, hgt: float, warn: float, active: float, look: String, col: Color) -> void:
+	var node := Node3D.new()
+	add_child(node)
+	match look:
+		"ice":
+			for i in 3:
+				var sp := MeshInstance3D.new()
+				var cn := CylinderMesh.new()
+				cn.top_radius = 0.0
+				cn.bottom_radius = w * (0.3 if i == 1 else 0.2)
+				cn.height = hgt * (1.0 if i == 1 else 0.65)
+				cn.radial_segments = 5
+				sp.mesh = cn
+				var im := StandardMaterial3D.new()
+				im.albedo_color = Color(0.78, 0.92, 1.0, 0.9)
+				im.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				im.roughness = 0.08
+				im.emission_enabled = true
+				im.emission = Color(0.35, 0.6, 0.9)
+				sp.material_override = im
+				sp.position = Vector3((float(i) - 1.0) * w * 0.3, cn.height * 0.5, (float(i) - 1.0) * 0.15)
+				sp.rotation.z = (1.0 - float(i)) * 0.25
+				node.add_child(sp)
+		_:
+			var core := MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = w * 0.5
+			cy.bottom_radius = w * 0.5
+			cy.height = hgt
+			cy.radial_segments = 10
+			core.mesh = cy
+			core.material_override = _glow_mat(col)
+			core.position = Vector3(0, hgt * 0.5, 0)
+			node.add_child(core)
+			var inner := MeshInstance3D.new()
+			inner.mesh = cy
+			inner.material_override = _glow_mat(Color(1, 1, 1, 0.9))
+			inner.scale = Vector3(0.35, 1.0, 0.35)
+			inner.position = core.position
+			node.add_child(inner)
+	var pr := _new_proj("zone", Vector2(x, gy), Vector2.ZERO, active, w, hgt, 1, 1, node, 0.0)
+	pr["warn"] = warn
+	pr["ground"] = gy
+	pr["look"] = look
+	pr["col"] = col
+	node.scale = Vector3(1.0, 0.01, 1.0)
+	var disc := MeshInstance3D.new()
+	var dc := CylinderMesh.new()
+	dc.top_radius = w * 0.6
+	dc.bottom_radius = w * 0.6
+	dc.height = 0.02
+	disc.mesh = dc
+	disc.material_override = _glow_mat(Color(col.r, col.g, col.b, 0.55))
+	add_child(disc)
+	disc.position = Vector3(x, gy + 0.03, 0)
+	pr["disc"] = disc
+
+
+func _zone_strike(pr: Dictionary) -> void:
+	var p: Vector2 = pr["p"]
+	var col: Color = pr["col"]
+	match String(pr["look"]):
+		"ice":
+			fx.sparks(Vector3(p.x, p.y + 0.4, 0.2), Color(0.8, 0.95, 1.0), 10)
+			Sfx.play("wood", -7.0, 2.2, 0.2)
+		"bolt":
+			fx.ring(Vector3(p.x, p.y + 0.2, 0.0), col, 3.0)
+			fx.sparks(Vector3(p.x, p.y + 0.2, 0.2), Color(0.85, 0.95, 1.0), 12)
+			Sfx.play("boom", -6.0, 1.6, 0.1)
+			shake(0.25)
+			cinema.punch(0.25)
+		_:
+			fx.ring(Vector3(p.x, p.y + 0.2, 0.0), col, 2.2)
+			Sfx.play("palm", -8.0, 0.7, 0.1)
+
+
+## A spinning throwing star, thrown by a shadow ninja (or by the hero).
+func spawn_shuriken(from: Vector2, target: Vector2, team: int = 1, col: Color = Color(0.75, 0.4, 1.0, 0.9)) -> Dictionary:
+	var node := Node3D.new()
+	add_child(node)
+	var star := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.16, 0.42, 0.03)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.7, 0.72, 0.78)
+	steel.metallic = 0.9
+	steel.roughness = 0.25
+	steel.emission_enabled = true
+	steel.emission = Color(col.r, col.g, col.b) * 0.5
+	for i in 4:
+		var blade := MeshInstance3D.new()
+		blade.mesh = pm
+		blade.material_override = steel
+		blade.rotation.z = float(i) * PI * 0.5
+		blade.position = Vector3(cos(float(i) * PI * 0.5 + PI * 0.5), sin(float(i) * PI * 0.5 + PI * 0.5), 0) * 0.12
+		star.add_child(blade)
+	node.add_child(star)
+	var v := (target - from).normalized() * 14.0
+	var pr := _new_proj("blade", from, v, 1.4, 0.4, 0.4, 1, team, node)
+	pr["star"] = true
+	Sfx.play("swing", -6.0, 1.9, 0.1)
+	return pr
 
 
 ## Crimson petals rain from the sky over the arena; each landing spot glows first.
@@ -1024,8 +1203,12 @@ func on_enemy_died(e) -> void:
 	shake(0.35)
 	if e.is_boss():
 		drop_coins(c, 30, 5)
+		Meta.track("bosses")
+		Meta.track("boss_" + String(e.kind))
+		Meta.save()
 	else:
 		drop_coins(c, int(COIN_DROP.get(e.kind, 2)), 1)
+		Meta.track("kills")
 	if e.is_boss():
 		boss_state = "dead"
 		_boss_timer = 0.0
@@ -1072,6 +1255,7 @@ func enemy_near(p: Vector2, r: float) -> bool:
 
 
 func _perfect_dodge() -> void:
+	Meta.track("dodges")
 	if cinema.dodge_cam(player):
 		player.chi = mini(player.CHI_MAX, player.chi + 2)
 		var c: Vector2 = player.center()
@@ -1279,6 +1463,14 @@ func _show_clear() -> void:
 	var par := float(data.get("par", 9999.0))
 	var got := 1 | (2 if deaths == 0 else 0) | (4 if time <= par else 0)
 	var fresh: int = Meta.record_clear(idx, deaths, time, par)
+	Meta.track("clears")
+	if deaths == 0:
+		Meta.track("flawless")
+	var cleared := 0
+	for i in StageData.STAGES.size():
+		cleared += Meta.stars_mask(i) & 1
+	Meta.set_stat_max("chapters", cleared)
+	Meta.save()
 	var n_new := (fresh & 1) + ((fresh >> 1) & 1) + ((fresh >> 2) & 1)
 	_clear_layer = CanvasLayer.new()
 	_clear_layer.layer = 20
@@ -1290,7 +1482,7 @@ func _show_clear() -> void:
 	var tw := create_tween()
 	tw.tween_property(bg, "color:a", 0.74, 1.0)
 	var res = ResultsScript.new()
-	res.title_text = "BÖLÜM TAMAMLANDI"
+	res.title_text = "BÖLÜM TAMAMLANDI" if idx + 1 < StageData.STAGES.size() else "DESTAN TAMAMLANDI"
 	res.stage_name = String(data["num"]) + "  ·  " + String(data["name"])
 	res.time = time
 	res.deaths = deaths

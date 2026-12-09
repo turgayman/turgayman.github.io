@@ -10,6 +10,7 @@ var data := {}
 var rng := RandomNumberGenerator.new()
 
 var env: Environment
+var sky_mat: ShaderMaterial
 var moon: DirectionalLight3D
 var gate_nodes: Array = []  # Node3D per world gate
 var shrine_nodes: Array = []  # [{"node", "light", "core_mat", "lit"}]
@@ -273,6 +274,7 @@ uniform vec2 moon_pos = vec2(0.72, 0.72);
 uniform float aspect = 2.0;
 uniform float moon_r = 1.0;
 uniform float star_k = 1.0;
+uniform float eclipse = 0.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void fragment() {
 	vec2 uv = vec2(UV.x, 1.0 - UV.y);
@@ -285,7 +287,10 @@ void fragment() {
 	// a few darker blotches on the moon
 	float spots = 0.08 * (1.0 - smoothstep(0.0, 0.03, length(d - vec2(0.012, 0.01)))) + 0.06 * (1.0 - smoothstep(0.0, 0.02, length(d + vec2(0.018, -0.006))));
 	c += moon_col.rgb * halo;
-	c = mix(c, moon_col.rgb * (1.25 - spots * 3.0), disc);
+	// an eclipse: the disc goes black, ringed by a burning corona
+	float ring = exp(-abs(r - 0.051) * 70.0) * eclipse;
+	c += vec3(1.0, 0.22, 0.12) * ring * 1.6 + vec3(0.6, 0.1, 0.3) * exp(-r * 6.0) * 0.4 * eclipse;
+	c = mix(c, mix(moon_col.rgb * (1.25 - spots * 3.0), vec3(0.015, 0.0, 0.02), eclipse), disc);
 	// stars
 	vec2 g = floor(uv * vec2(260.0 * aspect, 260.0));
 	float s = step(0.9965, hash(g)) * smoothstep(0.35, 0.9, uv.y) * (0.5 + 0.5 * sin(TIME * 2.0 + hash(g + 3.0) * 30.0));
@@ -302,6 +307,8 @@ void fragment() {
 	m.set_shader_parameter("moon_pos", theme.get("moon_pos", Vector2(0.72, 0.72)))
 	m.set_shader_parameter("moon_r", float(theme.get("moon_r", 1.0)))
 	m.set_shader_parameter("star_k", float(theme.get("stars", 1.0)))
+	m.set_shader_parameter("eclipse", float(theme.get("eclipse", 0.0)))
+	sky_mat = m
 	var q := QuadMesh.new()
 	q.size = Vector2(380.0, 150.0)
 	var mi := MeshInstance3D.new()
@@ -415,9 +422,19 @@ func _bamboo_layer(z0: float, z1: float, spacing: float, r_min: float, r_max: fl
 
 
 func _forest_layers() -> void:
-	if String(theme.get("deco", "")) == "maple":
-		_maple_forest()
-		return
+	match String(theme.get("deco", "")):
+		"maple":
+			_maple_forest()
+			return
+		"snow":
+			_snow_peaks()
+			return
+		"harbor":
+			_harbor()
+			return
+		"palace":
+			_palace()
+			return
 	if String(theme.get("deco", "")) != "bamboo":
 		return
 	# aerial perspective: each layer further back is paler and closer to the mist colour,
@@ -552,7 +569,9 @@ func _grass_strip(x0: float, x1: float, y: float, z_back: float, z_front: float)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = blade
 	var xs: Array[Transform3D] = []
-	var count := int((x1 - x0) * 26.0)
+	var count := int((x1 - x0) * 26.0 * float(theme.get("grass_k", 1.0)))
+	if count <= 0:
+		return
 	for i in count:
 		var px := rng.randf_range(x0 + 0.05, x1 - 0.05)
 		var pz := rng.randf_range(maxf(z_back, -4.0), z_front)
@@ -599,6 +618,9 @@ func _platforms() -> void:
 
 
 func _thorns() -> void:
+	if String(theme.get("deco", "")) == "harbor":
+		_water_pits()
+		return
 	var cone := _cyl(0.0, 1.0, 1.0, 6)
 	for hz in world.hazards:
 		var r: Rect2 = hz
@@ -843,8 +865,9 @@ void fragment() {
 
 ## Paper lanterns hung along the path: warm spots of colour in the cold moonlit forest.
 func _lanterns() -> void:
-	if not String(theme.get("deco", "")) in ["bamboo", "maple"]:
+	if not String(theme.get("deco", "")) in ["bamboo", "maple", "snow", "harbor", "palace"]:
 		return
+	var many := String(theme.get("deco", "")) == "harbor"
 	var paper := StandardMaterial3D.new()
 	paper.albedo_color = Color(0.75, 0.2, 0.08)
 	paper.emission_enabled = true
@@ -880,7 +903,7 @@ void fragment() {
 	gq.size = Vector2(2.4, 2.4)
 	var x := _x0 + 14.0
 	while x < _x1 - 14.0:
-		x += rng.randf_range(14.0, 26.0)
+		x += rng.randf_range(6.0, 11.0) if many else rng.randf_range(14.0, 26.0)
 		var gb: float = world.ground_below(x, 30.0)
 		if gb == -INF or gb < -2.0:
 			continue
@@ -1036,6 +1059,46 @@ func make_ambient_particles(parent: Node3D) -> void:
 	lv.mesh = lq
 	lv.position = Vector3(4.0, 9.0, -1.0)
 	parent.add_child(lv)
+	match String(theme.get("deco", "")):
+		"snow":
+			lv.visible = false
+			_weather(parent, 220, Vector2(0.09, 0.09), Vector3(-0.6, -1.6, 0), 0.6, Color(0.95, 0.97, 1.0, 0.9), 0.0)
+		"harbor":
+			lv.visible = false
+			_weather(parent, 420, Vector2(0.025, 0.7), Vector3(-2.0, -22.0, 0), 0.15, Color(0.7, 0.8, 0.9, 0.35), 0.09)
+		"palace":
+			lv.visible = false
+			_weather(parent, 70, Vector2(0.07, 0.07), Vector3(0.3, 0.9, 0), 0.4, Color(0.8, 0.3, 1.0, 0.8), 0.0)
+
+
+## Snow, rain or embers: quads falling (or rising) through a box around the camera.
+func _weather(parent: Node3D, n: int, sz: Vector2, vel: Vector3, spread_v: float, col: Color, tilt: float) -> void:
+	var w := CPUParticles3D.new()
+	w.amount = n
+	w.lifetime = 2.5 if vel.length() > 5.0 else 8.0
+	w.preprocess = w.lifetime
+	w.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	w.emission_box_extents = Vector3(22.0, 0.5, 8.0)
+	w.direction = vel.normalized()
+	w.spread = 8.0
+	w.initial_velocity_min = vel.length() * (1.0 - spread_v)
+	w.initial_velocity_max = vel.length() * (1.0 + spread_v)
+	w.gravity = Vector3.ZERO
+	var q := QuadMesh.new()
+	q.size = sz
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = col
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if sz.y > sz.x * 3.0 else BaseMaterial3D.BILLBOARD_ENABLED
+	m.disable_fog = true
+	q.material = m
+	w.mesh = q
+	w.position = Vector3(0, 12.0 if vel.y < 0.0 else -3.0, 0.0)
+	if vel.y > 0.0:
+		w.emission_box_extents = Vector3(22.0, 6.0, 8.0)
+		w.position = Vector3(0, 2.0, -1.0)
+	parent.add_child(w)
 
 
 # ---------------------------------------------------------------- autumn maple temple
@@ -1196,3 +1259,238 @@ func _pagodas() -> void:
 				_mesh(_box(Vector3(1.2, 0.35, rw * 0.9)), roof, Vector3(x + side * rw * 0.5, y + 0.45, z), Vector3(0, 0, side * 0.35), Vector3.ONE, false)
 			y += 0.6
 		_mesh(_cyl(0.05, 0.25, 3.0, 6), gold, Vector3(x, y + 1.4, z), Vector3.ZERO, Vector3.ONE, false)
+
+
+# ---------------------------------------------------------------- III: the snowy peak monastery
+
+## Pine trees on the slopes: three tiers of dark needles, each with a cap of snow.
+func _pine_layer(z0: float, z1: float, spacing: float, hgt: float, needle: Material, snow: Material, shadow: bool) -> void:
+	var cone := _cyl(0.0, 1.0, 1.0, 8)
+	var trunk := _cyl(0.5, 0.8, 1.0, 6)
+	var nx: Array[Transform3D] = []
+	var sx: Array[Transform3D] = []
+	var tx: Array[Transform3D] = []
+	var x := _x0 - absf(z0) * 0.5
+	var xend := _x1 + absf(z0) * 0.5
+	while x < xend:
+		var px := x + rng.randf_range(-1.0, 1.0)
+		var pz := rng.randf_range(z0, z1)
+		var hh := hgt * rng.randf_range(0.65, 1.2)
+		var base: float = world.ground_below(px, 30.0) if absf(pz) < 5.0 else -0.6
+		if base == -INF or base < -6.0:
+			base = -6.0
+		var rr := hh * 0.24
+		tx.append(Transform3D(Basis().scaled(Vector3(rr * 0.12, hh * 0.3, rr * 0.12)), Vector3(px, base + hh * 0.15, pz)))
+		for i in 3:
+			var k := 1.0 - float(i) * 0.27
+			var th := hh * 0.42 * k
+			var cy := base + hh * 0.22 + float(i) * hh * 0.24 + th * 0.5
+			nx.append(Transform3D(Basis().scaled(Vector3(rr * k, th, rr * k)), Vector3(px, cy, pz)))
+			sx.append(Transform3D(Basis().scaled(Vector3(rr * k * 0.62, th * 0.42, rr * k * 0.62)), Vector3(px, cy + th * 0.3, pz + 0.02)))
+		x += spacing * rng.randf_range(0.6, 1.4)
+	for pair in [[tx, trunk, _std(Color(0.12, 0.09, 0.08), 1.0)], [nx, cone, needle], [sx, cone, snow]]:
+		var list: Array = pair[0]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = pair[1]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = pair[2]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+func _snow_peaks() -> void:
+	var mist := _col("mist")
+	var pine := _col("bamboo")
+	var snow := Color(0.86, 0.9, 0.96)
+	_pagodas()
+	_pine_layer(-46.0, -34.0, 2.4, 15.0, _std(pine.lerp(mist, 0.6), 1.0), _std(snow.lerp(mist, 0.4), 1.0), false)
+	_pine_layer(-28.0, -18.0, 3.0, 12.0, _std(pine.lerp(mist, 0.35), 1.0), _std(snow.lerp(mist, 0.2), 1.0), false)
+	_pine_layer(-14.0, -8.0, 5.0, 9.0, _std(pine * 1.1, 0.95), _std(snow, 0.9), false)
+	_pine_layer(-4.8, -3.0, 9.0, 7.0, _std(pine, 0.95), _std(snow, 0.85), true)
+	# prayer flags strung between poles near the path
+	var flag_cols := [Color(0.85, 0.15, 0.1), Color(0.95, 0.8, 0.2), Color(0.2, 0.5, 0.85), Color(0.9, 0.9, 0.9), Color(0.2, 0.65, 0.35)]
+	var q := QuadMesh.new()
+	q.size = Vector2(0.38, 0.5)
+	var pole := _cyl(0.05, 0.06, 1.0, 6)
+	var x := _x0 + 30.0
+	while x < _x1 - 30.0:
+		x += rng.randf_range(30.0, 55.0)
+		var gb: float = world.ground_below(x, 30.0)
+		if gb == -INF or gb < -2.0:
+			continue
+		var z := -2.6
+		var span := rng.randf_range(7.0, 10.0)
+		var hh := 4.2
+		_mesh(pole, _mat_wood, Vector3(x, gb + hh * 0.5, z), Vector3.ZERO, Vector3(1, hh, 1))
+		_mesh(pole, _mat_wood, Vector3(x + span, gb + hh * 0.5, z), Vector3.ZERO, Vector3(1, hh, 1))
+		var n := int(span / 0.55)
+		for i in n:
+			var t := (float(i) + 0.5) / float(n)
+			var y := gb + hh - 0.15 - sin(t * PI) * 1.1
+			var fm := _std(flag_cols[i % flag_cols.size()], 1.0)
+			fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_mesh(q, fm, Vector3(x + span * t, y - 0.25, z), Vector3(0, 0, rng.randf_range(-0.15, 0.15)), Vector3.ONE, false)
+
+
+# ---------------------------------------------------------------- IV: the rainy lantern harbour
+
+func _water_pits() -> void:
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = _col("mid") * 0.7
+	wm.roughness = 0.05
+	wm.metallic = 0.7
+	wm.rim_enabled = true
+	wm.rim = 0.6
+	for hz in world.hazards:
+		var r: Rect2 = hz
+		var p := PlaneMesh.new()
+		p.size = Vector2(r.size.x + 0.4, 6.0)
+		_mesh(p, wm, Vector3(r.get_center().x, r.end.y - 0.15, -1.2), Vector3.ZERO, Vector3.ONE, false)
+
+
+func _harbor() -> void:
+	var mist := _col("mist")
+	var far := _col("far")
+	var mid := _col("mid")
+	# the sea behind the quay, catching the lantern light
+	var sea := StandardMaterial3D.new()
+	sea.albedo_color = mid * 0.55
+	sea.roughness = 0.08
+	sea.metallic = 0.75
+	var p := PlaneMesh.new()
+	p.size = Vector2(_x1 - _x0 + 260.0, 140.0)
+	_mesh(p, sea, Vector3((_x0 + _x1) * 0.5, -2.4, -76.0), Vector3.ZERO, Vector3.ONE, false)
+	var wood := _std(Color(0.16, 0.12, 0.1), 0.9)
+	var wood_far := _std(far.lerp(mist, 0.2), 1.0)
+	var pile := _cyl(0.16, 0.18, 1.0, 6)
+	# piers on piles running out behind the path
+	var x := _x0
+	while x < _x1:
+		x += rng.randf_range(12.0, 20.0)
+		var z := rng.randf_range(-9.0, -6.0)
+		var ln := rng.randf_range(5.0, 9.0)
+		_mesh(_box(Vector3(ln, 0.18, 2.2)), wood, Vector3(x, -0.4, z), Vector3.ZERO, Vector3.ONE, false)
+		for i in int(ln / 1.6) + 1:
+			_mesh(pile, wood, Vector3(x - ln * 0.5 + float(i) * 1.6, -1.6, z + 1.0), Vector3.ZERO, Vector3(1, 2.6, 1), false)
+			_mesh(pile, wood, Vector3(x - ln * 0.5 + float(i) * 1.6, -1.6, z - 1.0), Vector3.ZERO, Vector3(1, 2.6, 1), false)
+	# junks at anchor: a hull, a mast and a battened sail
+	var sail := _std(far.lerp(Color(0.55, 0.3, 0.2), 0.35), 1.0)
+	sail.cull_mode = BaseMaterial3D.CULL_DISABLED
+	x = _x0
+	while x < _x1:
+		x += rng.randf_range(24.0, 40.0)
+		var z2 := rng.randf_range(-42.0, -22.0)
+		var k := rng.randf_range(0.8, 1.3)
+		var hull := _mesh(_box(Vector3(7.0 * k, 1.4 * k, 2.2 * k)), wood_far, Vector3(x, -1.8, z2), Vector3.ZERO, Vector3.ONE, false)
+		hull.rotation.z = rng.randf_range(-0.03, 0.03)
+		_mesh(_box(Vector3(1.6 * k, 0.9 * k, 2.3 * k)), wood_far, Vector3(x + 3.2 * k, -1.2, z2), Vector3(0, 0, 0.35), Vector3.ONE, false)
+		_mesh(_cyl(0.08, 0.1, 1.0, 5), wood_far, Vector3(x, 2.6 * k, z2), Vector3.ZERO, Vector3(1, 8.0 * k, 1), false)
+		var sq := QuadMesh.new()
+		sq.size = Vector2(3.6 * k, 5.0 * k)
+		_mesh(sq, sail, Vector3(x - 0.2, 3.4 * k, z2 + 0.15), Vector3(0, 0.25, 0), Vector3.ONE, false)
+	# warehouses along the far quay, their windows lit
+	var wall := _std(far.lerp(mist, 0.15), 1.0)
+	var roof := _std(far * 0.45, 0.8)
+	var win := StandardMaterial3D.new()
+	win.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	win.albedo_color = Color(1.0, 0.65, 0.3)
+	var wq := QuadMesh.new()
+	wq.size = Vector2(0.7, 0.9)
+	x = _x0
+	while x < _x1:
+		x += rng.randf_range(9.0, 15.0)
+		var z3 := rng.randf_range(-30.0, -18.0)
+		var w := rng.randf_range(6.0, 9.0)
+		var hh := rng.randf_range(4.0, 7.0)
+		_mesh(_box(Vector3(w, hh, 4.0)), wall, Vector3(x, hh * 0.5 - 1.0, z3), Vector3.ZERO, Vector3.ONE, false)
+		_mesh(_box(Vector3(w * 1.2, 0.4, 4.8)), roof, Vector3(x, hh - 0.8, z3), Vector3.ZERO, Vector3.ONE, false)
+		for side in [-1.0, 1.0]:
+			_mesh(_box(Vector3(1.0, 0.3, 4.8)), roof, Vector3(x + side * w * 0.6, hh - 0.55, z3), Vector3(0, 0, side * 0.35), Vector3.ONE, false)
+		for i in 3:
+			if rng.randf() < 0.7:
+				_mesh(wq, win, Vector3(x - w * 0.3 + float(i) * w * 0.3, hh * 0.45, z3 + 2.02), Vector3.ZERO, Vector3.ONE, false)
+
+
+# ---------------------------------------------------------------- V: the shadow emperor's palace
+
+func _palace() -> void:
+	var mist := _col("mist")
+	var red := _std(Color(0.42, 0.05, 0.07), 0.7)
+	var red_far := _std(_col("far").lerp(Color(0.35, 0.05, 0.1), 0.4), 1.0)
+	var roof := _std(Color(0.06, 0.04, 0.08), 0.6)
+	var gold := _std(Color(0.85, 0.6, 0.25), 0.35)
+	gold.metallic = 0.8
+	var col := _cyl(0.32, 0.36, 1.0, 10)
+	# colonnades: rows of lacquered pillars under long roofs, paler with distance
+	for layer in [[-40.0, 7.0, 16.0, red_far, false], [-22.0, 6.0, 12.0, red_far, false], [-9.0, 5.0, 9.0, red, true]]:
+		var z: float = layer[0]
+		var gap: float = layer[1]
+		var hh: float = layer[2]
+		var m: Material = layer[3]
+		var x := _x0
+		while x < _x1:
+			x += gap
+			var gb: float = world.ground_below(x, 30.0) if absf(z) < 10.0 else -0.6
+			if gb == -INF or gb < -6.0:
+				gb = -1.0
+			_mesh(col, m, Vector3(x, gb + hh * 0.5, z), Vector3.ZERO, Vector3(1, hh, 1), bool(layer[4]))
+		_mesh(_box(Vector3(_x1 - _x0 + 40.0, 0.9, 3.4)), roof, Vector3((_x0 + _x1) * 0.5, hh + 0.2, z), Vector3.ZERO, Vector3.ONE, false)
+		_mesh(_box(Vector3(_x1 - _x0 + 40.0, 0.25, 3.0)), gold if bool(layer[4]) else roof, Vector3((_x0 + _x1) * 0.5, hh - 0.4, z), Vector3.ZERO, Vector3.ONE, false)
+	# banners of the emperor between the near pillars
+	var bq := QuadMesh.new()
+	bq.size = Vector2(1.3, 4.2)
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.25, 0.05, 0.3)
+	bm.emission_enabled = true
+	bm.emission = Color(0.35, 0.05, 0.4)
+	bm.emission_energy_multiplier = 0.4
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var x2 := _x0 + 2.5
+	while x2 < _x1:
+		x2 += 10.0
+		_mesh(bq, bm, Vector3(x2, 5.2, -8.6), Vector3.ZERO, Vector3.ONE, false)
+	# the throne hall far behind: a tiered silhouette against the eclipse
+	var x3 := _x0 + 40.0
+	while x3 < _x1:
+		x3 += rng.randf_range(70.0, 110.0)
+		var z3 := rng.randf_range(-70.0, -58.0)
+		var w := 30.0
+		var y := -1.0
+		for i in 4:
+			var k := 1.0 - float(i) * 0.2
+			_mesh(_box(Vector3(w * k, 4.0, 12.0 * k)), red_far, Vector3(x3, y + 2.0, z3), Vector3.ZERO, Vector3.ONE, false)
+			y += 4.0
+			_mesh(_box(Vector3(w * k * 1.25, 0.7, 14.0 * k)), roof, Vector3(x3, y + 0.2, z3), Vector3.ZERO, Vector3.ONE, false)
+			y += 0.8
+	# braziers of violet fire along the path
+	var bowl := _cyl(0.45, 0.2, 0.4, 10)
+	var x4 := _x0 + 12.0
+	while x4 < _x1:
+		x4 += rng.randf_range(16.0, 24.0)
+		var gb2: float = world.ground_below(x4, 30.0)
+		if gb2 == -INF or gb2 < -2.0:
+			continue
+		_mesh(_cyl(0.06, 0.08, 1.0, 6), gold, Vector3(x4, gb2 + 0.6, -2.8), Vector3.ZERO, Vector3(1, 1.2, 1))
+		_mesh(bowl, gold, Vector3(x4, gb2 + 1.3, -2.8))
+		var fire := MeshInstance3D.new()
+		var fm := SphereMesh.new()
+		fm.radius = 0.35
+		fm.height = 0.9
+		fire.mesh = fm
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = Color(0.85, 0.4, 1.0)
+		fire.material_override = fmat
+		fire.position = Vector3(x4, gb2 + 1.75, -2.8)
+		add_child(fire)
+		var om := OmniLight3D.new()
+		om.light_color = Color(0.8, 0.35, 1.0)
+		om.light_energy = 1.6
+		om.omni_range = 6.0
+		om.position = fire.position
+		add_child(om)

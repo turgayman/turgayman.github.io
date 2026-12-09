@@ -36,7 +36,8 @@ const FLIPS := ["front", "front", "twist"]
 ## follow-through kept after it (s).
 const STRIKE_CLIPS := {"jab": ["n_slash1", 0.08, 0.42], "cross": ["n_slash2", 0.14, 0.42],
 	"kick": ["n_slash3", 0.3, 0.5], "air": ["n_air_slash", 0.08, 0.26], "up": ["n_up_slash", 0.12, 0.36],
-	"airup": ["n_up_slash", 0.12, 0.3], "pogo": ["n_pogo", 0.06, 0.3], "palm": ["n_palm", 0.2, 0.42]}
+	"airup": ["n_up_slash", 0.12, 0.3], "pogo": ["n_pogo", 0.06, 0.3], "palm": ["n_palm", 0.2, 0.42],
+	"star": ["n_palm", 0.1, 0.3], "dive": ["n_pogo", 0.06, 0.3], "dive_land": ["n_slash3", 0.06, 0.4]}
 const FLIP_CLIPS := {"front": "n_flip", "twist": "n_flip_b", "tornado": "n_flip"}
 const IDLE_CLIP := "n_idle"
 
@@ -57,7 +58,17 @@ const ATTACKS := {
 		"kb": Vector2(2.0, -6.0), "stop": 0.05, "lunge": 0.0, "next": "", "fx": "slash_down", "air": true, "pogo": true},
 	"palm": {"start": 0.17, "active": 0.08, "recover": 0.28, "box": Rect2(0.1, 0.7, 1.0, 0.8), "dmg": 2,
 		"kb": Vector2(8.0, 3.0), "stop": 0.08, "lunge": 0.0, "next": "", "fx": "", "palm": true},
+	# moves learnt in the Dojo
+	"star": {"start": 0.06, "active": 0.02, "recover": 0.2, "box": Rect2(), "dmg": 0,
+		"kb": Vector2.ZERO, "stop": 0.0, "lunge": 0.0, "next": "", "fx": "", "air": true},
+	"dive": {"start": 0.0, "active": 1.4, "recover": 0.0, "box": Rect2(-0.3, -0.2, 1.5, 1.3), "dmg": 2,
+		"kb": Vector2(7.0, 6.0), "stop": 0.06, "lunge": 0.0, "next": "", "fx": "", "air": true, "heavy": true},
+	"dive_land": {"start": 0.0, "active": 0.08, "recover": 0.26, "box": Rect2(-1.3, 0.0, 2.6, 1.0), "dmg": 1,
+		"kb": Vector2(6.0, 8.0), "stop": 0.06, "lunge": 0.0, "next": "", "fx": "", "heavy": true},
 }
+const WALLRUN_T := 0.42
+const WALLRUN_V := 9.5
+const DIVE_V := Vector2(13.0, -19.0)
 
 var chi := 0
 var air_jumps := 1
@@ -93,6 +104,9 @@ var _air_run := 0.0  # how much the jump is a running leap
 var _land_hero := false
 var dash_age := 9.0
 var _was_heal := false
+var _wallrun := 0.0  # wall running time left before landing again
+var wallrunning := false
+var _wr_tilt := 0.0
 ## Duel: inputs come as bits each step (-1 = read the local controls), a seeded random
 ## source (so both phones flip the same way), and the costume to wear.
 var net_in := -1
@@ -111,9 +125,17 @@ func _ready() -> void:
 	var mk: Dictionary = Meta.mask()
 	if look.is_empty():
 		look = {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color()}
-	_init_rig({"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": look["head"], "eye": look["eye"],
-		"accent": look["scarf"], "scarf": true, "weapon": "katana", "grip_hand": true})
+	var opts := {"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": look["head"], "eye": look["eye"],
+		"accent": look["scarf"], "scarf": true, "weapon": "katana", "grip_hand": true}
+	if rng == null:
+		opts["belt"] = Meta.belt()["col"]
+	_init_rig(opts)
 	last_safe = pos
+
+
+## A move learnt in the Dojo. Off in duels, where both sides must play by the same rules.
+func knows(id: String) -> bool:
+	return rng == null and Meta.level(id) > 0
 
 
 func spawn_at(p: Vector2) -> void:
@@ -219,6 +241,8 @@ func tick(dt: float) -> void:
 			move(dt)
 		"dash":
 			_tick_dash(dt, e_atk)
+		"dive":
+			_tick_dive(dt)
 		_:
 			_tick_move(dt, e_dash, e_chi, chi_held)
 	# the meditation gets a calm close-up
@@ -285,7 +309,22 @@ func _tick_move(dt: float, e_dash: bool, e_chi: bool, chi_held: bool) -> void:
 		sliding = true
 		facing = -float(wall_dir)
 	vel.y = maxf(vel.y, -max_fall)
-	if vel.y <= 0.0:
+	# wall run: pressing into a wall in the air runs up it for a moment
+	wallrunning = false
+	if on_floor:
+		_wallrun = WALLRUN_T
+	elif wall_dir != 0 and ax == float(wall_dir) and _wallrun > 0.0 and vel.y > -6.0 and not in_atk and knows("wallrun"):
+		_wallrun -= dt
+		vel.y = WALLRUN_V
+		wallrunning = true
+		sliding = false
+		facing = float(wall_dir)
+		if int(_wallrun * 30.0) % 3 == 0:
+			stage.fx.dust(Vector3(pos.x + float(wall_dir) * hw, pos.y + 0.2, 0), 1, 0.6)
+		if _wallrun <= 0.0:
+			# kicks off the top of the run
+			vel.y = 6.0
+	if vel.y <= 0.0 and not wallrunning:
 		_jumping = false
 
 	# timers
@@ -341,6 +380,10 @@ func _tick_move(dt: float, e_dash: bool, e_chi: bool, chi_held: bool) -> void:
 	in_atk = attacking()
 
 	# --- dash
+	if e_dash and not on_floor and dn and knows("dive") and (not in_atk or atk_phase() == "recover"):
+		end_attack()
+		_start_dive()
+		return
 	if e_dash and _dash_cd <= 0.0 and (on_floor or air_dash) and (not in_atk or atk_phase() == "recover"):
 		end_attack()
 		_start_dash(ax)
@@ -354,14 +397,19 @@ func _tick_move(dt: float, e_dash: bool, e_chi: bool, chi_held: bool) -> void:
 		if _chi_hold > 0.24 and on_floor and not in_atk and chi >= CHI_MAX and hp < max_hp:
 			_chi_hold = 0.0
 			set_state("heal")
+			if rng == null:
+				Meta.track("heals")
 			_heal_t = 0.0
 			vel.x = 0.0
 			Sfx.play("chi", -2.0)
 			return
 	elif _chi_hold > 0.0:
-		# released quickly: chi palm wave
+		# released quickly: chi palm wave (in the air, shuriken once learnt)
 		if _chi_hold <= 0.24 and not in_atk:
-			_try_palm()
+			if not on_floor and knows("star"):
+				_throw_stars()
+			else:
+				_try_palm()
 		_chi_hold = 0.0
 
 	var was_air := not on_floor
@@ -446,11 +494,64 @@ func _try_palm() -> void:
 		stage.hud.flash_chi()
 		return
 	chi -= CHI_PALM
+	if rng == null:
+		Meta.track("palms")
 	_begin_attack("palm")
 	vel.x = 0.0
 	if not on_floor:
 		vel.y = maxf(vel.y, 2.0)
 	stage.spawn_palm_wave(self)
+
+
+func _throw_stars() -> void:
+	if chi < 1:
+		stage.hud.flash_chi()
+		return
+	chi -= 1
+	Meta.track("stars_thrown", 3)
+	_begin_attack("star")
+	vel.y = maxf(vel.y, 2.5)
+	var from := pos + Vector2(facing * 0.5, 1.0)
+	for a in [-0.16, 0.0, 0.16]:
+		var dir := Vector2(facing * cos(a), sin(a) - 0.08)
+		stage.spawn_shuriken(from, from + dir * 5.0, 0, Color(1.0, 0.85, 0.6, 0.9))
+	stage.fx.sparks(Vector3(from.x, from.y, 0.3), Color(1.0, 0.9, 0.7), 5, facing)
+
+
+func _start_dive() -> void:
+	set_state("dive")
+	Meta.track("dives")
+	_dash_dir = facing
+	start_attack("dive", ATTACKS["dive"])
+	vel = Vector2(facing * DIVE_V.x, DIVE_V.y)
+	invuln = maxf(invuln, 0.2)
+	_flip_t = 0.0
+	Sfx.play("dash", -2.0, 0.8, 0.05)
+	Sfx.play("swing", -2.0, 0.8, 0.05)
+	stage.fx.dash_burst(Vector3(pos.x, pos.y + 0.8, 0), facing)
+	stage.cinema.kick_fov(4.0)
+
+
+func _tick_dive(dt: float) -> void:
+	atk_t = minf(atk_t + dt, 0.5)
+	vel = Vector2(_dash_dir * DIVE_V.x, DIVE_V.y)
+	move(dt)
+	stage.fx.dash_trail(Vector3(pos.x, pos.y + 0.8, 0), _dash_dir)
+	if on_floor:
+		end_attack()
+		set_state("move")
+		vel.x = _dash_dir * 3.0
+		start_attack("dive_land", ATTACKS["dive_land"])
+		stage.shake(0.4)
+		stage.fx.dust(Vector3(pos.x, pos.y, 0), 16, 2.0)
+		stage.fx.ring(Vector3(pos.x, pos.y + 0.2, 0), Color(1.0, 0.9, 0.75), 3.0)
+		Sfx.play("slam", -4.0, 1.2, 0.05)
+		_land_t = 0.32
+		_land_hero = true
+	elif hit_wall != 0 or state_t > 1.4:
+		end_attack()
+		set_state("move")
+	_check_hazard()
 
 
 func _tick_heal(dt: float, held: bool) -> void:
@@ -604,7 +705,9 @@ func _animate(dt: float) -> void:
 		p = _attack_pose(atk_name, atk_phase())
 		rate = 40.0
 	elif not on_floor:
-		if sliding:
+		if wallrunning:
+			rig.play("n_run", 0.06, 1.5)
+		elif sliding:
 			rig.play("n_wall", 0.08)
 		elif _flip_t > 0.0 and FLIP_CLIPS.has(_flip_kind):
 			var fk := 1.0 - _flip_t / _flip_len
@@ -639,6 +742,10 @@ func _animate(dt: float) -> void:
 			rig.play(IDLE_CLIP, 0.18)
 	if not p.is_empty():
 		rig.set_pose(p, rate)
+	# running up a wall tips the whole body toward it
+	_wr_tilt = move_toward(_wr_tilt, 1.0 if wallrunning else 0.0, dt * 8.0)
+	rig.rotation.z = deg_to_rad(62.0) * _wr_tilt
+	rig.position.y = 0.35 * _wr_tilt
 	# invulnerability blink
 	if invuln > 0.0 and state != "dash":
 		rig.visible = int(invuln * 16.0) % 2 == 0

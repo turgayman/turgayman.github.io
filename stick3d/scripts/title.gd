@@ -82,7 +82,7 @@ func _ready() -> void:
 	add_child(hero)
 	var mk: Dictionary = Meta.mask()
 	hero.setup({"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": mk["col"], "eye": mk["eye"],
-		"accent": Meta.scarf_color(), "scarf": true, "weapon": "katana", "grip_hand": true})
+		"accent": Meta.scarf_color(), "scarf": true, "weapon": "katana", "grip_hand": true, "belt": Meta.belt()["col"]})
 	hero.position = Vector3(HERO_X, 0.0, 0.0)
 	hero.face(1.0, true)
 	hero.snap_pose(Poses.idle(0.0))
@@ -245,12 +245,13 @@ func _draw_title() -> void:
 	var hint := "Dokun / Enter" if not Game.touch_enabled else ""
 	if hint != "":
 		var fu: Font = Game.font_ui
-		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v1.1  ·  Destan: 2 bölüm açık, 3 bölüm yolda", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
+		_title_root.draw_string(fu, Vector2(24, vs.y - 24), "v1.2  ·  Destan: 5 bölüm  ·  Yol: kuşaklar, görevler, başarımlar", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.6, 0.6, 0.7))
 
 
 func _menu_items() -> Array:
 	var daily := "GÜNLÜK ÖDÜL" + ("  !" if Meta.daily_ready() else "")
-	var l := ["HİKÂYE", "DÜELLO", "DOJO", daily, "AYARLAR"]
+	var way := "YOL" + ("  !" if Meta.quests_ready() + Meta.achs_ready() > 0 else "")
+	var l := ["HİKÂYE", "DÜELLO", "DOJO", way, daily, "AYARLAR"]
 	if not OS.has_feature("web"):
 		l.append("ÇIKIŞ")
 	return l
@@ -276,14 +277,16 @@ func _on_menu(i: int) -> void:
 		2:
 			Game.main.show_dojo()
 		3:
-			_open_daily()
+			Game.main.show_path()
 		4:
+			_open_daily()
+		5:
 			_menu.visible = false
 			_menu.enabled = false
 			_set_root.visible = true
 			_settings.enabled = true
 			_settings.set_items(_settings_items(), 0)
-		5:
+		6:
 			get_tree().quit()
 
 
@@ -325,7 +328,7 @@ func _close_daily() -> void:
 	_daily_t = -1.0
 	_menu.visible = true
 	_menu.enabled = true
-	_menu.set_items(_menu_items(), 3 if Meta.daily_ready() else 0)
+	_menu.set_items(_menu_items(), 4 if Meta.daily_ready() else 0)
 
 
 func _on_daily(i: int) -> void:

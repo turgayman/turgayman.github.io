@@ -255,6 +255,42 @@ func setup(opts: Dictionary) -> void:
 	_apply()
 	if bool(opts.get("scarf", false)):
 		_build_scarf()
+	if opts.has("belt"):
+		set_belt(opts["belt"])
+
+
+var _belt: Node3D
+
+
+## The rank belt round the hero's waist, knotted at the front with two short tails.
+func set_belt(c: Color) -> void:
+	if _belt != null:
+		_belt.queue_free()
+	_belt = Node3D.new()
+	_pelvis.add_child(_belt)
+	var s := size
+	var m := _mat(c, 0.7, 0.0)
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.082 * s * bulk
+	tm.outer_radius = tm.inner_radius + 0.026 * s
+	tm.rings = 18
+	tm.ring_segments = 6
+	var band := MeshInstance3D.new()
+	band.mesh = tm
+	band.material_override = m
+	band.position = Vector3(0, 0.06 * s, 0)
+	band.scale = Vector3(1.0, 1.7, 1.0)
+	_belt.add_child(band)
+	_sphere(_belt, 0.026 * s, m, Vector3(0.1 * s * bulk, 0.06 * s, 0.0), Vector3(0.7, 1.0, 1.4))
+	for zz in [-0.025, 0.025]:
+		var tail := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.012 * s, 0.13 * s, 0.03 * s)
+		tail.mesh = bm
+		tail.material_override = m
+		tail.position = Vector3(0.105 * s * bulk, -0.01 * s, zz * s)
+		tail.rotation = Vector3(zz * 6.0, 0.0, 0.25)
+		_belt.add_child(tail)
 
 
 func _mat(c: Color, rough: float, metal: float) -> StandardMaterial3D:

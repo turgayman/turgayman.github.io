@@ -225,6 +225,8 @@ func setup_kind(k: String, at: Vector2, opts: Dictionary = {}) -> void:
 			boss_name = "DEMİR YUMRUK TAO"
 			_init_rig({"style": "boss", "size": 1.45, "bulk": 1.65, "body": Color(0.42, 0.24, 0.14),
 				"head": Color(0.62, 0.42, 0.3), "accent": Color(0.85, 0.62, 0.18), "eye": Color(1.0, 0.4, 0.1)})
+		_:
+			_setup_more(opts)
 	hp = max_hp
 	ai = "spawn" if bool(opts.get("spawn_fx", false)) else "idle"
 	spawn_t = 0.0
@@ -234,8 +236,28 @@ func setup_kind(k: String, at: Vector2, opts: Dictionary = {}) -> void:
 		rig.snap_pose(Poses.brawl_idle(0.0))
 
 
+const BOSSES := ["tao", "lotus", "frost", "storm", "emperor"]
+
+
 func is_boss() -> bool:
-	return kind == "tao" or kind == "lotus"
+	return kind in BOSSES
+
+
+## Hooks for the kinds added in foes.gd.
+func _setup_more(_opts: Dictionary) -> void:
+	pass
+
+
+func _ai_more(_dt: float, _pl, _to: Vector2, _dist: float) -> void:
+	pass
+
+
+func _pose_more(_dt: float) -> Dictionary:
+	return {}
+
+
+func _contact_more() -> Rect2:
+	return Rect2()
 
 
 # ---------------------------------------------------------------- tick
@@ -314,6 +336,8 @@ func tick(dt: float) -> void:
 			_ai_archer(dt, pl, to, dist)
 		"lotus":
 			_ai_lotus(dt, pl, to, dist)
+		_:
+			_ai_more(dt, pl, to, dist)
 	if not flies:
 		vel.y = maxf(vel.y - _gravity * dt, -20.0)
 		move(dt)
@@ -484,7 +508,7 @@ func contact_box() -> Rect2:
 		return rect().grow(-0.05)
 	if kind == "lotus" and ai == "dive" and vel.y < -2.0:
 		return rect().grow(-0.05)
-	return Rect2()
+	return _contact_more()
 
 
 # ---------------------------------------------------------------- boss: Iron Fist Tao
@@ -822,6 +846,9 @@ func _animate(dt: float) -> void:
 			"lotus":
 				p = _lotus_pose(dt)
 				rate = 60.0 if atk_phase() == "active" or ai == "dash" else 22.0
+			_:
+				p = _pose_more(dt)
+				rate = 22.0
 	if p.is_empty():
 		sync_visual(dt)
 		return

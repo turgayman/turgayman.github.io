@@ -58,11 +58,17 @@ func _ready() -> void:
 		if a == "--only=stage2":
 			_stage2_tour.call_deferred()
 			return
+		if a.begins_with("--only=chapter"):
+			_chapter_tour.call_deferred(int(a.substr(14)))
+			return
 		if a == "--only=look2":
 			_look2_tour.call_deferred()
 			return
 		if a == "--only=foes":
 			_foes_tour.call_deferred()
+			return
+		if a == "--only=ninjamoves":
+			_dojo_moves_tour.call_deferred()
 			return
 		if a == "--only=meta":
 			_meta_tour.call_deferred()
@@ -961,6 +967,161 @@ func _stage2_tour() -> void:
 	get_tree().quit()
 
 
+## Chapters III to V: the way through, the new foes in action and every move of the boss.
+const BOSS_MOVES := {"frost": ["spikes", "icicles", "slide", "palm"], "storm": ["bolts", "spin", "thrust", "leap"],
+	"emperor": ["combo", "crescent", "blink", "clones"]}
+
+
+func _chapter_tour(idx: int) -> void:
+	st = StageScript.new()
+	st.setup(idx)
+	st.auto_play = true
+	Game.main.set_screen_now(st)
+	var d: Dictionary = st.data
+	var tag := "c%d" % (idx + 1)
+	await _wait(1.8)
+	await _shot(tag + "_banner")
+	await _wait(1.4)
+	await _shot(tag + "_start")
+	# the placed foes, each met face to face for a moment
+	for ed in d["enemies"]:
+		if String(ed[0]) in ["shade", "monk"]:
+			_tp(float(ed[1]) - 4.0, float(ed[2]))
+			st.player.facing = 1.0
+			await _wait(1.3)
+			await _shot("%s_%s_%d" % [tag, ed[0], int(ed[1])])
+			await _wait(0.5)
+			await _shot("%s_%s_%d_b" % [tag, ed[0], int(ed[1])])
+	for x in [40.0, 82.0, 100.0, 140.0, 170.0]:
+		var gy: float = st.world.ground_below(x, 20.0)
+		_tp(x, gy)
+		await _wait(0.8)
+		await _shot("%s_x%d" % [tag, int(x)])
+	st._reset_arenas()
+	var ar: Dictionary = d["arenas"][0]
+	_tp(float(ar["at"]) + 1.0, float(ar["y"]))
+	await _wait(2.4)
+	await _shot(tag + "_arena1")
+	await _wait(1.0)
+	await _shot(tag + "_arena1_b")
+	st._reset_arenas()
+	var bd: Dictionary = d["boss"]
+	_tp(float(bd["at"]) - 2.0, float(bd["y"]))
+	_hold("right", true)
+	await _wait(0.5)
+	_hold("right", false)
+	await _wait(1.2)
+	await _shot(tag + "_boss_drop")
+	await _wait(1.4)
+	await _shot(tag + "_boss_banner")
+	await _wait(2.2)
+	var b = st.boss
+	if b != null and is_instance_valid(b):
+		st.player.hp = 99
+		for pass_i in 2:
+			for mv in BOSS_MOVES[b.kind]:
+				_tp(clampf(b.pos.x - 4.0 * b.facing, st.arena_x0 + 1.0, st.arena_x1 - 1.0), b.pos.y)
+				b.cd = 99.0
+				b._go("chase")
+				await _wait(0.3)
+				b._plan(st.player, 3.0)
+				b.move_plan = mv
+				b._fired = false
+				b._go("wind")
+				b.rig.glow(1.0)
+				await _wait(0.35)
+				await _shot("%s_%s_wind%s" % [tag, mv, "_p2" if pass_i == 1 else ""])
+				await _wait(0.35)
+				await _shot("%s_%s%s" % [tag, mv, "_p2" if pass_i == 1 else ""])
+				await _wait(0.45)
+				await _shot("%s_%s_b%s" % [tag, mv, "_p2" if pass_i == 1 else ""])
+				await _wait(1.3)
+				st.player.hp = 99
+			if pass_i == 0:
+				b.cd = 0.5
+				b.hp = b.max_hp / 2 + 1
+				_tp(b.pos.x - 1.6 * b.facing, b.pos.y)
+				st.player.facing = signf(b.pos.x - st.player.pos.x)
+				for i in 3:
+					await _tap("attack")
+					await _wait(0.16)
+				await _wait(0.7)
+				await _shot(tag + "_rage")
+				await _wait(1.0)
+				await _shot(tag + "_rage_b")
+				await _wait(2.0)
+		b.hp = 1
+		b._show(true)
+		b._go("chase")
+		_tp(b.pos.x - 1.4 * b.facing, b.pos.y)
+		for i in 6:
+			st.player.facing = signf(b.pos.x - st.player.pos.x)
+			await _tap("attack")
+			await _wait(0.16)
+		await _wait(0.8)
+		await _shot(tag + "_defeated")
+		await _wait(3.2)
+		await _shot(tag + "_coins")
+	print("boss_state=", st.boss_state, " hp=", st.player.hp)
+	var ex: Array = d["exit"]
+	_tp(float(ex[0]) - 2.0, float(ex[1]))
+	_hold("right", true)
+	await _wait(1.0)
+	_hold("right", false)
+	await _wait(3.0)
+	await _shot(tag + "_clear")
+	print("capture done")
+	get_tree().quit()
+
+
+## The moves learnt in the Dojo: wall run, Eagle Dive and air shuriken.
+func _dojo_moves_tour() -> void:
+	for id in ["star", "wallrun", "dive"]:
+		Meta._s("dojo", id, 1)
+	st = StageScript.new()
+	st.setup(0)
+	st.auto_play = true
+	Game.main.set_screen_now(st)
+	await _wait(2.0)
+	# wall run up the lone wall
+	_tp(115.5, 4.0)
+	await _wait(0.4)
+	_hold("right", true)
+	await _tap("jump", 0.12)
+	for i in 6:
+		await _wait(0.08)
+		await _shot("mv_wallrun_%d" % i)
+	_hold("right", false)
+	print("wallrun y=", st.player.pos.y, " running=", st.player.wallrunning)
+	# eagle dive onto a bandit
+	_tp(18.0, 0.0)
+	await _wait(0.3)
+	await _tap("jump", 0.2)
+	await _wait(0.3)
+	_hold("down", true)
+	await _tap("dash")
+	_hold("down", false)
+	for i in 4:
+		await _wait(0.07)
+		await _shot("mv_dive_%d" % i)
+	await _wait(0.4)
+	await _shot("mv_dive_land")
+	# shuriken from the air
+	st._reset_arenas()
+	_tp(62.0, 0.0)
+	st.player.chi = 9
+	await _wait(1.6)
+	await _tap("jump", 0.2)
+	await _wait(0.15)
+	await _tap("chi", 0.05)
+	for i in 4:
+		await _wait(0.07)
+		await _shot("mv_star_%d" % i)
+	print("chi after stars=", st.player.chi, " stat=", Meta.stat("stars_thrown"))
+	print("capture done")
+	get_tree().quit()
+
+
 ## The title with its daily scroll, the Saga Map and the Dojo.
 func _meta_tour() -> void:
 	Meta.add_gold(800)
@@ -1000,6 +1161,29 @@ func _meta_tour() -> void:
 	d._set_sel(1)
 	await _wait(0.6)
 	await _shot("meta_dojo_mask")
+	d._set_tab(0)
+	d._set_sel(5)
+	await _wait(0.5)
+	await _shot("meta_dojo_moves")
+	# the Way: belt, quests, achievements
+	Meta.track("kills", 130)
+	Meta.track("dodges", 7)
+	Meta.track("boss_tao")
+	var w = load("res://scripts/path.gd").new()
+	Game.main.set_screen_now(w)
+	await _wait(0.8)
+	await _shot("meta_path")
+	w._claim(0)
+	await _wait(0.3)
+	await _shot("meta_path_claim")
+	for i in 3:
+		w._claim(3 + i)
+	await _wait(0.2)
+	await _shot("meta_path_belt")
+	w._set_sel(12)
+	await _wait(0.6)
+	await _shot("meta_path_scrolled")
+	print("rank=", Meta.rank_points(), " belt=", Meta.belt()["name"])
 	print("capture done")
 	get_tree().quit()
 

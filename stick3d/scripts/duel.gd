@@ -252,10 +252,14 @@ func _on_match_over() -> void:
 	else:
 		hud.announce("ZAFER" if me_won else "YENİLGİ", "%d - %d" % [wins[local_index], wins[1 - local_index]],
 			Color(1.0, 0.85, 0.5) if me_won else Color(0.75, 0.75, 0.8))
+		Meta.track("duels")
+		if me_won:
+			Meta.track("duel_wins")
 		if me_won and mode == "bot":
 			Meta.add_gold(15)
 		elif me_won:
 			Meta.add_gold(30)
+		Meta.save()
 	Sfx.play("victory" if me_won else "gong", -4.0)
 
 

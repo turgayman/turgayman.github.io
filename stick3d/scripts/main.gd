@@ -43,6 +43,10 @@ func show_dojo() -> void:
 	Game.change(func() -> void: set_screen_now(DojoScript.new()))
 
 
+func show_path() -> void:
+	Game.change(func() -> void: set_screen_now(load("res://scripts/path.gd").new()))
+
+
 func show_lobby() -> void:
 	Game.change(func() -> void: set_screen_now(LobbyScript.new()))
 

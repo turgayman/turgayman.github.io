@@ -22,16 +22,16 @@ aynı telefonda / aynı Wi-Fi'da da, internetten de oynanır. Her oturum bir öd
 | # | İş | Neden |
 |---|---|---|
 | 1.1 ✅ | **Destan haritası**: 5 bölümlük yolculuk. I Gece Bambu Ormanı · II Kızıl Akçaağaç Tapınağı (gün batımı) · III Karlı Zirve Manastırı · IV Yağmurlu Fener Limanı · V Gölge İmparatorun Sarayı (ay tutulması) | Her bölüm yeni bir dünya, yeni bir merak |
-| 1.2 ✅ | **Yeni düşmanlar**: Mızrakçı (uzun menzil dürtme), Okçu (uzaktan ok atar, yakına gelince geri kaçar); sırada Gölge Ninja (ışınlanır), Zincirli Keşiş | Her bölümde öğrenilecek yeni bir şey |
-| 1.3 ✅ | **Yeni bosslar**: II Kızıl Lotus (kılıçlı, şimşek hızında atılır, yelpaze bıçaklar, ikinci evrede yaprak fırtınası); sırada III Buz Keşişi, IV Fırtına Ejderi, V Gölge İmparator | Her bölümün sonunda unutulmaz bir kavga |
+| 1.2 ✅ | **Yeni düşmanlar**: Mızrakçı (uzun menzil dürtme), Okçu (uzaktan ok atar, yakına gelince geri kaçar), Gölge Ninja (dumanla kaybolup arkanda belirir, shuriken atar), Zincirli Keşiş (zincirli demir gülle: alçak savuruş + yere çakış) | Her bölümde öğrenilecek yeni bir şey |
+| 1.3 ✅ | **Yeni bosslar**: II Kızıl Lotus · III Buz Keşişi (yerden fışkıran buz dikenleri, buz sarkıtı yağmuru, buz kayması) · IV Fırtına Ejderi (yıldırım sütunları, dönen hücum, mızrak dürtüşü, sıçrayıp yere çakılma) · V Gölge İmparator (kılıç kombosu, gölge hilalleri, ışınlanıp tepeden dalış, gölge klonları, ay tutulması) | Her bölümün sonunda unutulmaz bir kavga |
 | 1.4 ✅ | **Altın**: yenilen düşmanlardan dönerek fışkıran 3D altın paralar, mıknatısla toplanır | Her vuruş ödül gibi hissettirir |
 | 1.5 ✅ | **Üç yıldız**: bitir · ölmeden bitir · hedef sürenin altında bitir; yıldızlar yeni bölümleri ve kostümleri açar | Tekrar oynamak için sebep |
 | 1.6 ✅ | **Dojo**: Can, Chi, Güç geliştirmeleri; atkı ve maske renkleri | Toplanan altının gidecek yeri |
 | 1.7 ✅ | **Günlük ödül** (7 günlük seri, 7. gün büyük ödül) | Her gün geri gelme alışkanlığı |
-| 1.8 ⏳ | Yeni hareketler Dojo'da açılır: Ejderha Yumruğu (chi), Kasırga Tekmesi, Gök Gürültüsü Dalışı | Güçlenme hissi |
-| 1.9 ⏳ | Günlük görevler, başarımlar, ustalık rütbeleri (Beyaz kuşaktan Usta'ya) | Uzun vadeli hedef |
+| 1.8 ✅ | Yeni hareketler Dojo'da açılır: Shuriken (havada chi), Duvar Koşusu, Kartal Dalışı (havada aşağı + atıl) | Güçlenme hissi |
+| 1.9 ✅ | **YOL** ekranı: her gün 3 görev, 17 başarım, 7 kuşak (Beyazdan Siyaha); kuşak kahramanın belinde görünür | Uzun vadeli hedef |
 | 1.10 ✅ | **Siluet ninja görünümü**: siyah gölge başlık, parlayan göz yarığı, kırmızı alın bandı, katana; kılıç kesikleri, alçak kılıç gardı, kollar arkada ninja koşusu; kırmızı dikenli dönen bıçak tuzakları | Tek bakışta okunan, karizmatik kahraman |
-| 1.11 ⏳ | Daha fazla ninja hareketi: havada aşağı kesik, duvarda koşu, shuriken (chi), sırtta kın | Çeviklik hissi |
+| 1.11 ✅ | Daha fazla ninja hareketi: havada aşağı kesik, duvarda koşu, shuriken (chi) | Çeviklik hissi |
 
 ## FAZ 2 — İki telefonla çok oyunculu (aynı Wi-Fi, internet gerekmez)
 
