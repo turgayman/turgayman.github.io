@@ -31,15 +31,16 @@ aynı telefonda / aynı Wi-Fi'da da, internetten de oynanır. Her oturum bir öd
 | 1.8 ⏳ | Yeni hareketler Dojo'da açılır: Ejderha Yumruğu (chi), Kasırga Tekmesi, Gök Gürültüsü Dalışı | Güçlenme hissi |
 | 1.9 ⏳ | Günlük görevler, başarımlar, ustalık rütbeleri (Beyaz kuşaktan Usta'ya) | Uzun vadeli hedef |
 
-## FAZ 2 — Yerel çok oyunculu (internet gerekmez)
+## FAZ 2 — İki telefonla çok oyunculu (aynı Wi-Fi, internet gerekmez)
+
+Tek telefonda iki kişi oynama iptal edildi: her oyuncu kendi telefonundan oynar.
 
 | # | İş |
 |---|---|
-| 2.1 ⏳ | Girdi altyapısı: her oyuncunun kendi kontrolü (klavye, iki gamepad, telefonda ekranın iki yarısı) |
-| 2.2 ⏳ | **Düello**: aynı cihazda 1'e 1 dövüş, 3 raunt, özel arenalar (köprü, çatı, bambu sal) |
+| 2.1 ⏳ | Ağ altyapısı: aynı Wi-Fi'daki telefonlar birbirini otomatik bulur, oda kurma / katılma ekranı |
+| 2.2 ⏳ | **Düello**: 1'e 1 dövüş, 3 raunt, özel arenalar (köprü, çatı, bambu sal) |
 | 2.3 ⏳ | **Birlikte Hikâye**: ikinci oyuncu kırmızı atkılı kahramanın yanında beyaz atkılı ikiziyle katılır |
 | 2.4 ⏳ | **Hayatta Kalma**: dalga dalga gelen düşmanlara karşı 1-2 oyuncu, rekor tablosu |
-| 2.5 ⏳ | **Aynı Wi-Fi (LAN)**: iki telefon birbirini otomatik bulur, düello ve ortak oyun |
 
 ## FAZ 3 — Online
 
