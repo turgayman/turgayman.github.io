@@ -1053,7 +1053,7 @@ func _chapter_tour(idx: int) -> void:
 	if b != null and is_instance_valid(b):
 		st.player.hp = 99
 		for pass_i in 2:
-			for mv in BOSS_MOVES[b.kind]:
+			for mv in BOSS_MOVES.get(b.kind, []):
 				_tp(clampf(b.pos.x - 4.0 * b.facing, st.arena_x0 + 1.0, st.arena_x1 - 1.0), b.pos.y)
 				b.cd = 99.0
 				b._go("chase")

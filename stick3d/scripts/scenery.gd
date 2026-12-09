@@ -33,6 +33,12 @@ var _mat_earth_proto: ShaderMaterial
 var _mat_boulder: ShaderMaterial
 
 const Looks = preload("res://scripts/looks.gd")
+const Rig = preload("res://scripts/rig.gd")
+const M_LANTERN := "res://assets/models/stone_lantern.glb"
+const M_TORII := "res://assets/models/torii.glb"
+const M_PAGODA := "res://assets/models/pagoda.glb"
+const M_TEMPLE := "res://assets/models/temple_hall.glb"
+const M_BRIDGE := "res://assets/models/bridge.glb"
 
 
 func build(stage_data: Dictionary, w) -> void:
@@ -105,6 +111,30 @@ func _cyl(r_top: float, r_bot: float, hgt: float, seg: int = 10) -> CylinderMesh
 	c.radial_segments = seg
 	c.rings = 1
 	return c
+
+
+## A model made in Blender (tools/blender/build_models.py), each named material swapped for
+## one of ours; `fallback` takes any surface not listed. Null when the file is missing.
+func _model(path: String, obj: String, mats: Dictionary, parent: Node3D, pos: Vector3, rot_y: float = 0.0,
+		sc: float = 1.0, shadow: bool = true, fallback: Material = null) -> MeshInstance3D:
+	var mm: Dictionary = Rig.model_meshes(path)
+	if not mm.has(obj):
+		return null
+	var mi := MeshInstance3D.new()
+	mi.mesh = mm[obj]
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		var nm := m.resource_name if m != null else ""
+		if mats.has(nm):
+			mi.set_surface_override_material(i, mats[nm])
+		elif fallback != null:
+			mi.set_surface_override_material(i, fallback)
+	mi.position = pos
+	mi.rotation.y = rot_y
+	mi.scale = Vector3.ONE * sc
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 func _noise_tex(freq: float, seed_v: int, size: int = 256) -> NoiseTexture2D:
@@ -659,6 +689,21 @@ func _shrines() -> void:
 		var root := Node3D.new()
 		root.position = Vector3(x, y, -1.2)
 		add_child(root)
+		# the light box
+		var core_mat := StandardMaterial3D.new()
+		core_mat.albedo_color = Color(0.3, 0.2, 0.1)
+		core_mat.emission_enabled = true
+		core_mat.emission = Color(1.0, 0.6, 0.25)
+		core_mat.emission_energy_multiplier = 0.3
+		if _model(M_LANTERN, "stone_lantern", {"stone": _mat_stone, "paper": core_mat}, root, Vector3.ZERO, 0.4, 1.15) != null:
+			var light0 := OmniLight3D.new()
+			light0.light_color = Color(1.0, 0.62, 0.3)
+			light0.light_energy = 0.4
+			light0.omni_range = 7.0
+			light0.position = Vector3(0, 1.7, 0.8)
+			root.add_child(light0)
+			shrine_nodes.append({"node": root, "light": light0, "core_mat": core_mat, "lit": false, "x": x, "y": y})
+			continue
 		var parts := [
 			[_cyl(0.55, 0.65, 0.25, 8), Vector3(0, 0.12, 0)],
 			[_cyl(0.16, 0.2, 1.0, 8), Vector3(0, 0.75, 0)],
@@ -672,12 +717,6 @@ func _shrines() -> void:
 			mi.material_override = _mat_stone
 			mi.position = p[1]
 			root.add_child(mi)
-		# the light box
-		var core_mat := StandardMaterial3D.new()
-		core_mat.albedo_color = Color(0.3, 0.2, 0.1)
-		core_mat.emission_enabled = true
-		core_mat.emission = Color(1.0, 0.6, 0.25)
-		core_mat.emission_energy_multiplier = 0.3
 		var core := MeshInstance3D.new()
 		core.mesh = _box(Vector3(0.5, 0.42, 0.5))
 		core.material_override = core_mat
@@ -768,6 +807,11 @@ func _exit_gate() -> void:
 	exit_node = Node3D.new()
 	exit_node.position = Vector3(x, y, -0.6)
 	add_child(exit_node)
+	var tor := _model(M_TORII, "torii", {"red_lacquer": _mat_red, "stone": _mat_stone, "roof": _std(Color(0.08, 0.06, 0.06), 0.7),
+		"wood_dark": _mat_wood}, exit_node, Vector3.ZERO, PI * 0.5, 1.16)
+	if tor != null:
+		_exit_veil()
+		return
 	var pillar := _cyl(0.2, 0.24, 5.0, 10)
 	for px in [-1.6, 1.6]:
 		var p := MeshInstance3D.new()
@@ -790,7 +834,11 @@ func _exit_gate() -> void:
 	beam2.material_override = _mat_red
 	beam2.position = Vector3(0, 4.2, 0)
 	exit_node.add_child(beam2)
-	# glowing veil between the pillars, shown when the way is open
+	_exit_veil()
+
+
+## The glowing veil between the gate's pillars, shown when the way is open.
+func _exit_veil() -> void:
 	var veil_mat := StandardMaterial3D.new()
 	veil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	veil_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1228,10 +1276,32 @@ func _maple_forest() -> void:
 	var lfar: Color = theme.get("leaf_far", leaf.lerp(mist, 0.4))
 	var bark := _col("bamboo")
 	_pagodas()
+	_temple_halls()
 	_tree_layer(-46.0, -34.0, 5.0, 16.0, _std(bark.lerp(mist, 0.55), 1.0), _maple_leaf_mat(lfar.lerp(mist, 0.3), false), _maple_leaf_mat(lfar.lerp(mist, 0.45), false), false)
 	_tree_layer(-28.0, -18.0, 6.0, 12.0, _std(bark.lerp(mist, 0.3), 1.0), _maple_leaf_mat(lfar, false), _maple_leaf_mat(leaf2.lerp(lfar, 0.5), false), false)
 	_tree_layer(-14.0, -8.0, 9.0, 9.0, _std(bark * 1.2, 0.9), _maple_leaf_mat(leaf, true), _maple_leaf_mat(leaf2, true), false)
 	_tree_layer(-4.8, -3.0, 13.0, 7.0, _std(bark, 0.9), _maple_leaf_mat(leaf * 1.05, true), _maple_leaf_mat(leaf2 * 0.95, true), true)
+
+
+## Temple halls on a terrace behind the path, hazy with distance (the Blender model).
+func _temple_halls(z_min: float = -36.0, z_max: float = -26.0) -> void:
+	if not Rig.model_meshes(M_TEMPLE).has("temple_hall"):
+		return
+	var mid := _col("mid").lerp(_col("mist"), 0.25)
+	var wall := _std(mid, 1.0)
+	var roof := _std(_col("far") * 0.45, 0.8)
+	var lacq := _std(mid.lerp(Color(0.45, 0.06, 0.06), 0.45), 0.9)
+	var paper := _std(mid.lerp(Color(0.95, 0.85, 0.6), 0.35), 1.0)
+	paper.emission_enabled = true
+	paper.emission = Color(1.0, 0.7, 0.35)
+	paper.emission_energy_multiplier = 0.25
+	var gold := _std(Color(0.8, 0.58, 0.22), 0.4)
+	var x := _x0 + rng.randf_range(30.0, 50.0)
+	while x < _x1:
+		_model(M_TEMPLE, "temple_hall", {"roof": roof, "red_lacquer": lacq, "paper": paper, "gold": gold}, self,
+			Vector3(x, -1.2, rng.randf_range(z_min, z_max)), rng.randf_range(-0.25, 0.25) + (PI if rng.randf() < 0.5 else 0.0),
+			rng.randf_range(1.5, 1.9), false, wall)
+		x += rng.randf_range(60.0, 95.0)
 
 
 ## Temple pagodas in the haze: stacked halls with flaring roofs, a gold finial on top.
@@ -1241,9 +1311,14 @@ func _pagodas() -> void:
 	var roof := _std(far * 0.55, 0.8)
 	var gold := _std(Color(0.9, 0.6, 0.2), 0.4)
 	var x := _x0 + 20.0
+	var has_model := Rig.model_meshes(M_PAGODA).has("pagoda")
 	while x < _x1:
 		x += rng.randf_range(55.0, 90.0)
 		var z := rng.randf_range(-62.0, -50.0)
+		if has_model:
+			_model(M_PAGODA, "pagoda", {"roof": roof, "gold": gold}, self, Vector3(x, -2.0, z), rng.randf_range(-0.3, 0.3),
+				rng.randf_range(1.6, 2.0), false, wall)
+			continue
 		var levels := rng.randi_range(3, 5)
 		var w := rng.randf_range(7.0, 9.0)
 		var y := -2.0
@@ -1308,6 +1383,7 @@ func _snow_peaks() -> void:
 	var pine := _col("bamboo")
 	var snow := Color(0.86, 0.9, 0.96)
 	_pagodas()
+	_temple_halls()
 	_pine_layer(-46.0, -34.0, 2.4, 15.0, _std(pine.lerp(mist, 0.6), 1.0), _std(snow.lerp(mist, 0.4), 1.0), false)
 	_pine_layer(-28.0, -18.0, 3.0, 12.0, _std(pine.lerp(mist, 0.35), 1.0), _std(snow.lerp(mist, 0.2), 1.0), false)
 	_pine_layer(-14.0, -8.0, 5.0, 9.0, _std(pine * 1.1, 0.95), _std(snow, 0.9), false)
@@ -1354,6 +1430,14 @@ func _water_pits() -> void:
 
 
 func _harbor() -> void:
+	# red arched bridges over the canals behind the quay
+	if Rig.model_meshes(M_BRIDGE).has("bridge"):
+		var bm := _col("mid").lerp(Color(0.5, 0.08, 0.06), 0.4)
+		var bx := _x0 + rng.randf_range(20.0, 40.0)
+		while bx < _x1:
+			_model(M_BRIDGE, "bridge", {"red_lacquer": _std(bm, 0.8), "gold": _std(Color(0.75, 0.55, 0.2), 0.4)}, self,
+				Vector3(bx, -1.0, rng.randf_range(-15.0, -12.5)), 0.0, 1.8, false, _std(_col("mid").lerp(_col("mist"), 0.2), 1.0))
+			bx += rng.randf_range(45.0, 70.0)
 	var mist := _col("mist")
 	var far := _col("far")
 	var mid := _col("mid")
@@ -1419,6 +1503,7 @@ func _harbor() -> void:
 # ---------------------------------------------------------------- V: the shadow emperor's palace
 
 func _palace() -> void:
+	_temple_halls(-58.0, -48.0)
 	var mist := _col("mist")
 	var red := _std(Color(0.42, 0.05, 0.07), 0.7)
 	var red_far := _std(_col("far").lerp(Color(0.35, 0.05, 0.1), 0.4), 1.0)

@@ -67,6 +67,46 @@ const KNOBS := [[HIPS, 0.085], [SPINE, 0.088], [CHEST, 0.1], [L_SH, 0.054], [R_S
 	[L_TO, 0.027], [R_TO, 0.027]]
 const UPPER := [SPINE, CHEST, NECK, HEAD, HEAD_TOP, L_SH, L_EL, L_WR, L_HA, R_SH, R_EL, R_WR, R_HA]
 
+# ---- body parts modelled in Blender (tools/blender/build_models.py), shared by every rig
+const PARTS_PATH := "res://assets/models/ninja_parts.glb"
+const KATANA_PATH := "res://assets/models/katana.glb"
+const PART_OF := {"0-1": "abdomen", "1-2": "chest", "2-4": "neck", "2-6": "shoulder", "2-10": "shoulder",
+	"6-7": "upper_arm", "10-11": "upper_arm", "7-8": "forearm", "11-12": "forearm",
+	"0-14": "hip", "0-18": "hip", "14-15": "thigh", "18-19": "thigh", "15-16": "shin", "19-20": "shin",
+	"16-17": "foot", "20-21": "foot"}
+static var _models := {}  # path -> {mesh name: Mesh}
+
+
+## The meshes of a glTF file by object name (loaded once).
+static func model_meshes(path: String) -> Dictionary:
+	if _models.has(path):
+		return _models[path]
+	var out := {}
+	if ResourceLoader.exists(path):
+		var ps = load(path)
+		if ps is PackedScene:
+			var root: Node = (ps as PackedScene).instantiate()
+			for c in root.find_children("*", "MeshInstance3D", true, false):
+				out[String(c.name)] = (c as MeshInstance3D).mesh
+			root.free()
+	_models[path] = out
+	return out
+
+
+var _parts_on := false
+var _belt_mat: StandardMaterial3D
+
+
+## Gives each surface of a modelled mesh this rig's material of the same name.
+func _skin(mi: MeshInstance3D, extra: Dictionary = {}) -> void:
+	var by := {"body": _mat_body, "head": _mat_head, "accent": _mat_acc, "eye": _mat_eye, "metal": _mat_metal, "belt": _belt_mat}
+	by.merge(extra)
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		var nm := m.resource_name if m != null else ""
+		if by.has(nm):
+			mi.set_surface_override_material(i, by[nm])
+
 # ---- the clip library, shared by every rig
 static var _db := {}
 static var _data := PackedFloat32Array()
@@ -243,6 +283,8 @@ func setup(opts: Dictionary) -> void:
 	_mat_metal = _mat(Color(0.38, 0.4, 0.44), 0.3, 0.85)
 	_mat_metal.rim_enabled = true
 	_mat_metal.rim = 0.5
+	_belt_mat = _mat(accent, 0.7, 0.0)
+	_parts_on = style == "hero" and not bool(opts.get("sticks", false)) and not model_meshes(PARTS_PATH).is_empty()
 	_p.resize(NJ)
 	_tmp.resize(NJ)
 	_snap.resize(NJ)
@@ -264,6 +306,9 @@ var _belt: Node3D
 
 ## The rank belt round the hero's waist, knotted at the front with two short tails.
 func set_belt(c: Color) -> void:
+	if _parts_on:
+		_belt_mat.albedo_color = c  # the modelled obi takes the rank colour
+		return
 	if _belt != null:
 		_belt.queue_free()
 	_belt = Node3D.new()
@@ -338,10 +383,21 @@ func _build() -> void:
 	var boss := style == "boss"
 	_pivot = Node3D.new()
 	add_child(_pivot)
+	var pm: Dictionary = model_meshes(PARTS_PATH) if _parts_on else {}
 	for l in LIMBS:
 		var a: int = l[0]
 		var b: int = l[1]
 		var rest := _rest(a, b) * s
+		var part := String(PART_OF.get("%d-%d" % [a, b], ""))
+		if pm.has(part):
+			# a modelled piece of clothing, stretched along the bone, as thick as the fighter
+			var pmi := MeshInstance3D.new()
+			pmi.mesh = pm[part]
+			_skin(pmi)
+			_shadow(pmi)
+			_pivot.add_child(pmi)
+			_limbs.append([pmi, a, b, _rest(a, b), thick])
+			continue
 		var r0: float = float(l[2]) * thick
 		var r1: float = float(l[3]) * thick
 		if style == "hero" and not (b == SPINE or b == CHEST or b == HEAD):
@@ -364,11 +420,13 @@ func _build() -> void:
 		mi.material_override = _mat_body
 		_shadow(mi)
 		_pivot.add_child(mi)
-		_limbs.append([mi, a, b, rest])
+		_limbs.append([mi, a, b, rest, 1.0])
 	for k in KNOBS:
 		var r: float = float(k[1]) * thick
 		if style == "hero" and not (int(k[0]) in [HIPS, SPINE, CHEST]):
 			r *= 0.8
+		if _parts_on:
+			r *= 0.85  # the joints hide inside the clothes
 		if boss and (int(k[0]) == CHEST or int(k[0]) == SPINE):
 			r *= 1.35
 		_knobs.append([_sphere(_pivot, r, _mat_body), int(k[0])])
@@ -435,6 +493,24 @@ func _build_head(s: float) -> void:
 		hr = 0.16 * s
 	if style == "hero":
 		hr = 0.178 * s  # a big hooded head reads well at a distance
+	if _parts_on:
+		# the modelled hood: brow band, knot and a glowing eye slit
+		var pm: Dictionary = model_meshes(PARTS_PATH)
+		var hood := MeshInstance3D.new()
+		hood.mesh = pm["head"]
+		hood.scale = Vector3.ONE * s
+		_skin(hood)
+		_shadow(hood)
+		_head.add_child(hood)
+		if pm.has("eyes"):
+			var ey := MeshInstance3D.new()
+			ey.mesh = pm["eyes"]
+			ey.scale = Vector3.ONE * s
+			ey.material_override = _mat_eye
+			_mat_eye.emission_energy_multiplier = 2.2
+			_mat_eye.emission = eye_color
+			_head.add_child(ey)
+		return
 	_sphere(_head, hr, _mat_head, Vector3.ZERO, Vector3(0.95, 1.08, 0.95))
 	if style == "hero":
 		var dark := head_color.get_luminance() < 0.2
@@ -731,7 +807,8 @@ func _place() -> void:
 		var hint := Vector3(0, 0, 1) if absf(y.z) < 0.9 else Vector3(1, 0, 0)
 		var x := y.cross(hint).normalized()
 		var z := x.cross(y)
-		mi.transform = Transform3D(Basis(x, y * (ln / float(l[3])), z), (a + b) * 0.5)
+		var c: float = l[4]
+		mi.transform = Transform3D(Basis(x * c, y * (ln / float(l[3])), z * c), (a + b) * 0.5)
 	for k in _knobs:
 		(k[0] as MeshInstance3D).position = _p[int(k[1])]
 	# the body's frame: up the spine, right across the shoulders
@@ -971,6 +1048,21 @@ func _build_weapon(kind: String) -> void:
 			guard.position = Vector3(0, -0.08 * s, 0)
 			hand.add_child(guard)
 			_ends["blade"] = blade
+		"katana" when not model_meshes(KATANA_PATH).is_empty():
+			var km := MeshInstance3D.new()
+			km.mesh = model_meshes(KATANA_PATH)["katana"]
+			km.scale = Vector3.ONE * s
+			var bl2 := _mat(Color(0.82, 0.84, 0.88), 0.18, 0.95)
+			bl2.rim_enabled = true
+			bl2.rim = 1.0
+			bl2.emission_enabled = true
+			bl2.emission = Color(0.25, 0.27, 0.32)
+			_skin(km, {"blade": bl2, "wrap": _mat(Color(0.06, 0.05, 0.05), 0.8, 0.0), "gold": _mat(Color(0.8, 0.6, 0.2), 0.35, 0.9)})
+			hand.add_child(km)
+			var guard_pt := Node3D.new()
+			guard_pt.position = Vector3(0, -0.085 * s, 0)
+			hand.add_child(guard_pt)
+			_ends["blade"] = guard_pt
 		"katana":
 			# a slightly curved blade continuing the forearm, a round guard and a wrapped grip
 			var bl := _mat(Color(0.82, 0.84, 0.88), 0.18, 0.95)
