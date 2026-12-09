@@ -18,7 +18,7 @@ const STAGES := [
 		"theme": {
 			"sky_top": Color(0.03, 0.05, 0.09), "sky_mid": Color(0.12, 0.2, 0.27), "sky_low": Color(0.42, 0.52, 0.56),
 			"moon": Color(0.95, 0.97, 0.9), "moon_pos": Vector2(0.72, 0.72),
-			"fog": Color(0.22, 0.31, 0.37), "fog_density": 0.02,
+			"fog": Color(0.27, 0.37, 0.43), "fog_density": 0.026,
 			"ambient": Color(0.3, 0.38, 0.5), "ambient_energy": 0.36,
 			"moon_light": Color(0.72, 0.85, 1.0), "moon_energy": 0.95, "rim": Color(0.5, 0.8, 0.9), "rim_energy": 0.9,
 			"far": Color(0.28, 0.38, 0.43), "mid": Color(0.14, 0.2, 0.24), "near": Color(0.03, 0.05, 0.06),
@@ -46,6 +46,11 @@ const STAGES := [
 		],
 		"hazards": [
 			[32.0, -3.4, 56.0, -2.7],
+		],
+		"saws": [
+			[38.9, -1.6, 0.55, 0.0, 4.2, 2.4, 0.0],       # rising and falling between the first stones
+			[49.6, -1.6, 0.55, 0.0, 4.4, 2.0, 0.5],
+			[108.0, 4.55, 0.55, 7.0, 0.0, 3.6, 0.25],     # rolling along the upper ground
 		],
 		"shrines": [[3.5, 0.0], [106.0, 4.0]],
 		"enemies": [
@@ -113,6 +118,11 @@ const STAGES := [
 		],
 		"hazards": [
 			[74.0, -2.6, 96.0, -1.9],
+		],
+		"saws": [
+			[80.2, -1.4, 0.55, 0.0, 4.6, 2.2, 0.0],       # between the leaves of the bridge
+			[90.2, -1.4, 0.55, 0.0, 4.6, 2.2, 0.5],
+			[101.5, 4.15, 0.55, 10.0, 0.0, 3.6, 0.0],     # across the second courtyard
 		],
 		"shrines": [[3.5, 0.0], [99.0, 3.6], [143.5, 9.0]],
 		"enemies": [

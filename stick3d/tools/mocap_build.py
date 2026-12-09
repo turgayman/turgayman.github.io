@@ -73,7 +73,74 @@ CLIPS = {
     "box_jab": ("13_17", 1.75, 2.45, dict(hit=("r_wrist",))),
     "box_hook": ("13_17", 5.00, 5.80, dict(hit=("r_wrist",))),
     "sword_idle": ("02_07", 1.0, 2.0, dict(loop=True)),
+    # --- the blade: actor bodies, the sword arm keyed by hand (see ARM KEYS below)
+    "guard_blade": ("13_17", 6.40, 8.00, dict(loop=True, arms=("guard",))),
+    "run_blade": ("16_35", 0.52, 1.20, dict(loop=True, arms=("trail_r", "trail_l"))),
+    "slash_a": ("144_20", 1.95, 2.50, dict(arms=("slash_a",), hit=("r_wrist",))),
+    "slash_b": ("13_17", 3.05, 3.65, dict(arms=("slash_b",), hit=("r_wrist",))),
 }
+
+# Hand paths for the sword arm, relative to the shoulder (x forward, y up, z the actor's right),
+# as (time s, (x, y, z)) keys through a Catmull-Rom curve; the elbow is solved by two-bone IK
+# and swings towards the pole. A single key holds the hand still.
+GUARD = (0.30, -0.16, 0.02)
+ARM_KEYS = {
+    # a low guard: blade forward and down, ready to cut
+    "guard": dict(side="r", pole=(-0.3, -1.0, 0.5), keys=[(0.0, GUARD)]),
+    # running with the arms trailing low behind
+    "trail_r": dict(side="r", pole=(0.4, -1.0, 0.4), keys=[(0.0, (-0.36, -0.34, 0.10))]),
+    "trail_l": dict(side="l", pole=(0.4, -1.0, -0.4), keys=[(0.0, (-0.34, -0.36, -0.10))]),
+    # high behind the head, down through the target, low across the body
+    "slash_a": dict(side="r", pole=(-0.4, -0.6, 0.8), keys=[
+        (0.0, GUARD), (0.05, (-0.10, 0.40, 0.12)), (0.15, (0.30, 0.38, 0.02)), (0.217, (0.52, 0.02, -0.06)),
+        (0.30, (0.36, -0.34, -0.16)), (0.42, (0.16, -0.42, -0.18)), (0.55, GUARD)]),
+    # from low behind the hip, rising through the target to high in front
+    "slash_b": dict(side="r", pole=(-0.4, -0.9, 0.6), keys=[
+        (0.0, GUARD), (0.04, (-0.16, -0.32, 0.16)), (0.12, (0.30, -0.32, 0.06)), (0.183, (0.52, 0.06, -0.04)),
+        (0.26, (0.30, 0.42, -0.08)), (0.40, (0.10, 0.46, 0.0)), (0.60, GUARD)]),
+}
+UPPER_ARM, FOREARM, HAND = 0.29, 0.25, 0.07
+
+
+def _curve(keys, t):
+    ts = [k[0] for k in keys]
+    ps = [np.array(k[1], float) for k in keys]
+    if len(keys) == 1 or t <= ts[0]:
+        return ps[0]
+    if t >= ts[-1]:
+        return ps[-1]
+    i = max(j for j in range(len(ts) - 1) if ts[j] <= t)
+    u = (t - ts[i]) / (ts[i + 1] - ts[i])
+    p0 = ps[max(i - 1, 0)]
+    p1, p2 = ps[i], ps[i + 1]
+    p3 = ps[min(i + 2, len(ps) - 1)]
+    return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u +
+                  (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u)
+
+
+def key_arm(R, spec):
+    """Put the hand of one arm on a keyed path, solving the elbow (rig units, after retarget)."""
+    sd = spec["side"]
+    sh, el, wr, ha = I[sd + "_shoulder"], I[sd + "_elbow"], I[sd + "_wrist"], I[sd + "_hand"]
+    pole = np.array(spec["pole"], float)
+    for f in range(len(R)):
+        S = R[f, sh]
+        off = _curve(spec["keys"], f / FPS)
+        d = np.linalg.norm(off)
+        reach = UPPER_ARM + FOREARM - 1e-3
+        if d > reach:
+            off = off * (reach / d)
+            d = reach
+        u = off / max(d, 1e-6)
+        ca = np.clip((UPPER_ARM ** 2 + d * d - FOREARM ** 2) / (2 * UPPER_ARM * max(d, 1e-6)), -1.0, 1.0)
+        n = pole - np.dot(pole, u) * u
+        n /= max(np.linalg.norm(n), 1e-6)
+        E = S + u * UPPER_ARM * ca + n * UPPER_ARM * np.sqrt(1.0 - ca * ca)
+        W = S + off
+        R[f, el] = E
+        R[f, wr] = W
+        R[f, ha] = W + (W - E) / max(np.linalg.norm(W - E), 1e-6) * HAND
+    return R
 
 
 def facing(p):
@@ -173,6 +240,8 @@ def build(name, spec, bdir):
         R[:, :, 1] += (h0 - R[:, I["hips"], 1])[:, None]
     else:
         R[:, :, 1] -= np.percentile(sole, 5 if root == "keep" else 15)
+    for a in o.get("arms", ()):
+        R = key_arm(R, ARM_KEYS[a])
     if o.get("reverse"):
         R = R[::-1].copy()
     info = {"frames": len(R), "fps": FPS, "loop": bool(o.get("loop", False)), "src": src}

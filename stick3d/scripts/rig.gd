@@ -381,31 +381,47 @@ func _build_head(s: float) -> void:
 		hr = 0.16 * s
 	_sphere(_head, hr, _mat_head, Vector3.ZERO, Vector3(0.95, 1.08, 0.95))
 	if style == "hero":
-		# a carved mask: two slanted eye slits facing forward (+x)
-		for zz in [0.055, -0.055]:
-			var eye := MeshInstance3D.new()
-			var cm := CapsuleMesh.new()
-			cm.radius = 0.018 * s
-			cm.height = 0.075 * s
-			eye.mesh = cm
-			eye.material_override = _mat_eye
-			eye.position = Vector3(hr * 0.84, 0.012 * s, zz * s)
-			# lay the capsule across the face (along Z), slanted like a frown
-			eye.rotation_degrees = Vector3(90.0 - 22.0 * signf(zz), 0.0, 0.0)
-			_head.add_child(eye)
-		# two short horns of the mask, swept back
-		for zz2 in [0.07, -0.07]:
-			var horn := MeshInstance3D.new()
-			var cy := CylinderMesh.new()
-			cy.top_radius = 0.0
-			cy.bottom_radius = 0.03 * s
-			cy.height = 0.2 * s
-			cy.radial_segments = 8
-			horn.mesh = cy
-			horn.material_override = _mat_head
-			horn.position = Vector3(-0.04 * s, hr * 0.95, zz2 * s)
-			horn.rotation_degrees = Vector3(signf(zz2) * 12.0, 0.0, 38.0)
-			_head.add_child(horn)
+		var dark := head_color.get_luminance() < 0.2
+		if dark:
+			# a shadow hood: one thin, glowing slit for the eyes
+			var slit := MeshInstance3D.new()
+			var sm := CapsuleMesh.new()
+			sm.radius = 0.014 * s
+			sm.height = 0.15 * s
+			slit.mesh = sm
+			slit.material_override = _mat_eye
+			_mat_eye.emission_energy_multiplier = 2.2
+			_mat_eye.emission = eye_color
+			slit.position = Vector3(hr * 0.86, 0.012 * s, 0.0)
+			slit.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			slit.scale = Vector3(1.0, 1.0, 0.55)
+			_head.add_child(slit)
+		else:
+			# a carved mask: two slanted eye slits facing forward (+x)
+			for zz in [0.055, -0.055]:
+				var eye := MeshInstance3D.new()
+				var cm := CapsuleMesh.new()
+				cm.radius = 0.018 * s
+				cm.height = 0.075 * s
+				eye.mesh = cm
+				eye.material_override = _mat_eye
+				eye.position = Vector3(hr * 0.84, 0.012 * s, zz * s)
+				eye.rotation_degrees = Vector3(90.0 - 22.0 * signf(zz), 0.0, 0.0)
+				_head.add_child(eye)
+		# the headband: a band round the brow, its knot at the back (the tails fly from there)
+		var band := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = hr * 0.93
+		tm.outer_radius = hr * 1.07
+		tm.rings = 24
+		tm.ring_segments = 6
+		band.mesh = tm
+		band.material_override = _mat_acc
+		band.position = Vector3(0.0, 0.045 * s, 0.0)
+		band.rotation_degrees = Vector3(0.0, 0.0, -12.0)
+		band.scale = Vector3(1.0, 1.6, 1.0)
+		_head.add_child(band)
+		_sphere(_head, 0.034 * s, _mat_acc, Vector3(-hr * 1.02, 0.07 * s, 0.0), Vector3(0.8, 1.0, 1.5))
 	else:
 		for zz in [0.05, -0.05]:
 			_sphere(_head, 0.024 * s, _mat_eye, Vector3(hr * 0.88, 0.01 * s, zz * s), Vector3(0.6, 1.0, 1.0))
@@ -453,8 +469,13 @@ func _build_head(s: float) -> void:
 func _build_scarf() -> void:
 	_scarf_on = true
 	_scarf_anchor = Node3D.new()
-	_scarf_anchor.position = Vector3(-0.06 * size, -0.03 * size, 0)
-	_neck.add_child(_scarf_anchor)
+	if style == "hero":
+		# the hero's tails fly from the headband knot
+		_scarf_anchor.position = Vector3(-0.15 * size, 0.07 * size, 0)
+		_head.add_child(_scarf_anchor)
+	else:
+		_scarf_anchor.position = Vector3(-0.06 * size, -0.03 * size, 0)
+		_neck.add_child(_scarf_anchor)
 	_scarf_mesh = ImmediateMesh.new()
 	_scarf_inst = MeshInstance3D.new()
 	_scarf_inst.mesh = _scarf_mesh
@@ -462,9 +483,10 @@ func _build_scarf() -> void:
 	_scarf_inst.top_level = true
 	_scarf_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_scarf_inst)
-	# a knot at the neck
-	var knot := _sphere(_neck, 0.062 * size, _mat_acc, Vector3(-0.03 * size, -0.03 * size, 0), Vector3(1.0, 0.7, 1.3))
-	knot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if style != "hero":
+		# a knot at the neck
+		var knot := _sphere(_neck, 0.062 * size, _mat_acc, Vector3(-0.03 * size, -0.03 * size, 0), Vector3(1.0, 0.7, 1.3))
+		knot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	reset_scarf()
 
 
@@ -783,7 +805,7 @@ func _tick_scarf(dt: float) -> void:
 		var side := dir.cross(Vector3(0, 0, 1)).normalized()
 		if side.length() < 0.1:
 			side = Vector3.UP
-		var wdt := 0.075 * size * (1.0 - float(i) / float(SCARF_N) * 0.45)
+		var wdt := (0.045 if style == "hero" else 0.075) * size * (1.0 - float(i) / float(SCARF_N) * 0.45)
 		var nrm := Vector3(0, 0, 1)
 		_scarf_mesh.surface_set_normal(nrm)
 		_scarf_mesh.surface_add_vertex(p3 + side * wdt)
@@ -890,6 +912,58 @@ func _build_weapon(kind: String) -> void:
 			guard.position = Vector3(0, -0.08 * s, 0)
 			hand.add_child(guard)
 			_ends["blade"] = blade
+		"katana":
+			# a slightly curved blade continuing the forearm, a round guard and a wrapped grip
+			var bl := _mat(Color(0.82, 0.84, 0.88), 0.18, 0.95)
+			bl.rim_enabled = true
+			bl.rim = 1.0
+			bl.emission = Color(0.25, 0.27, 0.32)
+			var n_seg := 5
+			var seg_len := 0.95 * s / float(n_seg)
+			var at := Vector3(0, -0.09 * s, 0)
+			var ang := 0.0
+			for i in n_seg:
+				var piece := MeshInstance3D.new()
+				var pb := BoxMesh.new()
+				var wdt := lerpf(0.05, 0.034, float(i) / float(n_seg)) * s
+				pb.size = Vector3(wdt, seg_len * 1.04, 0.01 * s)
+				piece.mesh = pb
+				piece.material_override = bl
+				var dir := Vector3(sin(ang), -cos(ang), 0)
+				piece.position = at + dir * seg_len * 0.5
+				piece.rotation.z = ang
+				hand.add_child(piece)
+				at += dir * seg_len
+				ang -= 0.045
+			var tip := MeshInstance3D.new()
+			var tp := PrismMesh.new()
+			tp.size = Vector3(0.034 * s, 0.08 * s, 0.01 * s)
+			tip.mesh = tp
+			tip.material_override = bl
+			tip.position = at + Vector3(sin(ang), -cos(ang), 0) * 0.04 * s
+			tip.rotation.z = ang + PI
+			hand.add_child(tip)
+			var tsuba := MeshInstance3D.new()
+			var tc := CylinderMesh.new()
+			tc.top_radius = 0.055 * s
+			tc.bottom_radius = 0.055 * s
+			tc.height = 0.016 * s
+			tc.radial_segments = 12
+			tsuba.mesh = tc
+			tsuba.material_override = _mat(Color(0.05, 0.05, 0.06), 0.4, 0.6)
+			tsuba.position = Vector3(0, -0.085 * s, 0)
+			hand.add_child(tsuba)
+			var grip := MeshInstance3D.new()
+			var gc := CylinderMesh.new()
+			gc.top_radius = 0.022 * s
+			gc.bottom_radius = 0.022 * s
+			gc.height = 0.24 * s
+			gc.radial_segments = 6
+			grip.mesh = gc
+			grip.material_override = _mat_acc
+			grip.position = Vector3(0, 0.02 * s, 0)
+			hand.add_child(grip)
+			_ends["blade"] = tsuba
 		"bow":
 			var pts: Array[Vector3] = []
 			for i in 9:

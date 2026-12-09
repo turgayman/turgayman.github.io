@@ -142,8 +142,8 @@ func _default_look(i: int) -> Dictionary:
 		var mk: Dictionary = Meta.mask()
 		return {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color()}
 	if i == 0:
-		return {"head": Color(0.92, 0.9, 0.84), "eye": Color(0.05, 0.05, 0.05), "scarf": Color(0.8, 0.08, 0.1)}
-	return {"head": Color(0.2, 0.2, 0.24), "eye": Color(1.0, 0.3, 0.2), "scarf": Color(0.92, 0.9, 0.85)}
+		return {"head": Color(0.03, 0.03, 0.038), "eye": Color(0.95, 0.97, 1.0), "scarf": Color(0.8, 0.06, 0.09)}
+	return {"head": Color(0.03, 0.03, 0.038), "eye": Color(1.0, 0.25, 0.15), "scarf": Color(0.92, 0.92, 0.95)}
 
 
 func _build_arena() -> void:

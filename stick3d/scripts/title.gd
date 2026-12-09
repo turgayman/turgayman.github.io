@@ -82,7 +82,7 @@ func _ready() -> void:
 	add_child(hero)
 	var mk: Dictionary = Meta.mask()
 	hero.setup({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": mk["col"], "eye": mk["eye"],
-		"accent": Meta.scarf_color(), "scarf": true})
+		"accent": Meta.scarf_color(), "scarf": true, "weapon": "katana"})
 	hero.position = Vector3(HERO_X, 0.0, 0.0)
 	hero.face(1.0, true)
 	hero.snap_pose(Poses.idle(0.0))
@@ -133,7 +133,7 @@ func _process(dt: float) -> void:
 	else:
 		if kk >= kata_len:
 			_kata_t = 0.0
-		hero.play("stance", 0.4, 0.7)
+		hero.play("guard_blade", 0.4, 0.7)
 	hero.tick(dt)
 	# a slow push in, then idle drift
 	var push := 1.0 - exp(-_t * 0.35)

@@ -34,15 +34,15 @@ const FLIPS := ["front", "front", "twist"]
 
 ## Attacks played from motion capture: clip, wind-up taken from before the impact (s),
 ## follow-through kept after it (s).
-const STRIKE_CLIPS := {"jab": ["jab", 0.25, 0.3], "cross": ["cross", 0.25, 0.35],
+const STRIKE_CLIPS := {"jab": ["slash_a", 0.17, 0.3], "cross": ["slash_b", 0.15, 0.3],
 	"kick": ["round_kick", 0.32, 0.5], "air": ["air_kick", 0.12, 0.35]}
 const FLIP_CLIPS := {"front": "flip_front", "twist": "flip_back"}
-const IDLE_CLIP := "guard_box"
+const IDLE_CLIP := "guard_blade"
 
 const ATTACKS := {
-	"jab": {"start": 0.05, "active": 0.07, "recover": 0.17, "box": Rect2(0.1, 0.9, 1.15, 0.55), "dmg": 1,
+	"jab": {"start": 0.05, "active": 0.07, "recover": 0.17, "box": Rect2(0.1, 0.7, 1.4, 0.85), "dmg": 1,
 		"kb": Vector2(3.5, 2.0), "stop": 0.05, "lunge": 2.6, "next": "cross", "fx": "slash_h"},
-	"cross": {"start": 0.05, "active": 0.07, "recover": 0.18, "box": Rect2(0.1, 0.85, 1.2, 0.6), "dmg": 1,
+	"cross": {"start": 0.05, "active": 0.07, "recover": 0.18, "box": Rect2(0.1, 0.7, 1.45, 0.9), "dmg": 1,
 		"kb": Vector2(4.0, 2.0), "stop": 0.05, "lunge": 3.0, "next": "kick", "fx": "slash_h2"},
 	"kick": {"start": 0.09, "active": 0.09, "recover": 0.28, "box": Rect2(0.05, 0.6, 1.45, 0.75), "dmg": 2,
 		"kb": Vector2(9.0, 4.5), "stop": 0.09, "lunge": 3.6, "next": "", "fx": "slash_big", "heavy": true},
@@ -111,7 +111,7 @@ func _ready() -> void:
 	if look.is_empty():
 		look = {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color()}
 	_init_rig({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": look["head"], "eye": look["eye"],
-		"accent": look["scarf"], "scarf": true})
+		"accent": look["scarf"], "scarf": true, "weapon": "katana"})
 	last_safe = pos
 
 
@@ -658,7 +658,7 @@ func _animate(dt: float) -> void:
 			elif spd < 2.6:
 				rig.play("walk", 0.18, clampf(spd / 1.6, 0.6, 1.6))
 			else:
-				rig.play("run", 0.12, clampf(spd / 6.2, 0.75, 1.45))
+				rig.play("run_blade", 0.12, clampf(spd / 6.2, 0.75, 1.45))
 				rig.lean_add = 9.0 * amt
 			# footstep dust
 			var side := 1 if sin(_run_ph) > 0.0 else -1

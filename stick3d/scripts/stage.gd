@@ -98,6 +98,7 @@ func _ready() -> void:
 	scenery = SceneryScript.new()
 	add_child(scenery)
 	scenery.build(data, world)
+	_build_saws()
 
 	cam = Camera3D.new()
 	cam.fov = CAM_FOV
@@ -198,6 +199,7 @@ func _physics_process(dt: float) -> void:
 			player.hp = player.max_hp
 		if player.alive and player.pos.y < -14.0:
 			player_hazard()
+	_tick_saws(dt)
 	for e in enemies:
 		e.tick(dt)
 	_enemy_attack_fx()
@@ -1115,6 +1117,101 @@ func player_hazard() -> void:
 	player.vel = Vector2.ZERO
 	player.rig.set_visible_body(false)
 	_hazard_t = 0.55
+
+
+# ---------------------------------------------------------------- spinning blade traps
+
+## A red spiked wheel on a track: "saws": [x, y, radius, dx, dy, period, phase] moves between
+## (x, y) and (x + dx, y + dy) and back once per period.
+var _saws: Array = []
+
+
+func _build_saws() -> void:
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.62, 0.03, 0.04)
+	red.roughness = 0.35
+	red.metallic = 0.4
+	red.emission_enabled = true
+	red.emission = Color(0.55, 0.02, 0.02)
+	red.emission_energy_multiplier = 0.6
+	red.rim_enabled = true
+	red.rim = 0.6
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.03, 0.03, 0.035)
+	dark.roughness = 0.6
+	for sd in data.get("saws", []):
+		var r: float = sd[2]
+		var root := Node3D.new()
+		add_child(root)
+		var wheel := Node3D.new()
+		root.add_child(wheel)
+		var disc := MeshInstance3D.new()
+		var dm := CylinderMesh.new()
+		dm.top_radius = r * 0.8
+		dm.bottom_radius = r * 0.8
+		dm.height = 0.07
+		dm.radial_segments = 28
+		disc.mesh = dm
+		disc.material_override = red
+		disc.rotation_degrees = Vector3(90, 0, 0)
+		wheel.add_child(disc)
+		var tooth := PrismMesh.new()
+		tooth.size = Vector3(r * 0.32, r * 0.36, 0.06)
+		var n := 12
+		for i in n:
+			var a := float(i) / float(n) * TAU
+			var tm := MeshInstance3D.new()
+			tm.mesh = tooth
+			tm.material_override = red
+			tm.position = Vector3(cos(a), sin(a), 0) * r * 0.86
+			tm.rotation.z = a - PI * 0.5 - 0.35
+			wheel.add_child(tm)
+		var hub := MeshInstance3D.new()
+		var hm := CylinderMesh.new()
+		hm.top_radius = r * 0.22
+		hm.bottom_radius = r * 0.22
+		hm.height = 0.14
+		hm.radial_segments = 12
+		hub.mesh = hm
+		hub.material_override = dark
+		hub.rotation_degrees = Vector3(90, 0, 0)
+		wheel.add_child(hub)
+		var a0 := Vector2(sd[0], sd[1])
+		var d := Vector2(sd[3], sd[4])
+		if d.length() > 0.01:
+			# the slot it runs in
+			var rail := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(d.length() + 0.2, 0.09, 0.05)
+			rail.mesh = bm
+			rail.material_override = dark
+			rail.position = Vector3(a0.x + d.x * 0.5, a0.y + d.y * 0.5, -0.12)
+			rail.rotation.z = d.angle()
+			add_child(rail)
+		_saws.append({"root": root, "wheel": wheel, "a": a0, "d": d, "r": r,
+			"period": float(sd[5]), "phase": float(sd[6]) if sd.size() > 6 else 0.0, "p": a0})
+	_tick_saws(0.0)
+
+
+func _tick_saws(dt: float) -> void:
+	for sw in _saws:
+		var k := 0.0
+		if float(sw["period"]) > 0.0:
+			k = 0.5 - 0.5 * cos((time / float(sw["period"]) + float(sw["phase"])) * TAU)
+		var p: Vector2 = sw["a"] + sw["d"] * k
+		var v: Vector2 = p - sw["p"]
+		sw["p"] = p
+		(sw["root"] as Node3D).position = Vector3(p.x, p.y, 0.05)
+		(sw["wheel"] as Node3D).rotation.z -= dt * (9.0 + v.length() * 20.0)
+		if dt <= 0.0 or not player.alive or _hazard_t > 0.0:
+			continue
+		var hb: Rect2 = player.hurtbox()
+		var q := Vector2(clampf(p.x, hb.position.x, hb.end.x), clampf(p.y, hb.position.y, hb.end.y))
+		if q.distance_to(p) < float(sw["r"]) * 0.85:
+			if player.take_hit(1, Vector2(signf(player.pos.x - p.x + 0.01) * 7.0, 8.0), {}):
+				fx.sparks(Vector3(q.x, q.y, 0), Color(1.0, 0.5, 0.3), 14)
+				Sfx.play("clash", -3.0, 0.8, 0.1)
+				shake(0.35)
 
 
 func _hazard_respawn() -> void:

@@ -24,6 +24,7 @@ const SCARVES := [
 	{"id": "sky", "name": "Gök Mavisi", "col": Color(0.25, 0.6, 1.0), "price": 600, "stars": 5},
 ]
 const MASKS := [
+	{"id": "shadow", "name": "Gölge Başlık", "col": Color(0.03, 0.03, 0.038), "eye": Color(0.95, 0.97, 1.0), "price": 0, "stars": 0},
 	{"id": "bone", "name": "Kemik Maske", "col": Color(0.93, 0.91, 0.86), "eye": Color(0.05, 0.05, 0.05), "price": 0, "stars": 0},
 	{"id": "oni", "name": "Kızıl Oni", "col": Color(0.75, 0.1, 0.08), "eye": Color(1.0, 0.85, 0.3), "price": 350, "stars": 2},
 	{"id": "ink", "name": "Mürekkep", "col": Color(0.06, 0.06, 0.07), "eye": Color(0.9, 0.15, 0.1), "price": 500, "stars": 4},
@@ -155,7 +156,7 @@ func magnet_range() -> float:
 # ---------------------------------------------------------------- costumes
 
 func owns(kind: String, id: String) -> bool:
-	if id == "red" or id == "bone":
+	if id == "red" or id == "bone" or id == "shadow":
 		return true
 	return bool(_g("own_" + kind, id, false))
 
@@ -176,7 +177,7 @@ func equip(kind: String, id: String) -> void:
 
 
 func worn(kind: String) -> String:
-	return String(_g("wear", kind, "red" if kind == "scarf" else "bone"))
+	return String(_g("wear", kind, "red" if kind == "scarf" else "shadow"))
 
 
 func _find(list: Array, id: String) -> Dictionary:

@@ -200,19 +200,19 @@
    "fps": 60.0,
    "loop": false,
    "src": "88_06",
-   "hit": 0.35,
-   "reach": 0.916,
+   "hit": 0.4,
+   "reach": 0.863,
    "hips_y": 0.951,
    "offset": 492
   },
   "jab": {
-   "frames": 21,
+   "frames": 33,
    "fps": 60.0,
    "loop": false,
    "src": "13_17",
-   "hit": 0.233,
-   "reach": 0.471,
-   "hips_y": 0.988,
+   "hit": 0.283,
+   "reach": 0.582,
+   "hips_y": 0.99,
    "offset": 546
   },
   "cross": {
@@ -220,10 +220,10 @@
    "fps": 60.0,
    "loop": false,
    "src": "13_17",
-   "hit": 0.183,
-   "reach": 0.563,
+   "hit": 0.2,
+   "reach": 0.677,
    "hips_y": 0.942,
-   "offset": 567
+   "offset": 579
   },
   "straight": {
    "frames": 33,
@@ -233,27 +233,27 @@
    "hit": 0.217,
    "reach": 0.682,
    "hips_y": 0.957,
-   "offset": 603
+   "offset": 615
   },
   "round_kick": {
    "frames": 84,
    "fps": 60.0,
    "loop": false,
    "src": "135_07",
-   "hit": 0.5,
-   "reach": 0.857,
+   "hit": 0.55,
+   "reach": 0.417,
    "hips_y": 0.791,
-   "offset": 636
+   "offset": 648
   },
   "front_kick": {
    "frames": 60,
    "fps": 60.0,
    "loop": false,
    "src": "135_04",
-   "hit": 0.55,
-   "reach": 0.805,
+   "hit": 0.567,
+   "reach": 0.84,
    "hips_y": 0.784,
-   "offset": 720
+   "offset": 732
   },
   "lunge_punch": {
    "frames": 72,
@@ -261,19 +261,19 @@
    "loop": false,
    "src": "135_09",
    "hit": 0.783,
-   "reach": 0.618,
+   "reach": 0.681,
    "hips_y": 0.809,
-   "offset": 780
+   "offset": 792
   },
   "air_kick": {
    "frames": 45,
    "fps": 60.0,
    "loop": false,
    "src": "90_05",
-   "hit": 0.117,
-   "reach": 0.904,
+   "hit": 0.433,
+   "reach": 0.859,
    "hips_y": 1.145,
-   "offset": 852
+   "offset": 864
   },
   "knockdown": {
    "frames": 72,
@@ -281,7 +281,7 @@
    "loop": false,
    "src": "90_18",
    "hips_y": 1.042,
-   "offset": 897
+   "offset": 909
   },
   "fall_face": {
    "frames": 111,
@@ -289,7 +289,7 @@
    "loop": false,
    "src": "90_16",
    "hips_y": 1.047,
-   "offset": 969
+   "offset": 981
   },
   "getup_back": {
    "frames": 186,
@@ -297,7 +297,7 @@
    "loop": false,
    "src": "140_08",
    "hips_y": 0.1,
-   "offset": 1080
+   "offset": 1092
   },
   "getup_face": {
    "frames": 228,
@@ -305,27 +305,27 @@
    "loop": false,
    "src": "140_01",
    "hips_y": 0.148,
-   "offset": 1266
+   "offset": 1278
   },
   "box_jab": {
    "frames": 42,
    "fps": 60.0,
    "loop": false,
    "src": "13_17",
-   "hit": 0.217,
-   "reach": 0.316,
+   "hit": 0.25,
+   "reach": 0.77,
    "hips_y": 0.895,
-   "offset": 1494
+   "offset": 1506
   },
   "box_hook": {
    "frames": 48,
    "fps": 60.0,
    "loop": false,
    "src": "13_17",
-   "hit": 0.2,
-   "reach": 0.689,
+   "hit": 0.217,
+   "reach": 0.724,
    "hips_y": 0.909,
-   "offset": 1536
+   "offset": 1548
   },
   "sword_idle": {
    "frames": 59,
@@ -333,7 +333,43 @@
    "loop": true,
    "src": "02_07",
    "hips_y": 1.006,
-   "offset": 1584
+   "offset": 1596
+  },
+  "guard_blade": {
+   "frames": 95,
+   "fps": 60.0,
+   "loop": true,
+   "src": "13_17",
+   "hips_y": 0.904,
+   "offset": 1655
+  },
+  "run_blade": {
+   "frames": 40,
+   "fps": 60.0,
+   "loop": true,
+   "src": "16_35",
+   "hips_y": 0.968,
+   "offset": 1750
+  },
+  "slash_a": {
+   "frames": 33,
+   "fps": 60.0,
+   "loop": false,
+   "src": "144_20",
+   "hit": 0.217,
+   "reach": 0.708,
+   "hips_y": 0.957,
+   "offset": 1790
+  },
+  "slash_b": {
+   "frames": 36,
+   "fps": 60.0,
+   "loop": false,
+   "src": "13_17",
+   "hit": 0.183,
+   "reach": 0.72,
+   "hips_y": 0.942,
+   "offset": 1823
   }
  }
 }

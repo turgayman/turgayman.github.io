@@ -46,6 +46,9 @@ func _ready() -> void:
 		if a == "--only=clips":
 			_pose_sheet.call_deferred("clips")
 			return
+		if a == "--only=saws":
+			_saw_tour.call_deferred()
+			return
 		if a == "--only=stage2":
 			_stage2_tour.call_deferred()
 			return
@@ -746,6 +749,24 @@ func _cinema_tour() -> void:
 # ---------------------------------------------------------------- chapter II and the saga screens
 
 ## Chapter II: the maple temple, spearmen and archers, both arenas and every move of the Lotus.
+func _saw_tour() -> void:
+	st = StageScript.new()
+	st.setup(0)
+	st.auto_play = true
+	Game.main.set_screen_now(st)
+	await _wait(1.0)
+	_tp(36.3, 0.5)
+	await _wait(0.9)
+	await _shot("saw_ravine_a")
+	await _wait(0.6)
+	await _shot("saw_ravine_b")
+	_tp(105.0, 4.0)
+	await _wait(1.0)
+	await _shot("saw_ground")
+	print("hp after saws ", st.player.hp)
+	get_tree().quit()
+
+
 func _stage2_tour() -> void:
 	st = StageScript.new()
 	st.setup(1)

@@ -171,7 +171,7 @@ func _refresh_hero() -> void:
 	_hero = RigScript.new()
 	_vp.add_child(_hero)
 	_hero.setup({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": lk["mask"]["col"], "eye": lk["mask"]["eye"],
-		"accent": lk["scarf"], "scarf": true, "size": 1.0})
+		"accent": lk["scarf"], "scarf": true, "size": 1.0, "weapon": "katana"})
 	_hero.face(1.0, true)
 	_hero.rotation.y = old_rot
 	_hero.snap_pose(Poses.idle(_t))
