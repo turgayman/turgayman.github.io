@@ -1,0 +1,245 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+libpulse.so.0: cannot open shared object file: No such file or directory
+libpulse.so.0: cannot open shared object file: No such file or directory
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:97)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio/audio_server.cpp:258)
+
+shot /home/runner/work/_temp/shots/001_title.png
+shot /home/runner/work/_temp/shots/002_select_w1.png
+shot /home/runner/work/_temp/shots/003_L1-1_intro.png
+shot /home/runner/work/_temp/shots/004_L1-1_run.png
+shot /home/runner/work/_temp/shots/005_L1-2_intro.png
+shot /home/runner/work/_temp/shots/006_L1-2_run.png
+shot /home/runner/work/_temp/shots/007_L1-3_intro.png
+shot /home/runner/work/_temp/shots/008_L1-3_run.png
+shot /home/runner/work/_temp/shots/009_L1-4_intro.png
+shot /home/runner/work/_temp/shots/010_L1-4_run.png
+shot /home/runner/work/_temp/shots/011_L1-5_intro.png
+shot /home/runner/work/_temp/shots/012_L1-5_run.png
+shot /home/runner/work/_temp/shots/013_L1-6_intro.png
+shot /home/runner/work/_temp/shots/014_L1-6_run.png
+shot /home/runner/work/_temp/shots/015_L1-7_intro.png
+shot /home/runner/work/_temp/shots/016_L1-7_run.png
+shot /home/runner/work/_temp/shots/017_L1-8_intro.png
+shot /home/runner/work/_temp/shots/018_L1-8_run.png
+shot /home/runner/work/_temp/shots/019_L1-9_intro.png
+shot /home/runner/work/_temp/shots/020_L1-9_run.png
+shot /home/runner/work/_temp/shots/021_L1-10_intro.png
+shot /home/runner/work/_temp/shots/022_L1-10_run.png
+shot /home/runner/work/_temp/shots/023_L1-11_intro.png
+shot /home/runner/work/_temp/shots/024_L1-11_run.png
+shot /home/runner/work/_temp/shots/025_L1-12_intro.png
+shot /home/runner/work/_temp/shots/026_L1-12_run.png
+shot /home/runner/work/_temp/shots/027_L1-13_intro.png
+shot /home/runner/work/_temp/shots/028_L1-13_run.png
+shot /home/runner/work/_temp/shots/029_L1-14_intro.png
+shot /home/runner/work/_temp/shots/030_L1-14_run.png
+shot /home/runner/work/_temp/shots/031_L1-15_intro.png
+shot /home/runner/work/_temp/shots/032_L1-15_run.png
+shot /home/runner/work/_temp/shots/033_L1-16_intro.png
+shot /home/runner/work/_temp/shots/034_L1-16_run.png
+shot /home/runner/work/_temp/shots/035_L2-1_intro.png
+shot /home/runner/work/_temp/shots/036_L2-1_run.png
+shot /home/runner/work/_temp/shots/037_L2-2_intro.png
+shot /home/runner/work/_temp/shots/038_L2-2_run.png
+shot /home/runner/work/_temp/shots/039_L2-3_intro.png
+shot /home/runner/work/_temp/shots/040_L2-3_run.png
+shot /home/runner/work/_temp/shots/041_L2-4_intro.png
+shot /home/runner/work/_temp/shots/042_L2-4_run.png
+shot /home/runner/work/_temp/shots/043_L2-5_intro.png
+shot /home/runner/work/_temp/shots/044_L2-5_run.png
+shot /home/runner/work/_temp/shots/045_L2-6_intro.png
+shot /home/runner/work/_temp/shots/046_L2-6_run.png
+shot /home/runner/work/_temp/shots/047_L2-7_intro.png
+shot /home/runner/work/_temp/shots/048_L2-7_run.png
+shot /home/runner/work/_temp/shots/049_L2-8_intro.png
+shot /home/runner/work/_temp/shots/050_L2-8_run.png
+shot /home/runner/work/_temp/shots/051_L2-9_intro.png
+shot /home/runner/work/_temp/shots/052_L2-9_run.png
+shot /home/runner/work/_temp/shots/053_L2-10_intro.png
+shot /home/runner/work/_temp/shots/054_L2-10_run.png
+shot /home/runner/work/_temp/shots/055_L2-11_intro.png
+shot /home/runner/work/_temp/shots/056_L2-11_run.png
+shot /home/runner/work/_temp/shots/057_L2-12_intro.png
+shot /home/runner/work/_temp/shots/058_L2-12_run.png
+shot /home/runner/work/_temp/shots/059_L2-13_intro.png
+shot /home/runner/work/_temp/shots/060_L2-13_run.png
+shot /home/runner/work/_temp/shots/061_L2-14_intro.png
+shot /home/runner/work/_temp/shots/062_L2-14_run.png
+shot /home/runner/work/_temp/shots/063_L2-15_intro.png
+shot /home/runner/work/_temp/shots/064_L2-15_run.png
+shot /home/runner/work/_temp/shots/065_L2-16_intro.png
+shot /home/runner/work/_temp/shots/066_L2-16_run.png
+shot /home/runner/work/_temp/shots/067_L3-1_intro.png
+shot /home/runner/work/_temp/shots/068_L3-1_run.png
+shot /home/runner/work/_temp/shots/069_L3-2_intro.png
+shot /home/runner/work/_temp/shots/070_L3-2_run.png
+shot /home/runner/work/_temp/shots/071_L3-3_intro.png
+shot /home/runner/work/_temp/shots/072_L3-3_run.png
+shot /home/runner/work/_temp/shots/073_L3-4_intro.png
+shot /home/runner/work/_temp/shots/074_L3-4_run.png
+shot /home/runner/work/_temp/shots/075_L3-5_intro.png
+shot /home/runner/work/_temp/shots/076_L3-5_run.png
+shot /home/runner/work/_temp/shots/077_L3-6_intro.png
+shot /home/runner/work/_temp/shots/078_L3-6_run.png
+shot /home/runner/work/_temp/shots/079_L3-7_intro.png
+shot /home/runner/work/_temp/shots/080_L3-7_run.png
+shot /home/runner/work/_temp/shots/081_L3-8_intro.png
+shot /home/runner/work/_temp/shots/082_L3-8_run.png
+shot /home/runner/work/_temp/shots/083_L3-9_intro.png
+shot /home/runner/work/_temp/shots/084_L3-9_run.png
+shot /home/runner/work/_temp/shots/085_L3-10_intro.png
+shot /home/runner/work/_temp/shots/086_L3-10_run.png
+shot /home/runner/work/_temp/shots/087_L3-11_intro.png
+shot /home/runner/work/_temp/shots/088_L3-11_run.png
+shot /home/runner/work/_temp/shots/089_L3-12_intro.png
+shot /home/runner/work/_temp/shots/090_L3-12_run.png
+shot /home/runner/work/_temp/shots/091_L3-13_intro.png
+shot /home/runner/work/_temp/shots/092_L3-13_run.png
+shot /home/runner/work/_temp/shots/093_L3-14_intro.png
+shot /home/runner/work/_temp/shots/094_L3-14_run.png
+shot /home/runner/work/_temp/shots/095_L3-15_intro.png
+shot /home/runner/work/_temp/shots/096_L3-15_run.png
+shot /home/runner/work/_temp/shots/097_L3-16_intro.png
+shot /home/runner/work/_temp/shots/098_L3-16_run.png
+shot /home/runner/work/_temp/shots/099_L4-1_intro.png
+shot /home/runner/work/_temp/shots/100_L4-1_run.png
+shot /home/runner/work/_temp/shots/101_L4-2_intro.png
+shot /home/runner/work/_temp/shots/102_L4-2_run.png
+shot /home/runner/work/_temp/shots/103_L4-3_intro.png
+shot /home/runner/work/_temp/shots/104_L4-3_run.png
+shot /home/runner/work/_temp/shots/105_L4-4_intro.png
+shot /home/runner/work/_temp/shots/106_L4-4_run.png
+shot /home/runner/work/_temp/shots/107_L4-5_intro.png
+shot /home/runner/work/_temp/shots/108_L4-5_run.png
+shot /home/runner/work/_temp/shots/109_L4-6_intro.png
+shot /home/runner/work/_temp/shots/110_L4-6_run.png
+shot /home/runner/work/_temp/shots/111_L4-7_intro.png
+shot /home/runner/work/_temp/shots/112_L4-7_run.png
+shot /home/runner/work/_temp/shots/113_L4-8_intro.png
+shot /home/runner/work/_temp/shots/114_L4-8_run.png
+shot /home/runner/work/_temp/shots/115_L4-9_intro.png
+shot /home/runner/work/_temp/shots/116_L4-9_run.png
+shot /home/runner/work/_temp/shots/117_L4-10_intro.png
+shot /home/runner/work/_temp/shots/118_L4-10_run.png
+shot /home/runner/work/_temp/shots/119_L4-11_intro.png
+shot /home/runner/work/_temp/shots/120_L4-11_run.png
+shot /home/runner/work/_temp/shots/121_L4-12_intro.png
+shot /home/runner/work/_temp/shots/122_L4-12_run.png
+shot /home/runner/work/_temp/shots/123_L4-13_intro.png
+shot /home/runner/work/_temp/shots/124_L4-13_run.png
+shot /home/runner/work/_temp/shots/125_L4-14_intro.png
+shot /home/runner/work/_temp/shots/126_L4-14_run.png
+shot /home/runner/work/_temp/shots/127_L4-15_intro.png
+shot /home/runner/work/_temp/shots/128_L4-15_run.png
+shot /home/runner/work/_temp/shots/129_L4-16_intro.png
+shot /home/runner/work/_temp/shots/130_L4-16_run.png
+shot /home/runner/work/_temp/shots/131_death.png
+shot /home/runner/work/_temp/shots/132_respawn_stains.png
+shot /home/runner/work/_temp/shots/133_checkpoint.png
+checkpoint index=1 active=true
+shot /home/runner/work/_temp/shots/134_respawn_at_flag.png
+respawned at (1696.0, 682.0) flag (1696.0, 682.0) deaths=5
+shot /home/runner/work/_temp/shots/135_clear_party.png
+shot /home/runner/work/_temp/shots/136_results.png
+shot /home/runner/work/_temp/shots/137_results_replay.png
+shot /home/runner/work/_temp/shots/138_touch_controls.png
+shot /home/runner/work/_temp/shots/139_pause.png
+shot /home/runner/work/_temp/shots/140_title_menu.png
+shot /home/runner/work/_temp/shots/141_shop_skin.png
+shot /home/runner/work/_temp/shots/142_shop_hat.png
+shot /home/runner/work/_temp/shots/143_shop_bought.png
+shot /home/runner/work/_temp/shots/144_shop_trail.png
+shot /home/runner/work/_temp/shots/145_shop_death.png
+shot /home/runner/work/_temp/shots/146_hub.png
+shot /home/runner/work/_temp/shots/147_daily.png
+shot /home/runner/work/_temp/shots/148_daily_claimed.png
+shot /home/runner/work/_temp/shots/149_missions.png
+shot /home/runner/work/_temp/shots/150_badges.png
+shot /home/runner/work/_temp/shots/151_ship.png
+shot /home/runner/work/_temp/shots/152_ship_upgraded.png
+shot /home/runner/work/_temp/shots/153_chest.png
+shot /home/runner/work/_temp/shots/154_chest_shake.png
+shot /home/runner/work/_temp/shots/155_chest_open.png
+shot /home/runner/work/_temp/shots/156_wheel.png
+shot /home/runner/work/_temp/shots/157_wheel_spin.png
+shot /home/runner/work/_temp/shots/158_wheel_done.png
+shot /home/runner/work/_temp/shots/159_boss1_intro.png
+shot /home/runner/work/_temp/shots/160_boss1_fight_a.png
+shot /home/runner/work/_temp/shots/161_boss1_fight_b.png
+boss 1 vulnerable after 4.325s state=tired
+shot /home/runner/work/_temp/shots/162_boss1_tired.png
+  stomp 1 hp=2 state=hurt died=false ppos=(172.0686, 512.9595) bpos=(172.0686, 640.0)
+shot /home/runner/work/_temp/shots/163_boss1_hit.png
+  stomp 2 hp=1 state=hurt died=false ppos=(172.0981, 513.7382) bpos=(172.0981, 640.0)
+  stomp 3 hp=0 state=dying died=false ppos=(172.0012, 513.7382) bpos=(172.0012, 640.0)
+boss 1 defeated=true after 3 stomps, deaths=1
+shot /home/runner/work/_temp/shots/164_boss1_win.png
+shot /home/runner/work/_temp/shots/165_boss1_results.png
+boss 1 final state=results
+shot /home/runner/work/_temp/shots/166_boss2_intro.png
+shot /home/runner/work/_temp/shots/167_boss2_fight_a.png
+shot /home/runner/work/_temp/shots/168_boss2_fight_b.png
+boss 2 vulnerable after 7.5583333333335s state=peek
+shot /home/runner/work/_temp/shots/169_boss2_tired.png
+  stomp 1 hp=3 state=hurt died=false ppos=(196.0, 446.2984) bpos=(1056.0, 640.0)
+shot /home/runner/work/_temp/shots/170_boss2_hit.png
+  stomp 2 hp=2 state=hurt died=false ppos=(196.0, 447.6667) bpos=(1056.0, 640.0)
+  stomp 3 hp=1 state=hurt died=false ppos=(955.6653, 452.1111) bpos=(1056.0, 640.0)
+  stomp 4 hp=0 state=dying died=false ppos=(196.0, 440.645) bpos=(1056.0, 640.0)
+boss 2 defeated=true after 4 stomps, deaths=0
+shot /home/runner/work/_temp/shots/171_boss2_win.png
+shot /home/runner/work/_temp/shots/172_boss2_results.png
+boss 2 final state=results
+shot /home/runner/work/_temp/shots/173_boss3_intro.png
+shot /home/runner/work/_temp/shots/174_boss3_fight_a.png
+shot /home/runner/work/_temp/shots/175_boss3_fight_b.png
+boss 3 vulnerable after 4.25s state=stuck
+shot /home/runner/work/_temp/shots/176_boss3_tired.png
+  stomp 1 hp=3 state=hurt died=false ppos=(157.7553, 513.6667) bpos=(158.847, 594.0)
+shot /home/runner/work/_temp/shots/177_boss3_hit.png
+  stomp 2 hp=2 state=hurt died=false ppos=(156.0, 513.6667) bpos=(157.7553, 594.0)
+  stomp 3 hp=1 state=hurt died=false ppos=(156.0, 513.6667) bpos=(157.7553, 594.0)
+  stomp 4 hp=0 state=dying died=false ppos=(156.0, 513.6667) bpos=(157.7553, 594.0)
+boss 3 defeated=true after 4 stomps, deaths=0
+shot /home/runner/work/_temp/shots/178_boss3_win.png
+shot /home/runner/work/_temp/shots/179_boss3_results.png
+boss 3 final state=results
+shot /home/runner/work/_temp/shots/180_boss4_intro.png
+shot /home/runner/work/_temp/shots/181_boss4_fight_a.png
+shot /home/runner/work/_temp/shots/182_boss4_fight_b.png
+boss 4 vulnerable after 2.04166666666666s state=tired
+shot /home/runner/work/_temp/shots/183_boss4_tired.png
+  stomp 1 hp=4 state=hurt died=false ppos=(179.2802, 506.3789) bpos=(179.2802, 640.0)
+shot /home/runner/work/_temp/shots/184_boss4_hit.png
+  stomp 2 hp=3 state=hurt died=false ppos=(176.0969, 507.2096) bpos=(176.0969, 640.0)
+  stomp 3 hp=2 state=hurt died=false ppos=(176.1235, 507.2096) bpos=(176.1235, 640.0)
+  stomp 4 hp=1 state=hurt died=false ppos=(176.1653, 507.2096) bpos=(176.1653, 640.0)
+  stomp 5 hp=0 state=dying died=false ppos=(176.2296, 507.2096) bpos=(176.2296, 640.0)
+boss 4 defeated=true after 5 stomps, deaths=0
+shot /home/runner/work/_temp/shots/185_boss4_win.png
+shot /home/runner/work/_temp/shots/186_boss4_results.png
+boss 4 final state=results
+shot /home/runner/work/_temp/shots/187_unlock_pink.png
+shot /home/runner/work/_temp/shots/188_unlock_trail_sparkle.png
+shot /home/runner/work/_temp/shots/189_world_clear_drop.png
+shot /home/runner/work/_temp/shots/190_world_clear.png
+shot /home/runner/work/_temp/shots/191_ending.png
+capture done
+WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
