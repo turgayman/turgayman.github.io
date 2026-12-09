@@ -19,6 +19,7 @@ boot_splash/show_image=false
 Game="*res://scripts/game.gd"
 Sfx="*res://scripts/sfx.gd"
 Meta="*res://scripts/meta.gd"
+Net="*res://scripts/net.gd"
 
 [display]
 

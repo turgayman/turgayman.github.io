@@ -31,6 +31,18 @@ func _ready() -> void:
 		if a == "--only=poses":
 			_pose_sheet.call_deferred()
 			return
+		if a == "--only=lobby":
+			_lobby_shot.call_deferred()
+			return
+		if a == "--only=duel":
+			_duel_tour.call_deferred("watch")
+			return
+		if a == "--only=nethost":
+			_duel_tour.call_deferred("host")
+			return
+		if a.begins_with("--only=netjoin="):
+			_duel_tour.call_deferred("join", a.substr(15))
+			return
 		if a == "--only=clips":
 			_pose_sheet.call_deferred("clips")
 			return
@@ -470,6 +482,61 @@ func _moves_tour() -> void:
 		await _wait(0.12)
 		await _shot("mv_tornado_%d" % i)
 	await _wait(1.5)
+	get_tree().quit()
+
+
+func _lobby_shot() -> void:
+	var l = load("res://scripts/lobby.gd").new()
+	Game.main.set_screen_now(l)
+	await _wait(0.5)
+	await _shot("lobby")
+	l._host()
+	await _wait(0.5)
+	await _shot("lobby_host")
+	get_tree().quit()
+
+
+## Duel tours. watch: the computer against itself. host / join: two copies of the game on one
+## machine linked over the loopback, both steered by the computer, to check the lockstep.
+func _duel_tour(kind: String, ip: String = "") -> void:
+	if kind == "watch":
+		Game.main.set_screen_now(Game.main.make_duel({"mode": "watch", "seed": 5, "arena": 0}))
+		for i in 14:
+			await _wait(2.0)
+			await _shot("duel_%02d" % i)
+		get_tree().quit()
+		return
+	if kind == "host":
+		Net.host()
+	else:
+		Net.join(ip)
+	var t := 0.0
+	var started := false
+	var opts := {}
+	var on_msg := func(msg: Array) -> void:
+		if int(msg[0]) == Net.HELLO and Net.role == "host":
+			Net.remote_look = msg[2]
+			opts.merge({"mode": "net", "host": true, "seed": 77, "delay": 3, "arena": 1, "epoch": 1, "look": [Net.remote_look_mine(), msg[2]]})
+			Net.send([Net.START, 1, 77, 3, 1, Net.remote_look_mine()])
+		elif int(msg[0]) == Net.START and Net.role == "client":
+			opts.merge({"mode": "net", "host": false, "seed": int(msg[2]), "delay": int(msg[3]), "arena": int(msg[4]), "epoch": 1, "look": [msg[5], Net.remote_look_mine()]})
+	Net.got.connect(on_msg)
+	while opts.is_empty() and t < 20.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	Net.got.disconnect(on_msg)
+	if opts.is_empty():
+		print("net tour: no link")
+		get_tree().quit()
+		return
+	var d = Game.main.make_duel(opts)
+	d.bot_controls = true
+	Game.main.set_screen_now(d)
+	for i in 8:
+		await _wait(3.0)
+		await _shot("net_%s_%02d" % [kind, i])
+		print("net tour %s: step %d  hp %d/%d  wins %s  desyncs %d" % [kind, d._tick, d.fighters[0].hp, d.fighters[1].hp, str(d.wins), d._desyncs])
+	Net.stop()
 	get_tree().quit()
 
 

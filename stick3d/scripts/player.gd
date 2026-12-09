@@ -92,6 +92,12 @@ var _air_run := 0.0  # how much the jump is a running leap
 var _land_hero := false
 var dash_age := 9.0
 var _was_heal := false
+## Duel: inputs come as bits each step (-1 = read the local controls), a seeded random
+## source (so both phones flip the same way), and the costume to wear.
+var net_in := -1
+var rng: RandomNumberGenerator = null
+var look := {}
+const IN_BITS := {"left": 1, "right": 2, "up": 4, "down": 8, "jump": 16, "attack": 32, "dash": 64, "chi": 128}
 
 
 func _ready() -> void:
@@ -102,8 +108,10 @@ func _ready() -> void:
 	h = 1.55
 	# the costume chosen in the Dojo: mask and eye colours, scarf colour
 	var mk: Dictionary = Meta.mask()
-	_init_rig({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": mk["col"], "eye": mk["eye"],
-		"accent": Meta.scarf_color(), "scarf": true})
+	if look.is_empty():
+		look = {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color()}
+	_init_rig({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": look["head"], "eye": look["eye"],
+		"accent": look["scarf"], "scarf": true})
 	last_safe = pos
 
 
@@ -127,11 +135,26 @@ func spawn_at(p: Vector2) -> void:
 # ---------------------------------------------------------------- input helpers
 
 func _down(a: String) -> bool:
-	return controls and Input.is_action_pressed(a)
+	return controls and _raw(a)
+
+
+func _raw(a: String) -> bool:
+	if net_in >= 0:
+		return (net_in & int(IN_BITS[a])) != 0
+	return Input.is_action_pressed(a)
+
+
+## The local controls packed into bits, for sending.
+static func sample_bits() -> int:
+	var b := 0
+	for a in IN_BITS:
+		if Input.is_action_pressed(a):
+			b |= int(IN_BITS[a])
+	return b
 
 
 func _edge(a: String) -> bool:
-	var now := controls and Input.is_action_pressed(a)
+	var now := controls and _raw(a)
 	var was: bool = _prev.get(a, false)
 	_prev[a] = now
 	return now and not was
@@ -297,7 +320,7 @@ func _tick_move(dt: float, e_dash: bool, e_chi: bool, chi_held: bool) -> void:
 			if stage.cinema.flip_cam(self, stage.enemy_near(pos, 8.0)):
 				_flip_kind = "tornado"
 			else:
-				_flip_kind = FLIPS[randi() % FLIPS.size()]
+				_flip_kind = FLIPS[(rng.randi() if rng != null else randi()) % FLIPS.size()]
 			_flip_len = FLIP_T * (1.35 if _flip_kind == "tornado" else (1.15 if _flip_kind == "twist" else 1.0))
 			_flip_t = _flip_len
 			Sfx.play("djump", -4.0)

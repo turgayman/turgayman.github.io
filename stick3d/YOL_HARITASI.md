@@ -37,8 +37,8 @@ Tek telefonda iki kişi oynama iptal edildi: her oyuncu kendi telefonundan oynar
 
 | # | İş |
 |---|---|
-| 2.1 ⏳ | Ağ altyapısı: aynı Wi-Fi'daki telefonlar birbirini otomatik bulur, oda kurma / katılma ekranı |
-| 2.2 ⏳ | **Düello**: 1'e 1 dövüş, 3 raunt, özel arenalar (köprü, çatı, bambu sal) |
+| 2.1 ✅ | Ağ altyapısı: aynı Wi-Fi'daki telefonlar birbirini otomatik bulur (ya da IP yazılır), oda kurma / katılma ekranı, kilit adım (lockstep) eşitleme |
+| 2.2 ✅ | **Düello**: 1'e 1 dövüş, 3 raunt, 2 arena (Bambu Açıklığı, Akçaağaç Avlusu), bilgisayara karşı antrenman, tekrar dövüş |
 | 2.3 ⏳ | **Birlikte Hikâye**: ikinci oyuncu kırmızı atkılı kahramanın yanında beyaz atkılı ikiziyle katılır |
 | 2.4 ⏳ | **Hayatta Kalma**: dalga dalga gelen düşmanlara karşı 1-2 oyuncu, rekor tablosu |
 

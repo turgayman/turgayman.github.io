@@ -6,6 +6,8 @@ const StageScript = preload("res://scripts/stage.gd")
 const CaptureScript = preload("res://scripts/capture.gd")
 const MapScript = preload("res://scripts/map.gd")
 const DojoScript = preload("res://scripts/dojo.gd")
+const LobbyScript = preload("res://scripts/lobby.gd")
+const DuelScript = preload("res://scripts/duel.gd")
 
 var screen: Node = null
 
@@ -41,6 +43,35 @@ func show_dojo() -> void:
 	Game.change(func() -> void: set_screen_now(DojoScript.new()))
 
 
+func show_lobby() -> void:
+	Game.change(func() -> void: set_screen_now(LobbyScript.new()))
+
+
+## opts: mode (net / bot / watch), host, seed, delay, arena, epoch, look [p1, p2]
+func start_duel(opts: Dictionary) -> void:
+	Game.change(func() -> void: set_screen_now(make_duel(opts)))
+
+
+func make_duel(opts: Dictionary) -> Node:
+	var d = DuelScript.new()
+	d.mode = String(opts.get("mode", "bot"))
+	d.is_host = bool(opts.get("host", true))
+	d.local_index = 0 if d.is_host or d.mode != "net" else 1
+	d.seed = int(opts.get("seed", 1))
+	d.delay = int(opts.get("delay", 3))
+	d.arena = int(opts.get("arena", 0)) % 2
+	d.epoch = int(opts.get("epoch", 1))
+	var lk: Array = opts.get("look", [{}, {}])
+	d.looks = lk
+	if d.mode == "net":
+		d.names = [String((lk[0] as Dictionary).get("name", "OYUNCU 1")), String((lk[1] as Dictionary).get("name", "OYUNCU 2"))]
+	elif d.mode == "watch":
+		d.names = ["KIZIL ATKI", "BEYAZ ATKI"]
+	else:
+		d.names = ["SEN", "GÖLGE USTA"]
+	return d
+
+
 func start_stage(i: int) -> void:
 	Game.change(func() -> void:
 		var s = StageScript.new()
@@ -54,7 +85,7 @@ func _notification(what: int) -> void:
 		if screen != null and screen.has_method("toggle_pause"):
 			if not get_tree().paused:
 				screen.toggle_pause()
-		elif screen is MapScript or screen is DojoScript:
+		elif screen is MapScript or screen is DojoScript or screen is LobbyScript:
 			show_title()
 		else:
 			get_tree().quit()

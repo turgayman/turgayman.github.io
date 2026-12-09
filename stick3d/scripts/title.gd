@@ -250,7 +250,7 @@ func _draw_title() -> void:
 
 func _menu_items() -> Array:
 	var daily := "GÜNLÜK ÖDÜL" + ("  !" if Meta.daily_ready() else "")
-	var l := ["HİKÂYE", "DOJO", daily, "AYARLAR"]
+	var l := ["HİKÂYE", "DÜELLO", "DOJO", daily, "AYARLAR"]
 	if not OS.has_feature("web"):
 		l.append("ÇIKIŞ")
 	return l
@@ -272,16 +272,18 @@ func _on_menu(i: int) -> void:
 					else:
 						Game.main.show_map())
 		1:
-			Game.main.show_dojo()
+			Game.main.show_lobby()
 		2:
-			_open_daily()
+			Game.main.show_dojo()
 		3:
+			_open_daily()
+		4:
 			_menu.visible = false
 			_menu.enabled = false
 			_set_root.visible = true
 			_settings.enabled = true
 			_settings.set_items(_settings_items(), 0)
-		4:
+		5:
 			get_tree().quit()
 
 
@@ -323,7 +325,7 @@ func _close_daily() -> void:
 	_daily_t = -1.0
 	_menu.visible = true
 	_menu.enabled = true
-	_menu.set_items(_menu_items(), 2 if Meta.daily_ready() else 0)
+	_menu.set_items(_menu_items(), 3 if Meta.daily_ready() else 0)
 
 
 func _on_daily(i: int) -> void:
