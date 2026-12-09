@@ -65,7 +65,7 @@ func _setup_more(opts: Dictionary) -> void:
 			boss_name = "BUZ KEŞİŞİ"
 			_wave_col = ICE
 			_init_rig({"style": "hero", "size": 1.3, "body": Color(0.12, 0.24, 0.4), "head": Color(0.88, 0.93, 0.98),
-				"accent": Color(0.3, 0.65, 1.0), "eye": Color(0.25, 0.7, 1.0), "scarf": true})
+				"accent": Color(0.3, 0.65, 1.0), "eye": Color(0.25, 0.7, 1.0), "scarf": true, "gear": "frost"})
 		"storm":
 			max_hp = int(opts.get("hp", 90))
 			speed = 4.4
@@ -75,7 +75,7 @@ func _setup_more(opts: Dictionary) -> void:
 			boss_name = "FIRTINA EJDERİ"
 			_wave_col = BOLT
 			_init_rig({"style": "hero", "size": 1.3, "body": Color(0.04, 0.1, 0.11), "head": Color(0.78, 0.62, 0.22),
-				"accent": Color(0.1, 0.8, 0.75), "eye": Color(0.45, 1.0, 0.95), "weapon": "spear", "scarf": true})
+				"accent": Color(0.1, 0.8, 0.75), "eye": Color(0.45, 1.0, 0.95), "weapon": "spear", "scarf": true, "gear": "storm"})
 		"emperor":
 			max_hp = int(opts.get("hp", 110))
 			speed = 5.0
@@ -86,7 +86,7 @@ func _setup_more(opts: Dictionary) -> void:
 			_wave_col = SHADOW
 			_init_rig({"style": "hero", "size": 1.36, "body": Color(0.02, 0.012, 0.03), "head": Color(0.02, 0.012, 0.03),
 				"accent": Color(0.6, 0.08, 0.85), "eye": Color(0.95, 0.35, 1.0), "weapon": "katana", "grip_hand": true,
-				"scarf": true})
+				"scarf": true, "gear": "emperor"})
 
 
 func _ninja() -> bool:

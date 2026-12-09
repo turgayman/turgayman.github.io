@@ -31,6 +31,7 @@ MAT_COLORS = {
     "wood": (0.33, 0.2, 0.11), "wood_dark": (0.14, 0.08, 0.05), "stone": (0.42, 0.41, 0.39),
     "roof": (0.12, 0.12, 0.14), "paper": (0.95, 0.88, 0.7), "gold": (0.85, 0.62, 0.2),
     "red_lacquer": (0.62, 0.06, 0.05), "belt": (0.92, 0.92, 0.9), "blade": (0.85, 0.87, 0.9), "wrap": (0.1, 0.07, 0.06),
+    "straw": (0.55, 0.43, 0.22), "rope": (0.5, 0.4, 0.26), "ice": (0.75, 0.9, 1.0), "armor": (0.3, 0.08, 0.07),
 }
 
 
@@ -239,6 +240,350 @@ def ninja_parts():
         p.location = (0, 0, 0)
     export("ninja_parts.glb", parts)
     return parts
+
+
+# ---------------------------------------------------------------- the foes (outfits for the same rig)
+# Same part names and lengths as the ninja. On limbs pointing down, Blender +X faces backward,
+# so anything that must read from every side is lathed all the way round.
+
+def head_ball(hr, material="head"):
+    return sphere("hd", hr, material, scale=(0.95, 0.95, 1.08), seg=16, rings=10)
+
+
+def eye_pair(hr, z=0.012, spread=0.05, r=0.022):
+    a = sphere("e1", r, "eye", loc=(hr * 0.9, spread, z), scale=(0.6, 1.0, 0.8), seg=8, rings=5)
+    b = sphere("e2", r, "eye", loc=(hr * 0.9, -spread, z), scale=(0.6, 1.0, 0.8), seg=8, rings=5)
+    return join("eyes", [a, b])
+
+
+def kasa(name, r, h, material, z, ragged=0.0, seg=22, seed=3, thick=0.012):
+    """A conical hat; ragged > 0 frays the brim."""
+    import random
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    top = bm.verts.new((0, 0, z + h))
+    rings = []
+    for k, (rr, zz) in enumerate(((0.12, 0.86), (0.5, 0.42), (1.0, 0.0))):
+        ring = []
+        for i in range(seg):
+            a = i / seg * math.tau
+            f = rr
+            dz = zz * h
+            if k == 2 and ragged > 0.0:
+                f *= 1.0 - ragged * rnd.random()
+                dz += rnd.uniform(-1, 1) * ragged * 0.15
+            ring.append(bm.verts.new((math.cos(a) * r * f, math.sin(a) * r * f, z + dz)))
+        rings.append(ring)
+    for i in range(seg):
+        j = (i + 1) % seg
+        bm.faces.new((top, rings[0][i], rings[0][j]))
+        for k in range(2):
+            bm.faces.new((rings[k][i], rings[k + 1][i], rings[k + 1][j], rings[k][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = new_obj(name, bm, material)
+    md = ob.modifiers.new("thick", "SOLIDIFY")
+    md.thickness = thick
+    return ob
+
+
+def skirt_plates(n, r, z_top, length, width, material, tilt=0.28, name="sk", skip_front=False):
+    """Plates hanging round an axis, flaring out: armour skirts and shoulder guards."""
+    out = []
+    for i in range(n):
+        a = i / n * math.tau
+        if skip_front and math.cos(a) > 0.8:
+            continue
+        p = box("%s%d" % (name, i), (0.012, width, length), material, bevel=0.003)
+        rot = Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(-tilt, 4, "Y")
+        p.matrix_world = Matrix.Translation((math.cos(a) * r, math.sin(a) * r, z_top - length / 2)) @ rot
+        out.append(p)
+    return out
+
+
+def sandal(L, skin="head"):
+    ft = lathe("p", [(0.022, -L / 2), (0.027, -L * 0.15), (0.025, L * 0.3), (0.015, L / 2)], skin, seg=10, sx=0.85, sy=1.1)
+    sole = box("so", (0.012, 0.06, L * 1.05), "wood_dark", loc=(0.024, 0, 0.005), bevel=0.003)
+    st1 = band("s1", 0.027, -L * 0.1, 0.012, "rope", sx=0.85, sy=1.1)
+    st2 = band("s2", 0.024, L * 0.25, 0.012, "rope", sx=0.85, sy=1.1)
+    return [ft, sole, st1, st2]
+
+
+def bandit_parts():
+    """A ronin bandit: frayed straw hat, cloth over the mouth, rolled sleeves, rope belt, sandals."""
+    P = []
+    L = 0.29
+    sl = lathe("p", [(0.045, -L / 2), (0.05, -L * 0.25), (0.048, -L * 0.02)], "body", seg=12)
+    roll = band("r", 0.052, -L * 0.04, 0.04, "body")
+    arm = lathe("a", [(0.034, -L * 0.05), (0.037, L * 0.22), (0.031, L / 2)], "head", seg=12)
+    P.append(join("upper_arm", [sl, roll, arm]))
+    L = 0.25
+    fa = lathe("p", [(0.031, -L / 2), (0.034, -L * 0.2), (0.026, L / 2)], "head", seg=12)
+    wr = [band("w%d" % i, 0.03 - i * 0.0013, L * (0.05 + i * 0.1), 0.02, "wrap") for i in range(4)]
+    P.append(join("forearm", [fa] + wr))
+    L = 0.44
+    th = lathe("p", [(0.056, -L / 2), (0.064, -L * 0.2), (0.07, L * 0.2), (0.064, L * 0.4), (0.045, L / 2)], "body", seg=14)
+    patch = box("pt", (0.01, 0.05, 0.06), "wrap", loc=(0.0, 0.066, L * 0.1), bevel=0.003)
+    P.append(join("thigh", [th, patch]))
+    L = 0.44
+    sh = lathe("p", [(0.042, -L / 2), (0.038, -L * 0.3), (0.034, 0.0), (0.028, L * 0.35), (0.025, L / 2)], "body", seg=12)
+    ties = [band("t%d" % i, 0.037 - i * 0.004, -L * 0.25 + i * 0.16, 0.016, "rope") for i in range(3)]
+    P.append(join("shin", [sh] + ties))
+    P.append(join("foot", sandal(0.14)))
+    L = 0.20
+    ab = lathe("p", [(0.074, -L / 2), (0.078, -L * 0.2), (0.074, L * 0.2), (0.076, L / 2)], "body", seg=16, sy=0.85)
+    rope = [band("rb%d" % i, 0.081, -L * 0.1 + i * 0.03, 0.022, "rope", seg=16, sy=0.86) for i in range(2)]
+    knot = sphere("k", 0.022, "rope", loc=(0.07, 0.04, -0.02), seg=8, rings=5)
+    tail = box("tl", (0.01, 0.014, 0.1), "rope", loc=(0.072, 0.045, -0.08), rot=(0.2, 0, 0))
+    gourd = sphere("g", 0.03, "straw", loc=(-0.02, 0.085, -0.06), scale=(1, 1, 1.4), seg=10, rings=6)
+    P.append(join("abdomen", [ab, knot, tail, gourd] + rope))
+    L = 0.22
+    ch = lathe("p", [(0.078, -L / 2), (0.084, -L * 0.15), (0.096, L * 0.25), (0.1, L * 0.45), (0.072, L / 2 + 0.01)],
+               "body", seg=16, sy=0.8)
+    shirt = box("sh", (0.008, 0.06, 0.12), "wrap", loc=(0.09, 0, 0.04), bevel=0.003)
+    lap1 = box("l1", (0.012, 0.03, 0.21), "body", loc=(0.092, 0.03, 0.01), rot=(0.5, 0, 0), bevel=0.004)
+    lap2 = box("l2", (0.012, 0.03, 0.21), "body", loc=(0.094, -0.03, 0.01), rot=(-0.5, 0, 0), bevel=0.004)
+    P.append(join("chest", [ch, shirt, lap1, lap2]))
+    L = 0.17
+    P.append(join("shoulder", [lathe("p", [(0.05, -L / 2), (0.055, 0.0), (0.047, L / 2)], "body", seg=12)]))
+    L = 0.11
+    P.append(join("hip", [lathe("p", [(0.064, -L / 2), (0.066, 0.0), (0.056, L / 2)], "body", seg=12)]))
+    L = 0.15
+    P.append(join("neck", [lathe("p", [(0.045, -L / 2), (0.04, -L * 0.2), (0.032, L * 0.2), (0.03, L / 2)], "head", seg=12)]))
+    hr = 0.145
+    hd = head_ball(hr)
+    cloth = lathe("cl", [(hr * 0.9, -0.1), (hr * 1.02, -0.06), (hr * 1.03, -0.015), (hr * 0.98, 0.0)], "wrap", seg=18, sx=0.97)
+    hat = kasa("hat", 0.34, 0.15, "straw", hr * 0.55, ragged=0.12)
+    tie = band("ti", hr * 0.7, hr * 0.4, 0.012, "rope", seg=14)
+    P.append(join("head", [hd, cloth, hat, tie]))
+    P.append(eye_pair(hr))
+    for p in P:
+        p.location = (0, 0, 0)
+    export("bandit_parts.glb", P)
+    return P
+
+
+def guard_parts():
+    """An armoured foot soldier: iron jingasa hat, half mask, laced breastplate, skirt plates, shin guards."""
+    P = []
+    L = 0.29
+    sl = lathe("p", [(0.044, -L / 2), (0.048, -L * 0.2), (0.042, L * 0.3), (0.034, L / 2)], "body", seg=12)
+    sode = skirt_plates(6, 0.05, -L / 2 + 0.01, 0.13, 0.05, "armor", tilt=0.22, name="sd")
+    cord = band("cd", 0.05, -L / 2 + 0.005, 0.014, "accent")
+    P.append(join("upper_arm", [sl, cord] + sode))
+    L = 0.25
+    fa = lathe("p", [(0.034, -L / 2), (0.035, -L * 0.2), (0.028, L / 2)], "body", seg=12)
+    kote = [band("k%d" % i, 0.036 - i * 0.002, -L * 0.3 + i * 0.075, 0.05, "metal") for i in range(5)]
+    P.append(join("forearm", [fa] + kote))
+    L = 0.44
+    th = lathe("p", [(0.058, -L / 2), (0.064, -L * 0.2), (0.066, L * 0.2), (0.058, L * 0.4), (0.044, L / 2)], "body", seg=14)
+    P.append(join("thigh", [th]))
+    L = 0.44
+    sh = lathe("p", [(0.042, -L / 2), (0.038, -L * 0.3), (0.034, 0.0), (0.028, L * 0.35), (0.025, L / 2)], "body", seg=12)
+    sune = lathe("sn", [(0.04, -L * 0.42), (0.046, -L * 0.36), (0.042, L * 0.0), (0.036, L * 0.3), (0.031, L * 0.36)],
+                 "metal", seg=12)
+    splints = [box("sp%d" % i, (0.008, 0.012, 0.26), "metal", loc=(math.cos(a) * 0.045, math.sin(a) * 0.045, -L * 0.05),
+                   rot=(0, 0.07 * math.cos(a), 0), bevel=0.002) for i, a in enumerate((math.pi * 0.85, math.pi, math.pi * 1.15))]
+    ties = [band("t%d" % i, 0.046 - i * 0.008, -L * 0.33 + i * 0.3, 0.012, "accent") for i in range(2)]
+    P.append(join("shin", [sh, sune] + splints + ties))
+    P.append(join("foot", sandal(0.14, skin="body")))
+    L = 0.20
+    ab = lathe("p", [(0.08, -L / 2), (0.085, -L * 0.2), (0.084, L * 0.2), (0.088, L / 2)], "armor", seg=16, sy=0.85)
+    lames = [band("lm%d" % i, 0.089, -L * 0.1 + i * 0.05, 0.03, "armor", seg=16, sy=0.86) for i in range(3)]
+    sk = skirt_plates(7, 0.085, -L * 0.25, 0.17, 0.065, "armor", tilt=0.3, name="ks")
+    lace = band("lc", 0.087, -L * 0.24, 0.012, "accent", seg=16, sy=0.86)
+    P.append(join("abdomen", [ab, lace] + lames + sk))
+    L = 0.22
+    ch = lathe("p", [(0.09, -L / 2), (0.094, -L * 0.15), (0.104, L * 0.25), (0.106, L * 0.42), (0.074, L / 2 + 0.01)],
+               "armor", seg=16, sy=0.82)
+    rows = [band("r%d" % i, 0.1 + i * 0.002, -L * 0.3 + i * 0.07, 0.008, "accent", seg=16, sy=0.83) for i in range(4)]
+    mon = cyl("mon", 0.028, 0.01, "gold", loc=(0.105, 0, 0.03), rot=(0, math.pi / 2, 0), seg=12)
+    P.append(join("chest", [ch, mon] + rows))
+    L = 0.17
+    sd = lathe("p", [(0.056, -L / 2), (0.06, 0.0), (0.052, L / 2)], "armor", seg=12)
+    P.append(join("shoulder", [sd]))
+    L = 0.11
+    P.append(join("hip", [lathe("p", [(0.064, -L / 2), (0.066, 0.0), (0.056, L / 2)], "body", seg=12)]))
+    L = 0.15
+    nk = lathe("p", [(0.06, -L / 2), (0.056, -L * 0.25), (0.04, L * 0.2), (0.033, L / 2)], "armor", seg=12)
+    P.append(join("neck", [nk]))
+    hr = 0.145
+    hd = head_ball(hr)
+    hat = kasa("hat", 0.26, 0.12, "metal", hr * 0.5, thick=0.016, seg=24)
+    rim = band("rm", 0.258, hr * 0.5, 0.012, "accent", seg=24)
+    knob = sphere("kb", 0.02, "gold", loc=(0, 0, hr * 0.5 + 0.12), seg=8, rings=5)
+    mask = lathe("mk", [(hr * 0.88, -0.12), (hr * 1.04, -0.07), (hr * 1.05, -0.02), (hr * 1.0, -0.005)], "metal", seg=18, sx=0.97)
+    strap = band("st", hr * 0.98, -0.03, 0.012, "accent", seg=16)
+    P.append(join("head", [hd, hat, rim, knob, mask, strap]))
+    P.append(eye_pair(hr))
+    for p in P:
+        p.location = (0, 0, 0)
+    export("guard_parts.glb", P)
+    return P
+
+
+def monk_parts():
+    """A warrior monk: shaved head, robe with a kesa sash across the chest, wide sleeves, bare forearms."""
+    P = []
+    L = 0.29
+    sl = lathe("p", [(0.05, -L / 2), (0.056, -L * 0.2), (0.068, L * 0.2), (0.08, L * 0.45), (0.078, L / 2)], "body", seg=14)
+    P.append(join("upper_arm", [sl]))
+    L = 0.25
+    fa = lathe("p", [(0.036, -L / 2), (0.04, -L * 0.25), (0.036, L * 0.1), (0.029, L / 2)], "head", seg=12)
+    wr = [band("w%d" % i, 0.032 - i * 0.0012, L * (0.2 + i * 0.07), 0.02, "wrap") for i in range(3)]
+    P.append(join("forearm", [fa] + wr))
+    L = 0.44
+    th = lathe("p", [(0.06, -L / 2), (0.07, -L * 0.2), (0.08, L * 0.2), (0.078, L * 0.42), (0.05, L / 2)], "body", seg=14)
+    P.append(join("thigh", [th]))
+    L = 0.44
+    sh = lathe("p", [(0.046, -L / 2), (0.04, -L * 0.3), (0.036, 0.0), (0.03, L * 0.35), (0.026, L / 2)], "wrap", seg=12)
+    P.append(join("shin", [sh]))
+    P.append(join("foot", sandal(0.14)))
+    L = 0.20
+    ab = lathe("p", [(0.078, -L / 2), (0.082, -L * 0.2), (0.08, L * 0.2), (0.082, L / 2)], "body", seg=16, sy=0.85)
+    sash = lathe("o", [(0.084, -L * 0.2), (0.088, -L * 0.1), (0.088, L * 0.14), (0.084, L * 0.22)], "accent", seg=16, sy=0.86)
+    knot = box("k", (0.03, 0.06, 0.04), "accent", loc=(0.08, -0.03, 0.0), bevel=0.008)
+    tails = [box("t%d" % i, (0.012, 0.035, 0.15), "accent", loc=(0.082, -0.03 + i * 0.03, -0.09), rot=(0.12 * (i * 2 - 1), 0, 0),
+                 bevel=0.004) for i in range(2)]
+    P.append(join("abdomen", [ab, sash, knot] + tails))
+    L = 0.22
+    ch = lathe("p", [(0.082, -L / 2), (0.088, -L * 0.15), (0.1, L * 0.25), (0.104, L * 0.45), (0.074, L / 2 + 0.01)],
+               "body", seg=16, sy=0.82)
+    skin = box("sk", (0.008, 0.06, 0.08), "head", loc=(0.096, 0, 0.07), bevel=0.003)
+    # the kesa: a broad band slung diagonally from one shoulder across the chest
+    ring = lathe("kr", [(0.1, -0.022), (0.108, -0.01), (0.108, 0.01), (0.1, 0.022)], "accent", seg=18, sy=0.84)
+    ring.rotation_euler = (0.62, 0, 0)
+    P.append(join("chest", [ch, skin, ring]))
+    L = 0.17
+    P.append(join("shoulder", [lathe("p", [(0.058, -L / 2), (0.064, 0.0), (0.055, L / 2)], "body", seg=12)]))
+    L = 0.11
+    P.append(join("hip", [lathe("p", [(0.07, -L / 2), (0.072, 0.0), (0.06, L / 2)], "body", seg=12)]))
+    L = 0.15
+    P.append(join("neck", [lathe("p", [(0.05, -L / 2), (0.046, -L * 0.2), (0.038, L * 0.2), (0.034, L / 2)], "head", seg=12)]))
+    hr = 0.16
+    hd = head_ball(hr)
+    brow = lathe("bw", [(hr * 0.96, 0.03), (hr * 1.04, 0.045), (hr * 1.02, 0.07)], "head", seg=18, sx=0.97)
+    ears = [sphere("ea%d" % i, 0.03, "head", loc=(0.0, s * hr * 0.97, 0.0), scale=(0.7, 0.4, 1.0), seg=8, rings=5)
+            for i, s in enumerate((1, -1))]
+    dots = [sphere("dt%d" % i, 0.009, "accent", loc=(math.cos(a) * hr * 0.42 + 0.02, math.sin(a) * hr * 0.42, hr * 0.93),
+                   seg=6, rings=4) for i, a in enumerate([k * math.tau / 6 for k in range(6)])]
+    P.append(join("head", [hd, brow] + ears + dots))
+    P.append(eye_pair(hr, z=0.006))
+    for p in P:
+        p.location = (0, 0, 0)
+    export("monk_parts.glb", P)
+    return P
+
+
+def lotus_parts():
+    """A duellist in a battle kimono: long hanging sleeves, a wide obi with a bow at the back, flared hakama.
+    No head: the game keeps her painted face and hair knot."""
+    P = []
+    L = 0.29
+    sl = lathe("p", [(0.046, -L / 2), (0.054, -L * 0.2), (0.07, L * 0.2), (0.086, L * 0.5)], "body", seg=14)
+    hang = box("hg", (0.11, 0.012, 0.2), "body", loc=(-0.05, 0.0, L * 0.4), bevel=0.01)
+    trim = band("tr", 0.086, L * 0.49, 0.016, "accent", seg=14)
+    P.append(join("upper_arm", [sl, hang, trim]))
+    L = 0.44
+    th = lathe("p", [(0.06, -L / 2), (0.072, -L * 0.2), (0.084, L * 0.2), (0.09, L * 0.5), (0.086, L * 0.62)], "body", seg=16)
+    P.append(join("thigh", [th]))
+    L = 0.44
+    sh = lathe("p", [(0.088, -L * 0.6), (0.092, -L / 2), (0.098, -L * 0.1), (0.1, L * 0.3), (0.096, L / 2)], "body", seg=16)
+    hem = band("hm", 0.095, L * 0.47, 0.02, "accent", seg=16)
+    P.append(join("shin", [sh, hem]))
+    L = 0.20
+    ab = lathe("p", [(0.07, -L / 2), (0.074, -L * 0.2), (0.07, L * 0.2), (0.072, L / 2)], "body", seg=16, sy=0.85)
+    obi = lathe("o", [(0.076, -L * 0.3), (0.082, -L * 0.2), (0.082, L * 0.3), (0.076, L * 0.38)], "accent", seg=16, sy=0.86)
+    bow1 = sphere("b1", 0.05, "accent", loc=(-0.09, 0.04, 0.01), scale=(0.5, 1.0, 0.7), seg=10, rings=6)
+    bow2 = sphere("b2", 0.05, "accent", loc=(-0.09, -0.04, 0.01), scale=(0.5, 1.0, 0.7), seg=10, rings=6)
+    cord = band("cd", 0.084, 0.0, 0.01, "gold", seg=16, sy=0.87)
+    P.append(join("abdomen", [ab, obi, bow1, bow2, cord]))
+    L = 0.22
+    ch = lathe("p", [(0.072, -L / 2), (0.078, -L * 0.15), (0.09, L * 0.25), (0.092, L * 0.45), (0.066, L / 2 + 0.01)],
+               "body", seg=16, sy=0.8)
+    col1 = box("c1", (0.012, 0.022, 0.2), "accent", loc=(0.084, 0.02, 0.02), rot=(0.55, 0, 0), bevel=0.004)
+    col2 = box("c2", (0.012, 0.022, 0.2), "accent", loc=(0.086, -0.02, 0.02), rot=(-0.55, 0, 0), bevel=0.004)
+    P.append(join("chest", [ch, col1, col2]))
+    for p in P:
+        p.location = (0, 0, 0)
+    export("lotus_parts.glb", P)
+    return P
+
+
+def arc_band(name, r0, z0, r1, z1, a0, a1, material, seg=12, thick=0.01):
+    """A strip of a cone between two heights, only over the angles a0..a1 (0 = front, +X)."""
+    bm = bmesh.new()
+    top, bot = [], []
+    for i in range(seg + 1):
+        a = a0 + (a1 - a0) * i / seg
+        top.append(bm.verts.new((math.cos(a) * r0, math.sin(a) * r0, z0)))
+        bot.append(bm.verts.new((math.cos(a) * r1, math.sin(a) * r1, z1)))
+    for i in range(seg):
+        bm.faces.new((top[i], bot[i], bot[i + 1], top[i + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = new_obj(name, bm, material)
+    md = ob.modifiers.new("thick", "SOLIDIFY")
+    md.thickness = thick
+    return ob
+
+
+def neck_guard(r, z, n, material, step=0.05, a=0.62):
+    """The helmet's shikoro: overlapping lames round the back and sides, open at the face."""
+    return [arc_band("sk%d" % i, r * (1.08 + i * 0.1), z - i * step, r * (1.2 + i * 0.1), z - i * step - 0.06,
+                     math.pi * a, math.pi * (2.0 - a), material, seg=14) for i in range(n)]
+
+
+def boss_gear():
+    """Head and shoulder pieces worn over the ninja hood by the bosses of chapters III-V."""
+    G = []
+    r = 0.178
+    # Frost Monk: a wide frosted kasa with icicles hanging off the brim
+    hat = kasa("fh", 0.36, 0.17, "accent", r * 0.55, seg=26)
+    ice = []
+    for i in range(12):
+        a = i / 12 * math.tau
+        ice.append(lathe("ic%d" % i, [(0.016, 0.0), (0.001, -0.07 - 0.03 * (i % 3))], "ice", seg=6))
+        ice[-1].location = (math.cos(a) * 0.33, math.sin(a) * 0.33, r * 0.55 + 0.01)
+    G.append(join("frost_head", [hat] + ice))
+    # Storm Dragon: an iron helmet with a flared neck guard and golden horns sweeping back
+    bowl = lathe("bw", [(r * 1.06, 0.02), (r * 1.08, 0.08), (r * 0.9, 0.16), (r * 0.5, 0.21), (0.01, 0.225)], "metal", seg=20)
+    shik = neck_guard(r, 0.04, 3, "accent")
+    brim = arc_band("brm", r * 1.07, 0.07, r * 1.3, 0.05, -math.pi * 0.42, math.pi * 0.42, "metal", seg=12)
+    horns = []
+    for s in (1, -1):
+        # kuwagata: two golden blades rising from the brow in a wide V
+        pts = [(0.17, s * 0.025, 0.1), (0.21, s * 0.08, 0.2), (0.21, s * 0.14, 0.31), (0.17, s * 0.17, 0.41)]
+        for k in range(len(pts) - 1):
+            a, b = Vector(pts[k]), Vector(pts[k + 1])
+            d = b - a
+            c = cyl("hn", 0.026 * (1.0 - k * 0.25), d.length, "gold", seg=8, r_top=0.026 * (1.0 - (k + 1) * 0.25))
+            c.location = (a + b) / 2
+            c.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+            horns.append(c)
+    crest = box("cr", (0.02, 0.012, 0.09), "gold", loc=(r * 1.0, 0, 0.11), bevel=0.004)
+    G.append(join("storm_head", [bowl, crest, brim] + shik + horns))
+    # Shadow Emperor: a tall crowned helmet with a crescent and a heavy mantle over the shoulders
+    bowl = lathe("bw", [(r * 1.05, 0.03), (r * 1.06, 0.09), (r * 0.85, 0.17), (r * 0.4, 0.22), (0.01, 0.23)], "body", seg=20)
+    crown = [box("cw%d" % i, (0.02, 0.04, 0.12 + 0.05 * (i == 2)), "gold",
+                 loc=(r * 0.95 - abs(i - 2) * 0.03, (i - 2) * 0.05, 0.2 + 0.02 * (i == 2)), rot=((i - 2) * -0.25, 0, 0), bevel=0.004)
+             for i in range(5)]
+    moon = lathe("mn", [(0.11, -0.006), (0.12, 0.0), (0.11, 0.006)], "gold", seg=24)
+    moon.rotation_euler = (0, math.pi / 2, 0)
+    moon.location = (r * 1.0, 0, 0.3)
+    shik = neck_guard(r, 0.05, 3, "accent", step=0.055)
+    G.append(join("emperor_head", [bowl, moon] + crown + shik))
+    mantle = []
+    for s in (1, -1):
+        pads = skirt_plates(5, 0.05, 0.03, 0.14, 0.07, "accent", tilt=0.5, name="pd")
+        for p in pads:
+            p.matrix_world = Matrix.Translation((0, s * 0.17, 0)) @ Matrix.Rotation(s * -0.5, 4, "X") @ p.matrix_world
+        mantle += pads
+        mantle.append(sphere("sb", 0.07, "body", loc=(0, s * 0.17, 0.0), scale=(1.2, 1.0, 0.7), seg=10, rings=6))
+    collar = lathe("cl", [(0.1, -0.03), (0.13, 0.02), (0.15, 0.08)], "gold", seg=18, sy=0.8)
+    G.append(join("emperor_chest", mantle + [collar]))
+    for g in G:
+        g.location = (0, 0, 0)
+    export("boss_gear.glb", G)
+    return G
 
 
 # ---------------------------------------------------------------- weapons
@@ -515,20 +860,30 @@ def layout_parts(parts):
         x += 0.22
 
 
+
+def clear():
+    """Removes every object, so the next model's names stay free (glTF nodes are named after them)."""
+    for o in list(bpy.data.objects):
+        if o.type == "MESH":
+            bpy.data.objects.remove(o, do_unlink=True)
+    for me in list(bpy.data.meshes):
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+
+
 reset()
-parts = ninja_parts()
-layout_parts(parts)
-preview(parts, "ninja_parts", dist=1.6, height=0.35)
-kat = katana()
-preview(kat, "katana", dist=1.5, height=0.3)
-for build, nm in ((torii, "torii"), (stone_lantern, "stone_lantern"), (pagoda, "pagoda"), (temple_hall, "temple_hall"),
-                  (bridge, "bridge")):
+for build, nm, kw in ((ninja_parts, "ninja_parts", "parts"), (bandit_parts, "bandit_parts", "parts"),
+                      (guard_parts, "guard_parts", "parts"), (monk_parts, "monk_parts", "parts"),
+                      (lotus_parts, "lotus_parts", "parts"), (boss_gear, "boss_gear", "parts"),
+                      (katana, "katana", "weapon"), (torii, "torii", "scene"), (stone_lantern, "stone_lantern", "scene"),
+                      (pagoda, "pagoda", "scene"), (temple_hall, "temple_hall", "scene"), (bridge, "bridge", "scene")):
+    clear()
     obs = build()
-    for o in bpy.data.objects:
-        if o.type == "MESH" and o not in obs:
-            o.hide_render = True
-    preview(obs, nm, dist=1.7, height=0.45)
-    for o in obs:
-        o.hide_render = True
-        o.location.x += 100.0
+    if kw == "parts":
+        layout_parts(obs)
+        preview(obs, nm, dist=1.6, height=0.35)
+    elif kw == "weapon":
+        preview(obs, nm, dist=1.5, height=0.3)
+    else:
+        preview(obs, nm, dist=1.7, height=0.45)
 print("done")

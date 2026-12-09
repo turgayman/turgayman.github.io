@@ -70,6 +70,11 @@ const UPPER := [SPINE, CHEST, NECK, HEAD, HEAD_TOP, L_SH, L_EL, L_WR, L_HA, R_SH
 # ---- body parts modelled in Blender (tools/blender/build_models.py), shared by every rig
 const PARTS_PATH := "res://assets/models/ninja_parts.glb"
 const KATANA_PATH := "res://assets/models/katana.glb"
+## The other fighters' outfits, by rig style: the same part names, tailored to each.
+const OUTFITS := {"bandit": "res://assets/models/bandit_parts.glb", "guard": "res://assets/models/guard_parts.glb",
+	"boss": "res://assets/models/monk_parts.glb", "lotus": "res://assets/models/lotus_parts.glb"}
+## Helmets, hats and mantles the bosses wear over the hood: <name>_head, <name>_chest.
+const GEAR_PATH := "res://assets/models/boss_gear.glb"
 const PART_OF := {"0-1": "abdomen", "1-2": "chest", "2-4": "neck", "2-6": "shoulder", "2-10": "shoulder",
 	"6-7": "upper_arm", "10-11": "upper_arm", "7-8": "forearm", "11-12": "forearm",
 	"0-14": "hip", "0-18": "hip", "14-15": "thigh", "18-19": "thigh", "15-16": "shin", "19-20": "shin",
@@ -94,12 +99,15 @@ static func model_meshes(path: String) -> Dictionary:
 
 
 var _parts_on := false
+var _pm := {}  # this rig's modelled parts, by name
 var _belt_mat: StandardMaterial3D
+var _mat_armor: StandardMaterial3D
 
 
 ## Gives each surface of a modelled mesh this rig's material of the same name.
 func _skin(mi: MeshInstance3D, extra: Dictionary = {}) -> void:
-	var by := {"body": _mat_body, "head": _mat_head, "accent": _mat_acc, "eye": _mat_eye, "metal": _mat_metal, "belt": _belt_mat}
+	var by := {"body": _mat_body, "head": _mat_head, "accent": _mat_acc, "eye": _mat_eye, "metal": _mat_metal, "belt": _belt_mat,
+		"armor": _mat_armor}
 	by.merge(extra)
 	for i in mi.mesh.get_surface_count():
 		var m := mi.mesh.surface_get_material(i)
@@ -284,11 +292,19 @@ func setup(opts: Dictionary) -> void:
 	_mat_metal.rim_enabled = true
 	_mat_metal.rim = 0.5
 	_belt_mat = _mat(accent, 0.7, 0.0)
-	_parts_on = style == "hero" and not bool(opts.get("sticks", false)) and not model_meshes(PARTS_PATH).is_empty()
+	# lacquered armour plates: the fighter's colour warmed by the accent
+	_mat_armor = _mat(body_color.lerp(accent, 0.45) * 1.25, 0.32, 0.15)
+	_mat_armor.rim_enabled = true
+	_mat_armor.rim = 0.5
+	var outfit := PARTS_PATH if style == "hero" else String(OUTFITS.get(style, ""))
+	_parts_on = outfit != "" and not bool(opts.get("sticks", false)) and not model_meshes(outfit).is_empty()
+	_pm = model_meshes(outfit) if _parts_on else {}
 	_p.resize(NJ)
 	_tmp.resize(NJ)
 	_snap.resize(NJ)
 	_build()
+	if opts.has("gear"):
+		_build_gear(String(opts["gear"]))
 	var wpn := String(opts.get("weapon", ""))
 	if wpn != "":
 		_build_weapon(wpn)
@@ -383,7 +399,7 @@ func _build() -> void:
 	var boss := style == "boss"
 	_pivot = Node3D.new()
 	add_child(_pivot)
-	var pm: Dictionary = model_meshes(PARTS_PATH) if _parts_on else {}
+	var pm: Dictionary = _pm
 	for l in LIMBS:
 		var a: int = l[0]
 		var b: int = l[1]
@@ -451,7 +467,7 @@ func _build() -> void:
 	if boss:
 		_sphere(_ends["hand_f"], 0.11 * s, _mat_metal)
 		_sphere(_ends["hand_b"], 0.11 * s, _mat_metal)
-	if style != "hero":
+	if style != "hero" and not pm.has("abdomen"):
 		# a sash
 		var belt := MeshInstance3D.new()
 		var tm := TorusMesh.new()
@@ -493,9 +509,9 @@ func _build_head(s: float) -> void:
 		hr = 0.16 * s
 	if style == "hero":
 		hr = 0.178 * s  # a big hooded head reads well at a distance
-	if _parts_on:
-		# the modelled hood: brow band, knot and a glowing eye slit
-		var pm: Dictionary = model_meshes(PARTS_PATH)
+	if _pm.has("head"):
+		# the modelled head: the hero's hood with its glowing eye slit, or a foe's face and hat
+		var pm: Dictionary = _pm
 		var hood := MeshInstance3D.new()
 		hood.mesh = pm["head"]
 		hood.scale = Vector3.ONE * s
@@ -507,9 +523,12 @@ func _build_head(s: float) -> void:
 			ey.mesh = pm["eyes"]
 			ey.scale = Vector3.ONE * s
 			ey.material_override = _mat_eye
-			_mat_eye.emission_energy_multiplier = 2.2
-			_mat_eye.emission = eye_color
+			if style == "hero":
+				_mat_eye.emission_energy_multiplier = 2.2
+				_mat_eye.emission = eye_color
 			_head.add_child(ey)
+		if style == "boss":
+			_beads(s)
 		return
 	_sphere(_head, hr, _mat_head, Vector3.ZERO, Vector3(0.95, 1.08, 0.95))
 	if style == "hero":
@@ -593,10 +612,28 @@ func _build_head(s: float) -> void:
 		hat.position = Vector3(0, hr * 0.75, 0)
 		_head.add_child(hat)
 	if style == "boss":
-		# prayer beads around the neck
-		for i in 14:
-			var a := float(i) / 14.0 * TAU
-			_sphere(_chest, 0.035 * s, _mat_acc, Vector3(cos(a) * 0.13 * s, -0.04 * s + sin(a) * 0.02 * s, sin(a) * 0.13 * s))
+		_beads(s)
+
+
+## Prayer beads around a monk's neck.
+func _beads(s: float) -> void:
+	for i in 14:
+		var a := float(i) / 14.0 * TAU
+		_sphere(_chest, 0.035 * s, _mat_acc, Vector3(cos(a) * 0.13 * s, -0.04 * s + sin(a) * 0.02 * s, sin(a) * 0.13 * s))
+
+
+## A boss's helmet or hat over the hood, and a mantle on the shoulders when the set has one.
+func _build_gear(nm: String) -> void:
+	var gm := model_meshes(GEAR_PATH)
+	for slot in [["_head", _head], ["_chest", _chest]]:
+		if not gm.has(nm + String(slot[0])):
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = gm[nm + String(slot[0])]
+		mi.scale = Vector3.ONE * size
+		_skin(mi)
+		_shadow(mi)
+		(slot[1] as Node3D).add_child(mi)
 
 func _build_scarf() -> void:
 	_scarf_on = true

@@ -65,6 +65,9 @@ func _ready() -> void:
 	sun.rotation_degrees = Vector3(-40, 30, 0)
 	sun.light_energy = 1.2
 	add_child(sun)
+	if mode == "roster":
+		_roster()
+		return
 	var rows := _clip_rows() if mode == "clips" or mode == "ninja" else _rows()
 	for ri in rows.size():
 		var row: Array = rows[ri]
@@ -97,5 +100,68 @@ func _ready() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = rows.size() * 2.6 + 0.4
 	cam.position = Vector3(6.9, -rows.size() * 1.3 + 2.4, 20)
+	add_child(cam)
+	cam.current = true
+
+
+## Every fighter's look side by side (enemy kinds, bosses and the hero), for checking outfits.
+const ROSTER := [
+	[["haydut", {"style": "bandit", "body": Color(0.16, 0.13, 0.11), "head": Color(0.2, 0.17, 0.15),
+		"accent": Color(0.62, 0.48, 0.24), "eye": Color(0.9, 0.3, 0.1)}],
+	["okçu", {"style": "bandit", "size": 0.96, "bulk": 0.9, "body": Color(0.14, 0.1, 0.12), "head": Color(0.24, 0.14, 0.16),
+		"accent": Color(0.45, 0.32, 0.2), "eye": Color(1.0, 0.75, 0.25), "weapon": "bow"}],
+	["muhafız", {"style": "guard", "size": 1.1, "bulk": 1.3, "body": Color(0.12, 0.13, 0.17),
+		"head": Color(0.18, 0.18, 0.22), "accent": Color(0.55, 0.12, 0.1), "eye": Color(1.0, 0.35, 0.1)}],
+	["mızrakçı", {"style": "guard", "size": 1.05, "bulk": 1.05, "body": Color(0.1, 0.12, 0.1),
+		"head": Color(0.16, 0.18, 0.15), "accent": Color(0.7, 0.14, 0.1), "eye": Color(1.0, 0.45, 0.15), "weapon": "spear"}],
+	["keşiş", {"style": "boss", "size": 1.1, "bulk": 1.25, "body": Color(0.5, 0.2, 0.05),
+		"head": Color(0.55, 0.38, 0.27), "accent": Color(0.25, 0.08, 0.04), "eye": Color(1.0, 0.5, 0.15)}],
+	["tao", {"style": "boss", "size": 1.45, "bulk": 1.65, "body": Color(0.42, 0.24, 0.14),
+		"head": Color(0.62, 0.42, 0.3), "accent": Color(0.85, 0.62, 0.18), "eye": Color(1.0, 0.4, 0.1)}]],
+	[["lotus", {"style": "lotus", "size": 1.14, "bulk": 0.85, "body": Color(0.2, 0.04, 0.06),
+		"head": Color(0.94, 0.91, 0.87), "accent": Color(0.95, 0.18, 0.14), "eye": Color(0.08, 0.02, 0.02),
+		"scarf": true, "weapon": "sword"}],
+	["gölge", {"style": "hero", "body": Color(0.03, 0.022, 0.04), "head": Color(0.03, 0.022, 0.04),
+		"accent": Color(0.42, 0.12, 0.7), "eye": Color(0.85, 0.45, 1.0), "weapon": "katana", "grip_hand": true, "scarf": true}],
+	["buz", {"style": "hero", "size": 1.3, "body": Color(0.12, 0.24, 0.4), "head": Color(0.88, 0.93, 0.98),
+		"accent": Color(0.3, 0.65, 1.0), "eye": Color(0.25, 0.7, 1.0), "scarf": true, "gear": "frost"}],
+	["fırtına", {"style": "hero", "size": 1.3, "body": Color(0.04, 0.1, 0.11), "head": Color(0.78, 0.62, 0.22),
+		"accent": Color(0.1, 0.8, 0.75), "eye": Color(0.45, 1.0, 0.95), "weapon": "spear", "scarf": true, "gear": "storm"}],
+	["imparator", {"style": "hero", "size": 1.36, "body": Color(0.02, 0.012, 0.03), "head": Color(0.02, 0.012, 0.03),
+		"accent": Color(0.6, 0.08, 0.85), "eye": Color(0.95, 0.35, 1.0), "weapon": "katana", "grip_hand": true,
+		"scarf": true, "gear": "emperor"}],
+	["kahraman", {"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": Color(0.03, 0.03, 0.038),
+		"eye": Color(0.95, 0.97, 1.0), "accent": Color(0.8, 0.06, 0.09), "weapon": "katana", "grip_hand": true,
+		"scarf": true, "belt": Color(0.1, 0.1, 0.1)}]],
+]
+
+
+func _roster() -> void:
+	for ri in ROSTER.size():
+		var row: Array = ROSTER[ri]
+		for ci in row.size():
+			var rig = RigScript.new()
+			rig.cast_shadows = false
+			add_child(rig)
+			var opts: Dictionary = row[ci][1]
+			rig.setup(opts)
+			rig.position = Vector3(ci * 2.3, -ri * 4.0, 0)
+			rig.face(1.0, true)
+			if String(opts["style"]) == "hero":
+				rig.drive("n_idle", 0.0, 0.0)
+			elif String(opts["style"]) == "boss":
+				rig.snap_pose(Poses.boss_idle(0.0))
+			else:
+				rig.snap_pose(Poses.brawl_idle(0.4))
+			rig._apply()
+			var lb := Label3D.new()
+			lb.text = String(row[ci][0])
+			lb.font_size = 40
+			lb.pixel_size = 0.006
+			lb.modulate = Color(0.1, 0.1, 0.15)
+			lb.position = rig.position + Vector3(0, -0.35, 0.6)
+			add_child(lb)
+	cam = Camera3D.new()
+	cam.position = Vector3(5.75, 1.0, 9.0)
 	add_child(cam)
 	cam.current = true

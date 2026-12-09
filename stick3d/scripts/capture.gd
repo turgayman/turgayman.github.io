@@ -64,6 +64,9 @@ func _ready() -> void:
 		if a == "--only=look2":
 			_look2_tour.call_deferred()
 			return
+		if a == "--only=roster":
+			_roster_tour.call_deferred()
+			return
 		if a == "--only=foes":
 			_foes_tour.call_deferred()
 			return
@@ -1416,4 +1419,28 @@ func _coop_tour(kind: String, arg: String) -> void:
 		print("coop tour %s: step %d  p0 (%.2f,%.2f) hp %d  p1 (%.2f,%.2f) hp %d  foes %d  wave %d  desyncs %d" % [kind, s._tick,
 			h0.pos.x, h0.pos.y, h0.hp, h1.pos.x, h1.pos.y, h1.hp, s.enemies.size(), s.wave, s._desyncs])
 	Net.stop()
+	get_tree().quit()
+
+
+## Close-ups of every fighter's outfit, a row at a time, side-on and from three quarters.
+func _roster_tour() -> void:
+	var g = load("res://scripts/posegallery.gd").new()
+	g.mode = "roster"
+	Game.main.set_screen_now(g)
+	await _wait(0.3)
+	g.cam.fov = 34.0
+	for ri in 2:
+		for half in 2:
+			g.cam.position = Vector3(2.3 + half * 6.9, -ri * 4.0 + 1.1, 7.4)
+			g.cam.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
+			for c in g.get_children():
+				if c is Node3D and c.has_method("snap_pose"):
+					c.rotation.y = 0.0
+			await _wait(0.1)
+			await _shot("roster_%d_%d_side" % [ri, half])
+			for c in g.get_children():
+				if c is Node3D and c.has_method("snap_pose"):
+					c.rotation.y = deg_to_rad(-40.0)
+			await _wait(0.1)
+			await _shot("roster_%d_%d_34" % [ri, half])
 	get_tree().quit()
