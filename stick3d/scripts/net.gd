@@ -13,7 +13,7 @@ signal joined  # the other phone is connected (host: a guest arrived; guest: we 
 signal left(reason: String)
 signal got(msg: Array)
 
-const VERSION := 1
+const VERSION := 2
 const GAME_PORT := 47812
 const BEACON_PORT := 47811
 const MAGIC := "SKF3D"
@@ -28,6 +28,7 @@ const PONG := 5
 const REMATCH := 6  # [REMATCH, wants]
 const BYE := 7
 const REJECT := 8  # host -> guest: [REJECT, reason]
+const COOP := 9  # host -> guest: [COOP, mode, stage, seed, delay, epoch, host_look]
 
 var role := ""  # "", "host", "search", "client"
 var peer  # ENetMultiplayerPeer (not in web builds)
@@ -168,6 +169,18 @@ func _on_peer_out(id: int) -> void:
 func remote_look_mine() -> Dictionary:
 	var mk: Dictionary = Meta.mask()
 	return {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color(), "name": room_name()}
+
+
+## The message that sends both phones into a co-op game (see main.start_coop for opts).
+func coop_msg(opts: Dictionary) -> Array:
+	return [COOP, String(opts.get("mode", "story")), int(opts.get("stage", 0)), int(opts.get("seed", 1)),
+		int(opts.get("delay", 3)), int(opts.get("epoch", 1)), remote_look_mine()]
+
+
+## The guest's side of coop_msg.
+func coop_opts(msg: Array, host: bool) -> Dictionary:
+	return {"mode": String(msg[1]), "stage": int(msg[2]), "seed": int(msg[3]), "delay": int(msg[4]),
+		"epoch": int(msg[5]), "host": host, "look": [msg[6], remote_look_mine()]}
 
 
 # ---------------------------------------------------------------- traffic

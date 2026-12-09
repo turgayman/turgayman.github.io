@@ -6,6 +6,11 @@ signal pause_pressed
 
 var player
 var boss
+var ally  # the other hero in Birlikte Hikâye
+var ally_name := "ORTAK"
+var ally_revive := -1.0  # 0..1 while the fallen partner comes back
+var wave := 0  # Hayatta Kalma: the wave we are on (0 = none)
+var best_wave := 0
 var _c: Control
 var _t := 0.0
 var _hp_flash := 0.0
@@ -187,6 +192,24 @@ func _draw_hud() -> void:
 				_c.draw_polyline(dpts, Color(0.7, 0.7, 0.7, 0.5 + _chi_flash * 0.5).lerp(Color(1, 0.3, 0.2), _chi_flash), 1.5, true)
 		if player.chi >= 9 and player.hp < player.max_hp:
 			_text(Vector2(x0, cy + 32.0 * ui_k), "Chi dolu: iyileşmek için CHİ'yi basılı tut", int(15 * ui_k), Color(1.0, 0.9, 0.65, 0.6 + 0.3 * sin(_t * 4.0)), Game.font_ui, false, 4)
+	# the partner: a smaller row of masks under ours
+	if ally != null and is_instance_valid(ally):
+		var ay := 44.0 * ui_k + 104.0 * ui_k
+		var ax := 36.0 * ui_k
+		var acol: Color = (ally.look.get("scarf", Color(0.8, 0.2, 0.2)) as Color).lightened(0.15)
+		_text(Vector2(ax - 18.0, ay + 6.0), ally_name, int(15 * ui_k), acol, Game.font_ui, false, 4)
+		var nx := ax + Game.font_ui.get_string_size(ally_name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * ui_k)).x + 4.0
+		for i in ally.max_hp:
+			_mask(Vector2(nx + i * 22.0 * ui_k, ay), i < ally.hp, 0.0, 0.55 * ui_k)
+		if not ally.alive and ally_revive >= 0.0:
+			var rc := Vector2(nx + ally.max_hp * 22.0 * ui_k + 18.0, ay)
+			_c.draw_arc(rc, 11.0, -PI * 0.5, -PI * 0.5 + TAU * ally_revive, 24, Color(1.0, 0.85, 0.5), 3.0, true)
+			_text(rc + Vector2(18, 6), "kalkıyor", int(14 * ui_k), Color(1.0, 0.85, 0.6, 0.8), Game.font_ui, false, 4)
+	# survival: the wave counter, top centre
+	if wave > 0:
+		_text(Vector2(vs.x * 0.5, 52.0), "DALGA %d" % wave, 34, Color(0.96, 0.9, 0.8), Game.font_title, true, 8)
+		if best_wave > 0:
+			_text(Vector2(vs.x * 0.5, 78.0), "en iyi: %d" % best_wave, 16, Color(0.85, 0.8, 0.7, 0.75), Game.font_ui, true, 4)
 	# boss bar
 	if _boss_alpha > 0.0 and boss != null and is_instance_valid(boss):
 		var a := _boss_alpha

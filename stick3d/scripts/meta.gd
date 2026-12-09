@@ -66,6 +66,9 @@ const ACHIEVEMENTS := [
 	{"id": "flawless", "name": "Kusursuz", "desc": "3 bölümü ölmeden bitir", "stat": "flawless", "n": 3, "gold": 150},
 	{"id": "dragon", "name": "Altın Ejder", "desc": "Toplam 5000 altın kazan", "stat": "gold_total", "n": 5000, "gold": 200},
 	{"id": "duelist", "name": "Düello Ustası", "desc": "10 düello kazan", "stat": "duel_wins", "n": 10, "gold": 200},
+	{"id": "survivor", "name": "Dayanıklı", "desc": "Hayatta Kalma'da 10 dalga dayan", "stat": "survival_best", "n": 10, "gold": 150},
+	{"id": "unbroken", "name": "Kırılmaz", "desc": "Hayatta Kalma'da 25 dalga dayan", "stat": "survival_best", "n": 25, "gold": 400},
+	{"id": "comrade", "name": "Yol Arkadaşı", "desc": "Wi-Fi'da yoldaşınla 3 bölüm bitir", "stat": "coop_clears", "n": 3, "gold": 200},
 	{"id": "legend", "name": "Efsane", "desc": "Destanın beş bölümünü de bitir", "stat": "chapters", "n": 5, "gold": 500},
 ]
 

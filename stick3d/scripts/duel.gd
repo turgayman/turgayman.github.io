@@ -759,13 +759,13 @@ func enemy_near(_p: Vector2, _r: float) -> bool:
 	return false
 
 
-func on_player_hurt(_info: Dictionary) -> void:
+func on_player_hurt(_info: Dictionary, _who = null) -> void:
 	pass
 
 
-func on_player_died() -> void:
+func on_player_died(_who = null) -> void:
 	pass
 
 
-func player_hazard() -> void:
+func player_hazard(_who = null) -> void:
 	pass

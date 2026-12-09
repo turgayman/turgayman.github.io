@@ -45,6 +45,20 @@ var auto_play := false  # capture mode: keeps the player from dying
 var cinema_test := false  # capture mode with the cinematic moments on
 var cinema
 
+# two heroes over Wi-Fi ("coop"), and the endless waves of Hayatta Kalma ("survival")
+var coop := false
+var survival := false
+var is_host := true
+var local_index := 0
+var net_seed := 1
+var net_delay := 3
+var epoch := 1
+var looks := [{}, {}]
+var players: Array = []  # in a fixed order on both phones: [host, guest]
+var ally
+var wave := 0
+var best_wave := 0
+
 var _hitstop := 0.0
 var _shake := 0.0
 var _cam_pos := Vector2.ZERO
@@ -72,14 +86,28 @@ var _coin_mat: StandardMaterial3D
 const COIN_DROP := {"bandit": 3, "guard": 5, "spear": 5, "archer": 4, "lantern": 2, "shade": 4, "monk": 6}
 
 
-func setup(stage_index: int) -> void:
+func setup(stage_index: int, opts: Dictionary = {}) -> void:
 	idx = stage_index
-	data = StageData.STAGES[idx]
+	survival = bool(opts.get("survival", false))
+	coop = bool(opts.get("coop", false))
+	is_host = bool(opts.get("host", true))
+	local_index = 0 if is_host else 1
+	net_seed = int(opts.get("seed", 1))
+	net_delay = int(opts.get("delay", 3))
+	epoch = int(opts.get("epoch", 1))
+	looks = opts.get("look", [{}, {}])
+	if survival:
+		data = StageData.survival_arena(idx)
+	else:
+		data = StageData.STAGES[idx]
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	_rng.randomize()
+	if coop:
+		_rng.seed = net_seed
+	else:
+		_rng.randomize()
 	_noise.frequency = 2.0
 	world = WorldScript.new()
 	for s in data["solids"]:
@@ -117,13 +145,31 @@ func _ready() -> void:
 	fx = FxScript.new()
 	add_child(fx)
 
-	player = PlayerScript.new()
-	player.stage = self
-	player.world = world
-	add_child(player)
 	var sp: Array = data["spawn"]
 	respawn = Vector2(sp[0], sp[1])
-	player.spawn_at(respawn)
+	if coop:
+		# two ninjas must be told apart at a glance: same scarf, the guest's turns blue
+		var lk: Array = []
+		for i in 2:
+			lk.append((looks[i] as Dictionary).duplicate() if not (looks[i] as Dictionary).is_empty() else _coop_look(i))
+		if (lk[0]["scarf"] as Color).is_equal_approx(lk[1]["scarf"] as Color):
+			lk[1]["scarf"] = Color(0.15, 0.45, 0.9)
+		looks = lk
+	for i in (2 if coop else 1):
+		var pl = PlayerScript.new()
+		pl.stage = self
+		pl.world = world
+		if coop:
+			pl.rng = RandomNumberGenerator.new()
+			pl.rng.seed = net_seed + i
+			pl.look = looks[i]
+		add_child(pl)
+		if coop:
+			pl.max_hp = COOP_HP  # the same body on both phones, whatever each bought
+		pl.spawn_at(respawn + Vector2(-1.2 * float(i), 0.0))
+		players.append(pl)
+	player = players[local_index if coop else 0]
+	ally = players[1 - local_index] if coop else null
 
 	for ed in data.get("enemies", []):
 		spawn_enemy(ed[0], Vector2(ed[1], ed[2]), false)
@@ -138,8 +184,18 @@ func _ready() -> void:
 	cinema.stage = self
 	add_child(cinema)
 	_add_film_overlay()
-	if auto_play and not cinema_test:
+	if (auto_play and not cinema_test) or coop:
 		cinema.enabled = false
+	if coop:
+		Net.got.connect(_on_net)
+		Net.left.connect(_on_net_left)
+		hud.ally = ally
+		hud.ally_name = "YOLDAŞ"
+	if survival:
+		arena_x0 = 0.5
+		arena_x1 = 29.5
+		best_wave = int(Meta.stat("survival_best"))
+		hud.best_wave = best_wave
 	_build_pause()
 
 	_cam_pos = Vector2(player.pos.x + 2.0, player.pos.y + _cam_height())
@@ -148,10 +204,16 @@ func _ready() -> void:
 	Sfx.music(String(data.get("music", "forest")))
 	Sfx.ambience("ambient_night")
 	hud.banner(String(data["num"]), String(data["name"]), String(data.get("subtitle", "")))
-	cinema.intro_cam(player)
+	if not survival:
+		cinema.intro_cam(player)
 
 
 func _exit_tree() -> void:
+	if coop:
+		if Net.got.is_connected(_on_net):
+			Net.got.disconnect(_on_net)
+		if Net.left.is_connected(_on_net_left):
+			Net.left.disconnect(_on_net_left)
 	Meta.save()
 	Engine.time_scale = 1.0
 	AudioServer.playback_speed_scale = 1.0
@@ -177,11 +239,29 @@ func spawn_enemy(kind: String, at: Vector2, fx_in: bool, opts: Dictionary = {}):
 # ---------------------------------------------------------------- main loop
 
 func _physics_process(dt: float) -> void:
-	if finished:
+	if _gone_t >= 0.0:
+		_gone_t += dt
+		if _gone_t > 2.5:
+			_gone_t = -1.0
+			Net.stop()
+			Game.main.show_lobby()
+		return
+	if finished and not coop:
 		return
 	_pause_cd = maxf(0.0, _pause_cd - dt)
 	if Input.is_action_just_pressed("pause") and not Game.is_changing() and _pause_cd <= 0.0:
 		toggle_pause()
+		if not coop:
+			return
+	if coop:
+		_net_loop(dt)
+		return
+	_sim_step(dt)
+
+
+## One step of the world. With two heroes it runs the same on both phones.
+func _sim_step(dt: float) -> void:
+	if finished:
 		return
 	if _hitstop > 0.0:
 		_hitstop -= dt
@@ -195,12 +275,17 @@ func _physics_process(dt: float) -> void:
 		if _hazard_t <= 0.0:
 			_hazard_respawn()
 	else:
-		player.tick(dt)
-		if auto_play and player.hp < 2:
-			player.hp = player.max_hp
-		if player.alive and player.pos.y < -14.0:
-			player_hazard()
+		for p in players:
+			p.tick(dt)
+			if auto_play and p.hp < 2:
+				p.hp = p.max_hp
+			if p.alive and p.pos.y < -14.0:
+				player_hazard(p)
 	_tick_saws(dt)
+	if survival:
+		_tick_survival(dt)
+	if coop:
+		_tick_coop_revive(dt)
 	for e in enemies:
 		e.tick(dt)
 	_enemy_attack_fx()
@@ -224,7 +309,13 @@ func _physics_process(dt: float) -> void:
 		_dead_t += dt
 		if _dead_t > 1.5:
 			_dead_t = -1.0
-			Game.change(_respawn_after_death, 0.5, 0.6)
+			if survival:
+				_survival_over()
+			elif coop:
+				# no fade: both phones must come back on the same step
+				_respawn_after_death()
+			else:
+				Game.change(_respawn_after_death, 0.5, 0.6)
 
 
 func _process(dt: float) -> void:
@@ -328,6 +419,14 @@ func hitstop(t: float) -> void:
 # ---------------------------------------------------------------- combat
 
 func _resolve_combat() -> void:
+	var me = player
+	for p in players:
+		player = p
+		_combat_for()
+	player = me
+
+
+func _combat_for() -> void:
 	# the player's strikes
 	if player.alive and player.attacking():
 		var hb: Rect2 = player.hitbox()
@@ -362,7 +461,7 @@ func _resolve_combat() -> void:
 				if ehb.size.x > 0.0 and not e.atk_hits.has(player) and ehb.intersects(pr):
 					e.atk_hits.append(player)
 					if player.dodging():
-						_perfect_dodge()
+						_perfect_dodge(player)
 						continue
 					var kb: Vector2 = e.atk.get("kb", Vector2(6, 5))
 					var dir := signf(player.pos.x - e.pos.x)
@@ -471,7 +570,8 @@ func spawn_palm_wave(f) -> void:
 	inner.scale = Vector3(0.35, 0.9, 0.3)
 	node.add_child(inner)
 	var dir: float = f.facing
-	_new_proj("palm", Vector2(f.pos.x + dir * 0.7, f.pos.y + 0.95), Vector2(dir * 16.0, 0.0), 0.6, 1.1, 1.5, 2, 0, node, 0.17)
+	var pp := _new_proj("palm", Vector2(f.pos.x + dir * 0.7, f.pos.y + 0.95), Vector2(dir * 16.0, 0.0), 0.6, 1.1, 1.5, 2, 0, node, 0.17)
+	pp["owner"] = f
 	Sfx.play("palm", -2.0)
 
 
@@ -496,7 +596,7 @@ func drop_debris(e, look: String = "rock", n: int = 3) -> void:
 	for i in n:
 		var x: float = _rng.randf_range(arena_x0 + 1.5, arena_x1 - 1.5) if arena_x0 > -INF else e.pos.x + _rng.randf_range(-8, 8)
 		if i == 0:
-			x = clampf(player.pos.x + _rng.randf_range(-1.0, 1.0), arena_x0 + 1.0, arena_x1 - 1.0)
+			x = clampf(target_for(e).pos.x + _rng.randf_range(-1.0, 1.0), arena_x0 + 1.0, arena_x1 - 1.0)
 		var node := Node3D.new()
 		add_child(node)
 		var rock := MeshInstance3D.new()
@@ -557,10 +657,11 @@ func _tick_projectiles(dt: float) -> void:
 		var node: Node3D = pr["node"]
 		if pr["delay"] > 0.0:
 			pr["delay"] -= dt
-			if pr["delay"] <= 0.0 and pr["kind"] == "palm" and player.alive:
+			var po = pr.get("owner", player)
+			if pr["delay"] <= 0.0 and pr["kind"] == "palm" and po.alive:
 				# launch from where the palm actually is now
-				var dir: float = player.facing
-				pr["p"] = Vector2(player.pos.x + dir * 0.7, player.pos.y + 0.95)
+				var dir: float = po.facing
+				pr["p"] = Vector2(po.pos.x + dir * 0.7, po.pos.y + 0.95)
 				pr["v"] = Vector2(dir * 16.0, 0.0)
 				fx.ring(Vector3(pr["p"].x, pr["p"].y, 0.3), Color(0.6, 0.85, 1.0), 2.0)
 				cinema.punch(0.55)
@@ -656,25 +757,16 @@ func _tick_projectiles(dt: float) -> void:
 				if not world.solids_in(ahead).is_empty() or gb < p.y - 0.6:
 					done = true
 				node.scale = Vector3.ONE * (1.0 - clampf((pr["t"] - pr["life"] + 0.3) / 0.3, 0.0, 1.0))
-				if player.alive and _hazard_t <= 0.0 and box.intersects(player.hurtbox()):
+				for hp_ in _heroes_in(pr, box):
 					var d := signf(pr["v"].x)
-					if player.dodging():
-						if not pr.has("dodged"):
-							pr["dodged"] = true
-							_perfect_dodge()
-					else:
-						player.take_hit(1, Vector2(d * 6.0, 7.0), {"dir": d})
+					hp_.take_hit(1, Vector2(d * 6.0, 7.0), {"dir": d})
 			"zone":
 				var k: float = clampf(pr["t"] / 0.07, 0.0, 1.0) * (1.0 - clampf((pr["t"] - pr["life"] + 0.15) / 0.15, 0.0, 1.0))
 				node.scale = Vector3(1.0, maxf(0.01, k), 1.0)
-				if not pr.has("struck") and player.alive and _hazard_t <= 0.0 and box.intersects(player.hurtbox()):
-					if player.dodging():
-						if not pr.has("dodged"):
-							pr["dodged"] = true
-							_perfect_dodge()
-					else:
-						pr["struck"] = true
-						player.take_hit(int(pr["dmg"]), Vector2(signf(player.pos.x - p.x + 0.01) * 4.0, 9.0), {})
+				for hz_ in _heroes_in(pr, box):
+					if not pr["hit"].has(hz_):
+						pr["hit"].append(hz_)
+						hz_.take_hit(int(pr["dmg"]), Vector2(signf(hz_.pos.x - p.x + 0.01) * 4.0, 9.0), {})
 			"rock":
 				var gy: float = pr["ground"]
 				var ice: bool = pr.get("look", "") == "ice"
@@ -686,14 +778,9 @@ func _tick_projectiles(dt: float) -> void:
 					fx.sparks(Vector3(p.x, gy + 0.3, 0), Color(0.9, 0.8, 0.6) if not ice else Color(0.7, 0.9, 1.0), 6 if not ice else 14)
 					Sfx.play("wood", -6.0, 1.3 if not ice else 2.0, 0.15)
 					shake(0.15)
-				if player.alive and _hazard_t <= 0.0 and box.intersects(player.hurtbox()):
-					if player.dodging():
-						if not pr.has("dodged"):
-							pr["dodged"] = true
-							_perfect_dodge()
-					else:
-						player.take_hit(1, Vector2(signf(player.pos.x - p.x + 0.01) * 5.0, 6.0), {})
-						done = true
+				for hr_ in _heroes_in(pr, box):
+					hr_.take_hit(1, Vector2(signf(hr_.pos.x - p.x + 0.01) * 5.0, 6.0), {})
+					done = true
 		if done:
 			node.queue_free()
 			if pr.has("disc"):
@@ -719,18 +806,42 @@ func _proj_box(pr: Dictionary) -> Rect2:
 
 ## An enemy missile reaching the hero: a hit, or a perfect dodge through it.
 func _enemy_proj_hits(pr: Dictionary, box: Rect2) -> bool:
-	if not player.alive or _hazard_t > 0.0 or not box.intersects(player.hurtbox()):
-		return false
-	if player.dodging():
-		if not pr.has("dodged"):
-			pr["dodged"] = true
-			_perfect_dodge()
-		return false
-	var d := signf(pr["v"].x)
-	if d == 0.0:
-		d = signf(player.pos.x - pr["p"].x + 0.01)
-	player.take_hit(int(pr["dmg"]), Vector2(d * 5.0, 4.5), {"dir": d})
-	return true
+	for h in _heroes_in(pr, box):
+		var d := signf(pr["v"].x)
+		if d == 0.0:
+			d = signf(h.pos.x - pr["p"].x + 0.01)
+		h.take_hit(int(pr["dmg"]), Vector2(d * 5.0, 4.5), {"dir": d})
+		return true
+	return false
+
+
+## The heroes an enemy missile's box reaches; a hero dodging through it makes a perfect dodge.
+func _heroes_in(pr: Dictionary, box: Rect2) -> Array:
+	var out: Array = []
+	for h in players:
+		if not h.alive or (h == player and _hazard_t > 0.0) or not box.intersects(h.hurtbox()):
+			continue
+		if h.dodging():
+			if not pr.has("dodged"):
+				pr["dodged"] = true
+				_perfect_dodge(h)
+			continue
+		out.append(h)
+	return out
+
+
+## The hero an enemy goes after: the nearest one still standing (the same on both phones).
+func target_for(e):
+	if players.size() == 1:
+		return players[0]
+	var best = players[0]
+	var bd := INF
+	for h in players:
+		var d: float = absf(h.pos.x - e.pos.x) + absf(h.pos.y - e.pos.y) * 0.5 + (0.0 if h.alive else 1000.0)
+		if d < bd:
+			bd = d
+			best = h
+	return best
 
 
 func spawn_arrow(e, aim: float) -> void:
@@ -911,7 +1022,7 @@ func petal_storm(e) -> void:
 	var x0: float = arena_x0 + 1.2 if arena_x0 > -INF else e.pos.x - 9.0
 	var x1: float = arena_x1 - 1.2 if arena_x1 < INF else e.pos.x + 9.0
 	var xs: Array = []
-	xs.append(clampf(player.pos.x, x0, x1))
+	xs.append(clampf(target_for(e).pos.x, x0, x1))
 	for i in n - 1:
 		xs.append(_rng.randf_range(x0, x1))
 	for i in xs.size():
@@ -982,15 +1093,16 @@ func _tick_coins(dt: float) -> void:
 	if coins.is_empty():
 		return
 	var keep: Array = []
-	var pc: Vector2 = player.center()
-	var rng_m := Meta.magnet_range()
+	var rng_m := Meta.magnet_range() if not coop else 2.2
 	for c in coins:
 		c["t"] += dt
 		var p: Vector2 = c["p"]
 		var v: Vector2 = c["v"]
 		var mi: MeshInstance3D = c["node"]
+		var who = _nearest_hero(p)
+		var pc: Vector2 = who.center()
 		var d := pc - p
-		if player.alive and c["t"] > 0.35 and (c["pull"] or d.length() < rng_m):
+		if who.alive and c["t"] > 0.35 and (c["pull"] or d.length() < rng_m):
 			# drawn to the hero, faster and faster
 			c["pull"] = true
 			v = v.lerp(d.normalized() * (10.0 + c["t"] * 8.0), 1.0 - exp(-dt * 9.0))
@@ -1007,7 +1119,7 @@ func _tick_coins(dt: float) -> void:
 		c["v"] = v
 		mi.position = Vector3(p.x, p.y + (0.06 * sin(c["t"] * 4.0) if not c["pull"] else 0.0), 0.15)
 		mi.rotation.y += dt * float(c["spin"])
-		if player.alive and p.distance_to(pc) < 0.55:
+		if who.alive and p.distance_to(pc) < 0.55:
 			gold_run += int(c["value"])
 			Meta.add_gold(int(c["value"]))
 			hud.gold_ping(gold_run)
@@ -1021,6 +1133,17 @@ func _tick_coins(dt: float) -> void:
 		mi.visible = c["t"] < 11.0 or int(c["t"] * 10.0) % 2 == 0
 		keep.append(c)
 	coins = keep
+
+
+func _nearest_hero(p: Vector2):
+	var best = players[0]
+	var bd := INF
+	for h in players:
+		var d: float = h.center().distance_to(p) + (0.0 if h.alive else 1000.0)
+		if d < bd:
+			bd = d
+			best = h
+	return best
 
 
 func _clear_projectiles(team: int = -1) -> void:
@@ -1048,7 +1171,14 @@ func _tick_arenas(dt: float) -> void:
 		var d: Dictionary = ar["def"]
 		match ar["state"]:
 			"wait":
-				if player.alive and player.pos.x > float(d["at"]) and player.pos.x < float(d["x1"]) - 0.5 and player.pos.y < float(d["y"]) + 5.0:
+				var who = null
+				for h in players:
+					if h.alive and h.pos.x > float(d["at"]) and h.pos.x < float(d["x1"]) - 0.5 and h.pos.y < float(d["y"]) + 5.0:
+						who = h
+						break
+				if who != null:
+					ar["who"] = who
+					_gather(float(d["x0"]) + 1.0, float(d["x1"]) - 1.0, who)
 					ar["state"] = "active"
 					ar["wave"] = 0
 					ar["t"] = 0.6
@@ -1089,9 +1219,10 @@ func _spawn_wave(ar: Dictionary, kinds: Array) -> void:
 	var list: Array = []
 	for i in kinds.size():
 		var side := 1.0 if i % 2 == 0 else -1.0
-		var x: float = player.pos.x + side * (4.5 + float(i / 2) * 2.0)
+		var cx: float = ar.get("who", players[0]).pos.x
+		var x: float = cx + side * (4.5 + float(i / 2) * 2.0)
 		if x > x1 or x < x0:
-			x = player.pos.x - side * (4.5 + float(i / 2) * 2.0)
+			x = cx - side * (4.5 + float(i / 2) * 2.0)
 		x = clampf(x, x0, x1)
 		var y: float = d["y"]
 		var k := String(kinds[i])
@@ -1125,7 +1256,12 @@ func _tick_boss(dt: float) -> void:
 		return
 	match boss_state:
 		"wait":
-			if player.alive and player.pos.x > float(bd["at"]):
+			var who = null
+			for h in players:
+				if h.alive and h.pos.x > float(bd["at"]):
+					who = h
+			if who != null:
+				_gather(float(bd["x0"]) + 1.0, float(bd["x1"]) - 1.0, who)
 				boss_state = "intro"
 				_boss_timer = 0.0
 				arena_x0 = bd["x0"]
@@ -1254,35 +1390,71 @@ func enemy_near(p: Vector2, r: float) -> bool:
 	return false
 
 
-func _perfect_dodge() -> void:
-	Meta.track("dodges")
-	if cinema.dodge_cam(player):
-		player.chi = mini(player.CHI_MAX, player.chi + 2)
-		var c: Vector2 = player.center()
+func _perfect_dodge(who = null) -> void:
+	if who == null:
+		who = player
+	if who == player:
+		Meta.track("dodges")
+	if coop or cinema.dodge_cam(who):
+		who.chi = mini(who.CHI_MAX, who.chi + 2)
+		var c: Vector2 = who.center()
 		fx.ring(Vector3(c.x, c.y, 0.3), Color(0.55, 0.8, 1.0), 2.6)
 		fx.burst(Vector3(c.x, c.y, 0.3), Color(0.6, 0.85, 1.0), 14, 3.0)
 
 
-func on_player_hurt(info: Dictionary) -> void:
-	hud.hurt()
-	shake(0.5)
+func on_player_hurt(info: Dictionary, who = null) -> void:
+	if who == null:
+		who = player
+	if who == player:
+		hud.hurt()
+		shake(0.5)
 	hitstop(0.12)
 	Sfx.play("hurt", -2.0, 1.0, 0.08)
 	Sfx.play("hit_heavy", -4.0, 0.9)
-	var c: Vector2 = player.center()
-	fx.hit(Vector3(c.x, c.y, 0.3), float(info.get("dir", -player.facing)), true, Color(1.0, 0.4, 0.35))
+	var c: Vector2 = who.center()
+	fx.hit(Vector3(c.x, c.y, 0.3), float(info.get("dir", -who.facing)), true, Color(1.0, 0.4, 0.35))
 
 
-func on_player_died() -> void:
+func on_player_died(who = null) -> void:
+	if who == null:
+		who = player
+	var c: Vector2 = who.center()
+	fx.ink_death(Vector3(c.x, c.y, 0), 1.2, Color(0.85, 0.08, 0.08))
+	if coop:
+		_revive_t[players.find(who)] = 0.0
+		var any := false
+		for h in players:
+			any = any or h.alive
+		if any:
+			hud.message("Yoldaşın düştü! Dayan, birazdan geri gelecek" if who != player else "Düştün! Yoldaşın dayanırsa geri döneceksin", 2.4)
+			return
 	deaths += 1
 	_dead_t = 0.0
 	Sfx.music("", 1.0)
 	cinema.death_cam(player)
-	var c: Vector2 = player.center()
-	fx.ink_death(Vector3(c.x, c.y, 0), 1.2, Color(0.85, 0.08, 0.08))
 
 
-func player_hazard() -> void:
+func player_hazard(who = null) -> void:
+	if who == null:
+		who = player
+	if coop or who != player:
+		# no fade with two heroes: straight back to the last safe ground
+		if not who.alive:
+			return
+		who.hp -= 1
+		var c2: Vector2 = who.center()
+		fx.ink_death(Vector3(c2.x, c2.y, 0), 0.8, Color(0.85, 0.08, 0.08))
+		Sfx.play("hurt", -2.0)
+		if who.hp <= 0:
+			who.hp = 0
+			who.die({})
+			return
+		who.end_attack()
+		who.pos = who.last_safe
+		who.vel = Vector2.ZERO
+		who.invuln = 1.0
+		who.set_state("move")
+		return
 	if _hazard_t > 0.0 or not player.alive:
 		return
 	if auto_play:
@@ -1388,15 +1560,18 @@ func _tick_saws(dt: float) -> void:
 		sw["p"] = p
 		(sw["root"] as Node3D).position = Vector3(p.x, p.y, 0.05)
 		(sw["wheel"] as Node3D).rotation.z -= dt * (9.0 + v.length() * 20.0)
-		if dt <= 0.0 or not player.alive or _hazard_t > 0.0:
+		if dt <= 0.0:
 			continue
-		var hb: Rect2 = player.hurtbox()
-		var q := Vector2(clampf(p.x, hb.position.x, hb.end.x), clampf(p.y, hb.position.y, hb.end.y))
-		if q.distance_to(p) < float(sw["r"]) * 0.85:
-			if player.take_hit(1, Vector2(signf(player.pos.x - p.x + 0.01) * 7.0, 8.0), {}):
-				fx.sparks(Vector3(q.x, q.y, 0), Color(1.0, 0.5, 0.3), 14)
-				Sfx.play("clash", -3.0, 0.8, 0.1)
-				shake(0.35)
+		for h in players:
+			if not h.alive or (h == player and _hazard_t > 0.0):
+				continue
+			var hb: Rect2 = h.hurtbox()
+			var q := Vector2(clampf(p.x, hb.position.x, hb.end.x), clampf(p.y, hb.position.y, hb.end.y))
+			if q.distance_to(p) < float(sw["r"]) * 0.85:
+				if h.take_hit(1, Vector2(signf(h.pos.x - p.x + 0.01) * 7.0, 8.0), {}):
+					fx.sparks(Vector3(q.x, q.y, 0), Color(1.0, 0.5, 0.3), 14)
+					Sfx.play("clash", -3.0, 0.8, 0.1)
+					shake(0.35)
 
 
 func _hazard_respawn() -> void:
@@ -1411,12 +1586,15 @@ func _hazard_respawn() -> void:
 
 
 func _respawn_after_death() -> void:
+	_revive_t.clear()
+	hud.ally_revive = -1.0
 	cinema.stop()
 	_reset_arenas()
 	_reset_boss()
 	_clear_projectiles()
 	fx.clear_all()
-	player.spawn_at(respawn)
+	for i in players.size():
+		players[i].spawn_at(respawn + Vector2(-1.2 * float(i), 0.0))
 	_cam_pos = Vector2(player.pos.x + 2.0, player.pos.y + _cam_height())
 	_cam_y_anchor = player.pos.y
 	_hitstop = 0.0
@@ -1426,6 +1604,14 @@ func _respawn_after_death() -> void:
 # ---------------------------------------------------------------- shrines & exit
 
 func _tick_shrines() -> void:
+	var me = player
+	for h in players:
+		player = h
+		_shrine_for()
+	player = me
+
+
+func _shrine_for() -> void:
 	if not player.alive or not player.on_floor or _shrine_cd > 0.0:
 		return
 	for i in scenery.shrine_nodes.size():
@@ -1438,7 +1624,8 @@ func _tick_shrines() -> void:
 					scenery.light_shrine(i)
 					hud.message("Fener yandı: burada yeniden doğacaksın")
 					Sfx.play("gong", -6.0, 1.3)
-				player.hp = player.max_hp
+				for h in players:
+					h.hp = h.max_hp
 				respawn = Vector2(float(s["x"]), float(s["y"]))
 				hud.flash_hp()
 				Sfx.play("heal", -4.0, 1.2)
@@ -1451,9 +1638,13 @@ func _tick_exit() -> void:
 	var ex: Array = data.get("exit", [])
 	if ex.is_empty():
 		return
-	if player.alive and player.pos.x > float(ex[0]) - 0.6:
+	var out := false
+	for h in players:
+		out = out or (h.alive and h.pos.x > float(ex[0]) - 0.6)
+	if out:
 		finished = true
-		player.controls = false
+		for h in players:
+			h.controls = false
 		Game.stage_cleared(idx, time, deaths)
 		Sfx.play("gong", 0.0, 1.0)
 		_show_clear()
@@ -1464,6 +1655,8 @@ func _show_clear() -> void:
 	var got := 1 | (2 if deaths == 0 else 0) | (4 if time <= par else 0)
 	var fresh: int = Meta.record_clear(idx, deaths, time, par)
 	Meta.track("clears")
+	if coop:
+		Meta.track("coop_clears")
 	if deaths == 0:
 		Meta.track("flawless")
 	var cleared := 0
@@ -1499,7 +1692,12 @@ func _show_clear() -> void:
 	m.anchor_bottom = 0.8
 	m.font_size = 30
 	m.line_h = 50.0
-	m.set_items(["SONRAKİ BÖLÜM" if has_next else "DESTAN HARİTASI", "TEKRAR OYNA", "DOJO"])
+	if coop:
+		m.set_items(["SONRAKİ BÖLÜM" if has_next else "TEKRAR OYNA", "LOBİYE DÖN"] if is_host else ["LOBİYE DÖN"])
+		if not is_host:
+			hud.message("Ev sahibi seçiyor...", 6.0)
+	else:
+		m.set_items(["SONRAKİ BÖLÜM" if has_next else "DESTAN HARİTASI", "TEKRAR OYNA", "DOJO"])
 	m.visible = false
 	_clear_layer.add_child(m)
 	get_tree().create_timer(2.2, true, false, true).timeout.connect(func() -> void: m.visible = true)
@@ -1507,6 +1705,12 @@ func _show_clear() -> void:
 
 
 func _on_clear_choice(i: int, has_next: bool) -> void:
+	if coop:
+		if is_host and i == 0:
+			_coop_next(idx + 1 if has_next else idx)
+		else:
+			_leave_room()
+		return
 	match i:
 		0:
 			if has_next:
@@ -1555,7 +1759,12 @@ func _build_pause() -> void:
 	_pause_menu.set_anchors_preset(Control.PRESET_CENTER)
 	_pause_menu.anchor_top = 0.45
 	_pause_menu.anchor_bottom = 0.45
-	_pause_menu.set_items(["DEVAM", "FENERDEN BAŞLA", "DESTAN HARİTASI", "ANA MENÜ"])
+	if coop:
+		_pause_menu.set_items(["DEVAM", "ODADAN ÇIK"])
+	elif survival:
+		_pause_menu.set_items(["DEVAM", "BAŞTAN BAŞLA", "DESTAN HARİTASI", "ANA MENÜ"])
+	else:
+		_pause_menu.set_items(["DEVAM", "FENERDEN BAŞLA", "DESTAN HARİTASI", "ANA MENÜ"])
 	_pause_layer.add_child(_pause_menu)
 	_pause_menu.chosen.connect(_on_pause_choice)
 	_pause_menu.back.connect(func() -> void:
@@ -1564,7 +1773,14 @@ func _build_pause() -> void:
 
 
 func toggle_pause() -> void:
-	if finished:
+	if finished and not coop:
+		return
+	if coop:
+		# the other phone keeps playing: the menu opens over the running game
+		var shown := not _pause_layer.visible
+		_pause_layer.visible = shown
+		_pause_menu.sel = 0
+		Sfx.play("ui_select", -8.0, 0.8 if shown else 1.0)
 		return
 	var p := not get_tree().paused
 	get_tree().paused = p
@@ -1580,6 +1796,15 @@ func toggle_pause() -> void:
 
 
 func _on_pause_choice(i: int) -> void:
+	if coop:
+		if i == 0:
+			toggle_pause()
+		else:
+			_leave_room()
+		return
+	if survival and i == 1:
+		Game.main.start_survival(idx)
+		return
 	match i:
 		0:
 			toggle_pause()
@@ -1593,3 +1818,431 @@ func _on_pause_choice(i: int) -> void:
 			Game.main.show_title()
 
 
+
+
+# ---------------------------------------------------------------- two heroes
+
+const COOP_HP := 6
+const REVIVE_T := 8.0
+const SEND_WINDOW := 16
+const CHECK_EVERY := 30
+
+var _revive_t := {}
+var _gone_t := -1.0
+var _tick := 0
+var _sent_upto := -1
+var _local := {}
+var _remote := {}
+var _checks := {}
+var _waiting := 0.0
+var _desyncs := 0
+var _next_sent := false
+
+
+func _coop_look(i: int) -> Dictionary:
+	if i == local_index:
+		var mk: Dictionary = Meta.mask()
+		return {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color()}
+	if i == 0:
+		return {"head": Color(0.03, 0.03, 0.038), "eye": Color(0.95, 0.97, 1.0), "scarf": Color(0.8, 0.06, 0.09)}
+	return {"head": Color(0.03, 0.03, 0.038), "eye": Color(1.0, 0.85, 0.3), "scarf": Color(0.15, 0.45, 0.9)}
+
+
+## The gates of an arena are about to close: the partner left behind is pulled in beside `who`,
+## so nobody gets locked out of the fight.
+func _gather(x0: float, x1: float, who) -> void:
+	for h in players:
+		if h == who or not h.alive:
+			continue
+		if h.pos.x >= x0 and h.pos.x <= x1:
+			continue
+		var c: Vector2 = h.center()
+		fx.ink_death(Vector3(c.x, c.y, 0), 0.5, Color(0.5, 0.6, 0.9))
+		h.end_attack()
+		h.pos = Vector2(clampf(who.pos.x - who.facing * 1.0, x0, x1), who.pos.y + 0.4)
+		h.vel = Vector2.ZERO
+		h.last_safe = h.pos
+		h.invuln = maxf(h.invuln, 0.8)
+		h.set_state("move")
+		fx.ring(Vector3(h.pos.x, h.pos.y + 0.8, 0.2), Color(0.55, 0.7, 1.0), 2.0)
+		if h == player:
+			hud.message("Yoldaşının yanına çekildin", 1.4)
+
+
+func _tick_coop_revive(dt: float) -> void:
+	for i in players.size():
+		var h = players[i]
+		if h.alive or not _revive_t.has(i):
+			continue
+		var other = players[1 - i]
+		if not other.alive:
+			continue  # both down: the stage starts over from the lantern
+		_revive_t[i] = float(_revive_t[i]) + dt
+		if not survival and float(_revive_t[i]) >= REVIVE_T:
+			_revive(i)
+	var ri := 1 - local_index
+	if not survival and _revive_t.has(ri) and not players[ri].alive:
+		hud.ally_revive = clampf(float(_revive_t[ri]) / REVIVE_T, 0.0, 1.0)
+	else:
+		hud.ally_revive = -1.0
+
+
+## Brings a fallen hero back next to the one still standing.
+func _revive(i: int) -> void:
+	var h = players[i]
+	var other = players[1 - i]
+	_revive_t.erase(i)
+	var at: Vector2 = other.last_safe if not other.on_floor else other.pos
+	h.spawn_at(at + Vector2(0.0, 0.3))
+	h.hp = int(ceil(h.max_hp * 0.5))
+	h.invuln = 2.0
+	fx.ring(Vector3(at.x, at.y + 0.8, 0.2), Color(1.0, 0.85, 0.5), 3.0)
+	fx.burst(Vector3(at.x, at.y + 0.8, 0.2), Color(1.0, 0.9, 0.6), 18, 3.0)
+	Sfx.play("chi", -2.0, 0.9)
+	hud.message("Ayağa kalktın!" if h == player else "Yoldaşın geri döndü!", 1.6)
+
+
+var coop_bot := false  # capture: the computer plays this phone's hero
+
+
+func _my_bits() -> int:
+	if _pause_layer.visible or finished:
+		return 0
+	if coop_bot:
+		return _bot_bits()
+	return PlayerScript.sample_bits()
+
+
+## A plain sparring partner for tests: walk at the nearest foe (or right), slash, hop now and then.
+func _bot_bits() -> int:
+	var me = player
+	var b := 0
+	var foe = null
+	var bd := INF
+	for e in enemies:
+		if e.alive and absf(e.pos.x - me.pos.x) < bd:
+			bd = absf(e.pos.x - me.pos.x)
+			foe = e
+	var dx: float = (foe.pos.x - me.pos.x) if foe != null else 6.0
+	if absf(dx) > 1.3:
+		b |= 2 if dx > 0.0 else 1
+	elif _sent_upto % 10 < 3:
+		b |= 32
+	if _sent_upto % 97 < 4:
+		b |= 16
+	return b
+
+
+## Lockstep like the duel: each phone sends its controls a few steps ahead and the world only
+## moves when both sides' controls for a step are in.
+func _net_loop(dt: float) -> void:
+	Net.poll()
+	var steps := 0
+	while steps < 4:
+		while _sent_upto < _tick + net_delay:
+			_sent_upto += 1
+			_local[_sent_upto] = _my_bits()
+		if not _remote.has(_tick):
+			break
+		var mine: int = _local[_tick]
+		var theirs: int = _remote[_tick]
+		players[0].net_in = mine if is_host else theirs
+		players[1].net_in = theirs if is_host else mine
+		_sim_step(dt)
+		if is_host and _tick % CHECK_EVERY == 0:
+			Net.send([Net.CHECK, epoch, _tick, _state_sig()], false)
+		elif not is_host:
+			_check(_tick)
+		_local.erase(_tick - SEND_WINDOW - net_delay - 8)
+		_remote.erase(_tick - 2)
+		_tick += 1
+		steps += 1
+		if not _remote.has(_tick + net_delay):
+			break
+	_send_inputs()
+	_waiting = _waiting + dt if steps == 0 else 0.0
+	if _waiting > 10.0:
+		_on_net_left("timeout")
+
+
+func _send_inputs() -> void:
+	var from := maxi(0, _sent_upto - SEND_WINDOW + 1)
+	var bits := PackedByteArray()
+	while from < _sent_upto and not _local.has(from):
+		from += 1
+	for t in range(from, _sent_upto + 1):
+		bits.append(int(_local[t]))
+	Net.send([Net.INPUT, epoch, _sent_upto, bits], false)
+
+
+func _on_net(msg: Array) -> void:
+	match int(msg[0]):
+		Net.INPUT:
+			if int(msg[1]) != epoch:
+				return
+			var last := int(msg[2])
+			var bits: PackedByteArray = msg[3]
+			var n := bits.size()
+			for k in n:
+				var t := last - n + 1 + k
+				if t >= _tick and not _remote.has(t):
+					_remote[t] = int(bits[k])
+		Net.CHECK:
+			if int(msg[1]) == epoch and not is_host:
+				_checks[int(msg[2])] = msg[3]
+		Net.COOP:
+			# the host picked what we play next
+			if not is_host:
+				Game.main.start_coop(Net.coop_opts(msg, false))
+		Net.BYE:
+			_on_net_left("bye")
+
+
+func _on_net_left(_reason: String) -> void:
+	if _gone_t >= 0.0:
+		return
+	hud.message("BAĞLANTI KOPTU: yoldaşın ayrıldı", 2.4)
+	_gone_t = 0.0
+	finished = true
+
+
+func _state_sig() -> Array:
+	var out: Array = []
+	for p in players:
+		out.append_array([p.pos.x, p.pos.y, p.vel.x, p.vel.y, p.hp, p.chi, p.facing, p.alive])
+	out.append_array([wave, enemies.size()])
+	for e in enemies:
+		out.append_array([e.pos.x, e.pos.y, e.hp])
+	return out
+
+
+func _check(t: int) -> void:
+	if not _checks.has(t):
+		return
+	var want: Array = _checks[t]
+	_checks.erase(t)
+	var have := _state_sig()
+	var off := have.size() != want.size()
+	if not off:
+		for k in have.size():
+			if typeof(have[k]) == TYPE_FLOAT:
+				if absf(float(have[k]) - float(want[k])) > 0.001:
+					off = true
+			elif have[k] != want[k]:
+				off = true
+	if not off:
+		return
+	_desyncs += 1
+	print("coop: snapped to the host's state at step %d (%d)" % [t, _desyncs])
+	for i in 2:
+		var p = players[i]
+		var b := i * 8
+		p.pos = Vector2(float(want[b]), float(want[b + 1]))
+		p.vel = Vector2(float(want[b + 2]), float(want[b + 3]))
+		p.hp = int(want[b + 4])
+		p.chi = int(want[b + 5])
+		p.facing = float(want[b + 6])
+		p.alive = bool(want[b + 7])
+	if int(want[17]) == enemies.size():
+		for j in enemies.size():
+			var e = enemies[j]
+			var o := 18 + j * 3
+			e.pos = Vector2(float(want[o]), float(want[o + 1]))
+			e.hp = int(want[o + 2])
+
+
+# ---------------------------------------------------------------- Hayatta Kalma
+
+const SURV_POOL := [[1, "bandit"], [2, "lantern"], [3, "spear"], [4, "archer"], [5, "guard"], [6, "shade"], [8, "monk"]]
+const SURV_BOSSES := ["tao", "lotus", "frost", "storm", "emperor"]
+const WAVE_GAP := 2.6
+
+var _wave_t := 1.5
+var _wave_clear := true
+var _wave_live: Array = []
+var _surv_boss
+var _surv_over := false
+
+
+func _tick_survival(dt: float) -> void:
+	if _surv_over:
+		return
+	if _surv_boss != null and is_instance_valid(_surv_boss) and _surv_boss.ai == "idle" and _surv_boss.on_floor:
+		var b = _surv_boss
+		_surv_boss = null
+		shake(0.8)
+		fx.dust(Vector3(b.pos.x, b.pos.y, 0), 26, 2.6)
+		fx.ring(Vector3(b.pos.x, b.pos.y + 0.3, 0), Color(1.0, 0.7, 0.4), 6.0)
+		Sfx.play("slam", 0.0, 0.7)
+		Sfx.play("roar", -2.0, 1.0)
+		Sfx.music("boss", 1.0)
+		b.start_intro()
+	var alive := 0
+	for e in _wave_live:
+		if is_instance_valid(e) and e.alive:
+			alive += 1
+	if alive > 0:
+		return
+	if not _wave_clear:
+		_wave_clear = true
+		_wave_t = WAVE_GAP
+		_wave_won()
+	_wave_t -= dt
+	if _wave_t <= 0.0:
+		_start_wave()
+
+
+## A wave is down: everyone standing gets a mask back, a fallen partner stands up.
+func _wave_won() -> void:
+	if wave <= 0:
+		return
+	for i in players.size():
+		var h = players[i]
+		if h.alive:
+			h.hp = mini(h.max_hp, h.hp + 1)
+		elif coop:
+			_revive(i)
+	hud.flash_hp()
+	Sfx.play("gong", -6.0, 1.3)
+	hud.message("DALGA %d TEMİZ" % wave, 1.6)
+	if wave % 5 == 0:
+		Sfx.music(String(data.get("music", "forest")), 2.0)
+
+
+func _start_wave() -> void:
+	wave += 1
+	hud.wave = wave
+	_wave_clear = false
+	_wave_live = []
+	boss_state = "wait"
+	Sfx.play("gong", -2.0, 0.9)
+	shake(0.2)
+	if wave % 5 == 0:
+		var k: String = SURV_BOSSES[(wave / 5 - 1) % SURV_BOSSES.size()]
+		var bx := 24.0 if player.pos.x < 15.0 else 6.0
+		var b = spawn_enemy(k, Vector2(bx, 9.0), false, {"hp": 30 + wave * 3})
+		b.facing = -1.0 if bx > 15.0 else 1.0
+		b.vel = Vector2(0, -4.0)
+		boss = b
+		hud.boss = b
+		_surv_boss = b
+		_wave_live.append(b)
+		hud.message("Bir usta geliyor!", 1.6)
+		# a couple of helpers from the later waves on
+		if wave < 10:
+			return
+	var pool: Array = []
+	for pk in SURV_POOL:
+		if wave >= int(pk[0]):
+			pool.append(String(pk[1]))
+	var n := mini(2 + wave / 2, 7) if wave % 5 != 0 else 2
+	for i in n:
+		var k2: String = pool[_rng.randi() % pool.size()]
+		var side := i % 2
+		var x := 2.5 + float(i / 2) * 1.5 if side == 0 else 27.5 - float(i / 2) * 1.5
+		var y := 0.0
+		if k2 == "lantern":
+			y = 3.6
+		elif k2 == "archer" and i % 3 == 2:
+			# archers like the high ledges
+			x = 6.5 if side == 0 else 23.5
+			y = 2.6
+		var e = spawn_enemy(k2, Vector2(x, y), true)
+		e.aggro = true
+		_wave_live.append(e)
+
+
+func _survival_over() -> void:
+	if _surv_over:
+		return
+	_surv_over = true
+	finished = true
+	var reached := maxi(0, wave - 1)
+	var gold := reached * 8
+	if gold > 0:
+		Meta.add_gold(gold)
+	var record := reached > best_wave
+	Meta.set_stat_max("survival_best", reached)
+	Meta.track("survival_runs")
+	Meta.save()
+	_clear_layer = CanvasLayer.new()
+	_clear_layer.layer = 20
+	add_child(_clear_layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.0, 0.0, 0.01, 0.0)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clear_layer.add_child(bg)
+	create_tween().tween_property(bg, "color:a", 0.74, 1.0)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.anchor_top = 0.3
+	box.anchor_bottom = 0.3
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_clear_layer.add_child(box)
+	var lines := [["DÜŞTÜN", 64, Color(0.85, 0.12, 0.1), Game.font_title],
+		["%d dalga dayandın" % reached, 36, Color(0.96, 0.93, 0.86), Game.font_title],
+		[("YENİ REKOR!" if record else "en iyi: %d" % maxi(best_wave, reached)), 26, Color(1.0, 0.85, 0.45) if record else Color(0.8, 0.8, 0.8), Game.font_ui],
+		["+%d altın" % (gold + gold_run), 26, Color(1.0, 0.8, 0.3), Game.font_ui]]
+	for ln in lines:
+		var l := Label.new()
+		l.text = String(ln[0])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", ln[3])
+		l.add_theme_font_size_override("font_size", int(ln[1]))
+		l.add_theme_color_override("font_color", ln[2])
+		l.add_theme_constant_override("outline_size", 8)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		box.add_child(l)
+	var m = MenuScript.new()
+	m.set_anchors_preset(Control.PRESET_CENTER)
+	m.anchor_top = 0.74
+	m.anchor_bottom = 0.74
+	m.font_size = 30
+	m.line_h = 50.0
+	if coop:
+		m.set_items(["TEKRAR", "LOBİYE DÖN"] if is_host else ["LOBİYE DÖN"])
+	else:
+		m.set_items(["TEKRAR", "DESTAN HARİTASI", "ANA MENÜ"])
+	m.visible = false
+	_clear_layer.add_child(m)
+	get_tree().create_timer(1.6, true, false, true).timeout.connect(func() -> void: m.visible = true)
+	m.chosen.connect(_on_over_choice)
+	if coop and not is_host:
+		hud.message("Ev sahibi seçiyor...", 6.0)
+
+
+func _on_over_choice(i: int) -> void:
+	if coop:
+		if is_host and i == 0:
+			_coop_next(idx)
+		else:
+			_leave_room()
+		return
+	match i:
+		0:
+			Game.main.start_survival(idx)
+		1:
+			Game.main.show_map()
+		2:
+			Game.main.show_title()
+
+
+## Host: start the next game for both phones (the same mode, stage `i`).
+func _coop_next(i: int) -> void:
+	if _next_sent:
+		return
+	_next_sent = true
+	var opts := {"mode": "survival" if survival else "story", "stage": i, "seed": randi() % 1000000 + 1,
+		"delay": net_delay, "epoch": epoch + 1}
+	Net.send(Net.coop_msg(opts))
+	opts["host"] = true
+	opts["look"] = looks
+	Game.main.start_coop(opts)
+
+
+func _leave_room() -> void:
+	Net.send([Net.BYE])
+	Net.stop()
+	Game.main.show_lobby()

@@ -1,11 +1,15 @@
 extends Node
-## Duel lobby: fight the computer, open a room on this Wi-Fi, or find (or type in) a room
-## another phone opened. Once both phones are linked the host sends START and both go in.
+## Two-player lobby: fight the computer, open a room on this Wi-Fi, or find (or type in) a room
+## another phone opened. Once both phones are linked the host picks the game: a duel (START),
+## or side by side through a chapter or the endless waves (COOP). The guest follows.
 
 const MenuScript = preload("res://scripts/ui_menu.gd")
+const StageData = preload("res://scripts/stage_data.gd")
 
 var _menu
-var _state := "menu"  # menu, hosting, searching, typing, joining
+var _state := "menu"  # menu, hosting, searching, typing, joining, pick, chapter
+var _coop_mode := "story"
+var _chapters: Array = []  # stage indices offered in the chapter list
 var _t := 0.0
 var _status := ""
 var _ip_edit: LineEdit
@@ -80,6 +84,21 @@ func _on_pick(i: int) -> void:
 					_back()
 		"hosting", "joining":
 			_cancel()
+		"pick":
+			match i:
+				0:
+					_start_duel()
+				1, 2:
+					_coop_mode = "story" if i == 1 else "survival"
+					_show_chapters()
+				_:
+					Net.send([Net.BYE])
+					_cancel()
+		"chapter":
+			if i < _chapters.size():
+				_start_coop(int(_chapters[i]))
+			else:
+				_show_pick()
 		"searching":
 			if i < _room_ips.size():
 				_join(String(_room_ips[i]))
@@ -99,6 +118,11 @@ func _on_pick(i: int) -> void:
 
 
 func _back() -> void:
+	if _state == "chapter":
+		_show_pick()
+		return
+	if _state == "pick":
+		Net.send([Net.BYE])
 	if _state != "menu":
 		_cancel()
 		return
@@ -161,7 +185,7 @@ func _on_joined() -> void:
 	if Net.role == "host":
 		_status = "Rakip bağlandı"
 	else:
-		_status = "Bağlandı, oda sahibi bekleniyor…"
+		_status = "Bağlandı, oda sahibi oyunu seçiyor…"
 
 
 func _on_left(reason: String) -> void:
@@ -179,22 +203,57 @@ func _on_msg(msg: Array) -> void:
 				_status = "Rakibin oyun sürümü farklı"
 				return
 			Net.remote_look = msg[2]
-			var sd := randi()
-			var ar := randi() % 2
-			var dl := 3
-			Net.send([Net.START, 1, sd, dl, ar, Net.remote_look_mine()])
-			Game.main.start_duel({"mode": "net", "host": true, "seed": sd, "delay": dl, "arena": ar,
-				"epoch": 1, "look": [Net.remote_look_mine(), Net.remote_look]})
+			_show_pick()
 		Net.START:
 			if Net.role != "client":
 				return
 			var hl: Dictionary = msg[5]
 			Game.main.start_duel({"mode": "net", "host": false, "seed": int(msg[2]), "delay": int(msg[3]),
 				"arena": int(msg[4]), "epoch": int(msg[1]), "look": [hl, Net.remote_look_mine()]})
+		Net.COOP:
+			if Net.role != "client":
+				return
+			Game.main.start_coop(Net.coop_opts(msg, false))
 		Net.REJECT:
 			Net.stop()
 			_show_menu()
 			_status = "Oyun sürümleri farklı: ikisini de güncelleyin"
+
+
+## Host: the guest is in, choose what to play.
+func _show_pick() -> void:
+	_state = "pick"
+	_status = "%s bağlandı" % String(Net.remote_look.get("name", "Rakip"))
+	_menu.set_items(["DÜELLO", "BİRLİKTE HİKÂYE", "BİRLİKTE HAYATTA KALMA", "ODAYI KAPAT"], 0)
+
+
+func _show_chapters() -> void:
+	_state = "chapter"
+	_chapters = []
+	var l: Array = []
+	for i in StageData.STAGES.size():
+		if Game.stage_unlocked(i):
+			_chapters.append(i)
+			l.append("%s  %s" % [String(StageData.STAGES[i]["num"]), String(StageData.STAGES[i]["name"])])
+	l.append("GERİ")
+	_menu.set_items(l, maxi(0, _chapters.size() - 1))
+
+
+func _start_duel() -> void:
+	var sd := randi()
+	var ar := randi() % 2
+	var dl := 3
+	Net.send([Net.START, 1, sd, dl, ar, Net.remote_look_mine()])
+	Game.main.start_duel({"mode": "net", "host": true, "seed": sd, "delay": dl, "arena": ar,
+		"epoch": 1, "look": [Net.remote_look_mine(), Net.remote_look]})
+
+
+func _start_coop(stage: int) -> void:
+	var opts := {"mode": _coop_mode, "stage": stage, "seed": randi() % 1000000 + 1, "delay": 3, "epoch": 1}
+	Net.send(Net.coop_msg(opts))
+	opts["host"] = true
+	opts["look"] = [Net.remote_look_mine(), Net.remote_look]
+	Game.main.start_coop(opts)
 
 
 func _process(dt: float) -> void:
@@ -211,11 +270,15 @@ func _draw_ui() -> void:
 	var vs := _root.size
 	var ft: Font = Game.font_title
 	var fu: Font = Game.font_ui
-	_center(ft, "DÜELLO", Vector2(vs.x * 0.5, vs.y * 0.12), 64, Color(0.95, 0.9, 0.8))
+	_center(ft, "DÜELLO · BİRLİKTE", Vector2(vs.x * 0.5, vs.y * 0.12), 64, Color(0.95, 0.9, 0.8))
 	var sub := ""
 	match _state:
 		"menu":
 			sub = "Aynı Wi-Fi'daki iki telefon: biri oda kurar, diğeri katılır. İnternet gerekmez."
+		"pick":
+			sub = "Ne oynayalım? Düello, yan yana bir bölüm ya da bitmeyen dalgalar."
+		"chapter":
+			sub = "Hangi bölüm? (Senin açtığın bölümler)" if _coop_mode == "story" else "Hangi diyarda dövüşelim?"
 		"hosting":
 			var ips: Array = Net.local_ips()
 			sub = "Oda açık. Rakip bekleniyor" + ".".repeat(int(_t * 2.0) % 4)

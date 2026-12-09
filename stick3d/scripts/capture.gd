@@ -70,6 +70,15 @@ func _ready() -> void:
 		if a == "--only=ninjamoves":
 			_dojo_moves_tour.call_deferred()
 			return
+		if a.begins_with("--only=survival"):
+			_survival_tour.call_deferred(int(a.substr(15)))
+			return
+		if a.begins_with("--only=coophost"):
+			_coop_tour.call_deferred("host", a.substr(15))
+			return
+		if a.begins_with("--only=coopjoin="):
+			_coop_tour.call_deferred("join", a.substr(16))
+			return
 		if a == "--only=meta":
 			_meta_tour.call_deferred()
 			return
@@ -580,6 +589,14 @@ func _lobby_shot() -> void:
 	l._host()
 	await _wait(0.5)
 	await _shot("lobby_host")
+	Net.remote_look = {"name": "Misafir"}
+	l._show_pick()
+	await _wait(0.3)
+	await _shot("lobby_pick")
+	l._coop_mode = "story"
+	l._show_chapters()
+	await _wait(0.3)
+	await _shot("lobby_chapters")
 	get_tree().quit()
 
 
@@ -1284,4 +1301,83 @@ func _look2_tour() -> void:
 		_tp(float(spec[1]), float(spec[2]))
 		await _wait(1.2)
 		await _shot("look2_" + String(spec[3]))
+	get_tree().quit()
+
+
+## Hayatta Kalma alone: a few waves cleared by force, a boss wave, then the fall.
+func _survival_tour(idx: int) -> void:
+	st = StageScript.new()
+	st.setup(idx, {"survival": true})
+	st.auto_play = true
+	Game.main.set_screen_now(st)
+	await _wait(1.8)
+	await _shot("sv_banner")
+	for w in 7:
+		if w == 3:
+			st.wave = 4  # straight on to the first master
+		await _wait(2.6)
+		await _shot("sv_w%d" % st.wave)
+		await _wait(1.6 if st.wave % 5 != 0 else 4.0)
+		await _shot("sv_w%d_b" % st.wave)
+		print("survival tour: wave %d, %d foes, hp %d" % [st.wave, st._wave_live.size(), st.player.hp])
+		for e in st._wave_live:
+			if is_instance_valid(e) and e.alive:
+				e.take_hit(999, Vector2(3, 4), {"dir": 1.0})
+	await _wait(1.0)
+	st.auto_play = false
+	st.player.invuln = 0.0
+	st.player.hp = 1
+	st.player_hazard(st.player)
+	await _wait(4.0)
+	await _shot("sv_dead")
+	await _wait(3.0)
+	await _shot("sv_over")
+	print("survival tour: over at wave %d, best %d" % [st.wave, Meta.stat("survival_best")])
+	get_tree().quit()
+
+
+## Two copies of the game linked over the loopback: host picks co-op ("story" or "survival"),
+## both heroes are steered by the computer; checks that the two worlds stay in step.
+func _coop_tour(kind: String, arg: String) -> void:
+	var mode := "story"
+	if kind == "host":
+		if arg.begins_with("survival"):
+			mode = "survival"
+		Net.host()
+	else:
+		Net.join(arg)
+	var t := 0.0
+	var opts := {}
+	var on_msg := func(msg: Array) -> void:
+		if int(msg[0]) == Net.HELLO and Net.role == "host":
+			Net.remote_look = msg[2]
+			var o := {"mode": mode, "stage": 1, "seed": 4242, "delay": 3, "epoch": 1}
+			Net.send(Net.coop_msg(o))
+			o["host"] = true
+			o["look"] = [Net.remote_look_mine(), msg[2]]
+			opts.merge(o)
+		elif int(msg[0]) == Net.COOP and Net.role == "client":
+			opts.merge(Net.coop_opts(msg, false))
+	Net.got.connect(on_msg)
+	while opts.is_empty() and t < 20.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	Net.got.disconnect(on_msg)
+	if opts.is_empty():
+		print("coop tour: no link")
+		get_tree().quit()
+		return
+	var s = StageScript.new()
+	s.setup(int(opts["stage"]), {"coop": true, "survival": String(opts["mode"]) == "survival", "host": bool(opts["host"]),
+		"seed": int(opts["seed"]), "delay": int(opts["delay"]), "epoch": 1, "look": opts["look"]})
+	s.coop_bot = true
+	Game.main.set_screen_now(s)
+	for i in 8:
+		await _wait(3.0)
+		await _shot("coop_%s_%02d" % [kind, i])
+		var h0 = s.players[0]
+		var h1 = s.players[1]
+		print("coop tour %s: step %d  p0 (%.2f,%.2f) hp %d  p1 (%.2f,%.2f) hp %d  foes %d  wave %d  desyncs %d" % [kind, s._tick,
+			h0.pos.x, h0.pos.y, h0.hp, h1.pos.x, h1.pos.y, h1.hp, s.enemies.size(), s.wave, s._desyncs])
+	Net.stop()
 	get_tree().quit()

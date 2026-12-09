@@ -41,8 +41,8 @@ Tek telefonda iki kişi oynama iptal edildi: her oyuncu kendi telefonundan oynar
 |---|---|
 | 2.1 ✅ | Ağ altyapısı: aynı Wi-Fi'daki telefonlar birbirini otomatik bulur (ya da IP yazılır), oda kurma / katılma ekranı, kilit adım (lockstep) eşitleme |
 | 2.2 ✅ | **Düello**: 1'e 1 dövüş, 3 raunt, 2 arena (Bambu Açıklığı, Akçaağaç Avlusu), bilgisayara karşı antrenman, tekrar dövüş |
-| 2.3 ⏳ | **Birlikte Hikâye**: ikinci oyuncu kırmızı atkılı kahramanın yanında beyaz atkılı ikiziyle katılır |
-| 2.4 ⏳ | **Hayatta Kalma**: dalga dalga gelen düşmanlara karşı 1-2 oyuncu, rekor tablosu |
+| 2.3 ✅ | **Birlikte Hikâye**: oda sahibi açtığı bölümlerden birini seçer, iki ninja yan yana ilerler; düşen yoldaş 8 saniye sonra kalkar, kapılar kapanırken geride kalan yoldaş arenaya çekilir |
+| 2.4 ✅ | **Hayatta Kalma**: tek başına (Destan haritasından) ya da Wi-Fi'da iki kişi; dalgalar büyür, her 5. dalgada bir usta (boss) gelir, en iyi dalga rekoru ve altın ödülü |
 
 ## FAZ 3 — Online
 

@@ -364,3 +364,33 @@ const CHAPTERS := [
 	{"num": "IV", "name": "Yağmurlu Fener Limanı", "stage": 3, "col": Color(0.5, 0.8, 0.75), "boss": "Fırtına Ejderi"},
 	{"num": "V", "name": "Gölge İmparatorun Sarayı", "stage": 4, "col": Color(0.75, 0.35, 0.9), "boss": "Gölge İmparator"},
 ]
+
+
+## Hayatta Kalma: a walled yard in the look of stage `theme_idx`, two low ledges and a high one.
+## Waves come from both sides until the heroes fall.
+static func survival_arena(theme_idx: int) -> Dictionary:
+	var src: Dictionary = STAGES[clampi(theme_idx, 0, STAGES.size() - 1)]
+	return {
+		"name": "HAYATTA KALMA",
+		"num": String(src["num"]) + " · " + String(src["name"]),
+		"subtitle": "Dalgalar bitmez. Ne kadar dayanabilirsin?",
+		"spawn": [13.5, 0.0],
+		"par": 9999.0,
+		"cam_min_x": -2.0,
+		"cam_max_x": 32.0,
+		"cam_min_y": -1.0,
+		"music": String(src.get("music", "forest")),
+		"theme": src["theme"],
+		"solids": [
+			[-14.0, -10.0, 0.0, 26.0],
+			[0.0, -10.0, 30.0, 0.0],
+			[30.0, -10.0, 44.0, 26.0],
+		],
+		"oneways": [[5.0, 8.5, 2.6], [21.5, 25.0, 2.6], [13.0, 17.0, 4.8]],
+		"hazards": [],
+		"saws": [],
+		"shrines": [],
+		"enemies": [],
+		"arenas": [],
+		"exit": [],
+	}

@@ -133,6 +133,12 @@ class LanternVisual extends Node3D:
 	func glow(v: float) -> void:
 		_glow = v
 
+	func recoil(_deg: float) -> void:
+		_flash = maxf(_flash, 0.1)
+
+	func squash(_v: float) -> void:
+		pass
+
 	func set_pose(_p: Dictionary, _r: float = 18.0) -> void:
 		pass
 
@@ -269,7 +275,7 @@ func tick(dt: float) -> void:
 	cd = maxf(0.0, cd - dt)
 	invuln = maxf(0.0, invuln - dt)
 	_hits_recent = maxf(0.0, _hits_recent - dt * 2.0)
-	var pl = stage.player
+	var pl = stage.target_for(self)
 	if not alive:
 		dead_t += dt
 		if not flies:

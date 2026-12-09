@@ -83,6 +83,25 @@ func start_stage(i: int) -> void:
 		set_screen_now(s))
 
 
+## Hayatta Kalma alone: endless waves in the look of stage `i`.
+func start_survival(i: int) -> void:
+	Game.change(func() -> void:
+		var s = StageScript.new()
+		s.setup(i, {"survival": true})
+		set_screen_now(s))
+
+
+## Two phones on one Wi-Fi play a stage ("story") or the waves ("survival") side by side.
+## opts: mode, stage, host, seed, delay, epoch, look [host, guest]
+func start_coop(opts: Dictionary) -> void:
+	Game.change(func() -> void:
+		var s = StageScript.new()
+		s.setup(int(opts.get("stage", 0)), {"coop": true, "survival": String(opts.get("mode", "story")) == "survival",
+			"host": bool(opts.get("host", true)), "seed": int(opts.get("seed", 1)), "delay": int(opts.get("delay", 3)),
+			"epoch": int(opts.get("epoch", 1)), "look": opts.get("look", [{}, {}])})
+		set_screen_now(s))
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android back button: pause in a stage, back to the title from the map and Dojo, quit from the title

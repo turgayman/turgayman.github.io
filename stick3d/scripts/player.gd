@@ -143,7 +143,7 @@ func spawn_at(p: Vector2) -> void:
 	vel = Vector2.ZERO
 	alive = true
 	hp = max_hp
-	chi = Meta.start_chi()
+	chi = Meta.start_chi() if rng == null else 3
 	invuln = 0.6
 	stun = 0.0
 	end_attack()
@@ -491,7 +491,8 @@ func _begin_attack(nm: String) -> void:
 
 func _try_palm() -> void:
 	if chi < CHI_PALM:
-		stage.hud.flash_chi()
+		if stage.player == self:
+			stage.hud.flash_chi()
 		return
 	chi -= CHI_PALM
 	if rng == null:
@@ -505,7 +506,8 @@ func _try_palm() -> void:
 
 func _throw_stars() -> void:
 	if chi < 1:
-		stage.hud.flash_chi()
+		if stage.player == self:
+			stage.hud.flash_chi()
 		return
 	chi -= 1
 	Meta.track("stars_thrown", 3)
@@ -569,7 +571,8 @@ func _tick_heal(dt: float, held: bool) -> void:
 		Sfx.play("heal", -1.0)
 		stage.fx.ring(Vector3(pos.x, pos.y + 0.9, 0), Color(1.0, 0.9, 0.6), 2.2)
 		stage.fx.burst(Vector3(pos.x, pos.y + 0.9, 0), Color(1.0, 0.85, 0.5), 24, 4.0)
-		stage.hud.flash_hp()
+		if stage.player == self:
+			stage.hud.flash_hp()
 		rig.flash(Color(1.0, 0.85, 0.5), 0.25)
 
 
@@ -614,7 +617,7 @@ func _check_hazard() -> void:
 			stage.fx.sparks(Vector3(pos.x, pos.y, 0), Color(1.0, 0.85, 0.6), 8)
 			Sfx.play("clash", -6.0, 1.3, 0.1)
 			return
-		stage.player_hazard()
+		stage.player_hazard(self)
 
 
 func pogo_bounce() -> void:
@@ -661,7 +664,7 @@ func take_hit(dmg: int, kb: Vector2, info: Dictionary) -> bool:
 	rig.flash(Color(1, 0.3, 0.25), 0.12)
 	rig.recoil(18.0)
 	rig.squash(-0.1)
-	stage.on_player_hurt(info)
+	stage.on_player_hurt(info, self)
 	if hp <= 0:
 		hp = 0
 		die(info)
@@ -671,7 +674,7 @@ func take_hit(dmg: int, kb: Vector2, info: Dictionary) -> bool:
 func die(_info: Dictionary) -> void:
 	alive = false
 	set_state("dead")
-	stage.on_player_died()
+	stage.on_player_died(self)
 
 
 # ---------------------------------------------------------------- animation

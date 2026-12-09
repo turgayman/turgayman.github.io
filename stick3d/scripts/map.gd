@@ -30,11 +30,11 @@ func _ready() -> void:
 	_menu = MenuScript.new()
 	_menu.anchor_left = 0.84
 	_menu.anchor_right = 0.84
-	_menu.anchor_top = 0.8
-	_menu.anchor_bottom = 0.8
+	_menu.anchor_top = 0.76
+	_menu.anchor_bottom = 0.76
 	_menu.font_size = 28
 	_menu.line_h = 48.0
-	_menu.set_items(["SAVAŞ", "DOJO", "GERİ"])
+	_menu.set_items(["SAVAŞ", "HAYATTA KALMA", "DOJO", "GERİ"])
 	_menu.chosen.connect(_on_menu)
 	_menu.back.connect(func() -> void: Game.main.show_title())
 	layer.add_child(_menu)
@@ -93,8 +93,10 @@ func _on_menu(i: int) -> void:
 		0:
 			_fight()
 		1:
-			Game.main.show_dojo()
+			_survive()
 		2:
+			Game.main.show_dojo()
+		3:
 			Game.main.show_title()
 
 
@@ -110,6 +112,20 @@ func _fight() -> void:
 	Sfx.play("gong", -4.0, 1.1)
 	Sfx.play("swing_heavy", -4.0, 0.8)
 	get_tree().create_timer(0.45).timeout.connect(func() -> void: Game.main.start_stage(_stage_of(sel)))
+
+
+## Endless waves in the setting of the chosen chapter (any chapter already reached).
+func _survive() -> void:
+	if _go_t >= 0.0:
+		return
+	if not _open(sel):
+		Sfx.play("clash", -10.0, 0.7)
+		_sel_anim = 1.0
+		return
+	_go_t = 0.0
+	_menu.enabled = false
+	Sfx.play("gong", -4.0, 0.9)
+	get_tree().create_timer(0.45).timeout.connect(func() -> void: Game.main.start_survival(_stage_of(sel)))
 
 
 func _process(dt: float) -> void:
