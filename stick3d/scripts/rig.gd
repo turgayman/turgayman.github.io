@@ -74,6 +74,7 @@ static var _db_ok := false
 
 var size := 1.0
 var bulk := 1.0  # limb thickness multiplier
+var grip_hand := false  # the weapon hand aims along wrist->hand instead of the forearm
 var facing := 1.0
 var body_color := Color(0.05, 0.05, 0.07)
 var head_color := Color(0.92, 0.9, 0.84)
@@ -210,6 +211,7 @@ func setup(opts: Dictionary) -> void:
 	_load_db()
 	size = float(opts.get("size", 1.0))
 	bulk = float(opts.get("bulk", 1.0))
+	grip_hand = bool(opts.get("grip_hand", false))
 	body_color = opts.get("body", body_color)
 	head_color = opts.get("head", head_color)
 	accent = opts.get("accent", accent)
@@ -219,9 +221,19 @@ func setup(opts: Dictionary) -> void:
 	_mat_body.rim_enabled = true
 	_mat_body.rim = 1.0
 	_mat_body.rim_tint = 0.55
+	if style == "hero":
+		# a flat ink silhouette with only a thin cold edge
+		_mat_body.roughness = 1.0
+		_mat_body.metallic_specular = 0.08
+		_mat_body.rim = 0.35
+		_mat_body.rim_tint = 0.2
 	_mat_head = _mat(head_color, 0.45, 0.0)
 	_mat_head.rim_enabled = true
 	_mat_head.rim = 0.4
+	if style == "hero" and head_color.get_luminance() < 0.2:
+		_mat_head.roughness = 1.0
+		_mat_head.metallic_specular = 0.08
+		_mat_head.rim = 0.35
 	_mat_acc = _mat(accent, 0.6, 0.0)
 	_mat_acc.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_eye = _mat(eye_color, 0.3, 0.0)
@@ -296,6 +308,10 @@ func _build() -> void:
 		var rest := _rest(a, b) * s
 		var r0: float = float(l[2]) * thick
 		var r1: float = float(l[3]) * thick
+		if style == "hero" and not (b == SPINE or b == CHEST or b == HEAD):
+			# lean, quick limbs
+			r0 *= 0.8
+			r1 *= 0.8
 		if boss and (b == SPINE or b == CHEST or b == L_SH or b == R_SH):
 			r0 *= 1.35
 			r1 *= 1.35
@@ -315,6 +331,8 @@ func _build() -> void:
 		_limbs.append([mi, a, b, rest])
 	for k in KNOBS:
 		var r: float = float(k[1]) * thick
+		if style == "hero" and not (int(k[0]) in [HIPS, SPINE, CHEST]):
+			r *= 0.8
 		if boss and (int(k[0]) == CHEST or int(k[0]) == SPINE):
 			r *= 1.35
 		_knobs.append([_sphere(_pivot, r, _mat_body), int(k[0])])
@@ -379,6 +397,8 @@ func _build_head(s: float) -> void:
 	var hr := 0.145 * s
 	if style == "boss":
 		hr = 0.16 * s
+	if style == "hero":
+		hr = 0.178 * s  # a big hooded head reads well at a distance
 	_sphere(_head, hr, _mat_head, Vector3.ZERO, Vector3(0.95, 1.08, 0.95))
 	if style == "hero":
 		var dark := head_color.get_luminance() < 0.2
@@ -471,7 +491,7 @@ func _build_scarf() -> void:
 	_scarf_anchor = Node3D.new()
 	if style == "hero":
 		# the hero's tails fly from the headband knot
-		_scarf_anchor.position = Vector3(-0.15 * size, 0.07 * size, 0)
+		_scarf_anchor.position = Vector3(-0.19 * size, 0.08 * size, 0)
 		_head.add_child(_scarf_anchor)
 	else:
 		_scarf_anchor.position = Vector3(-0.06 * size, -0.03 * size, 0)
@@ -718,6 +738,9 @@ func _place() -> void:
 
 func _set_hand(n: Node3D, el: int, wr: int, ha: int) -> void:
 	var y := (_p[el] - _p[wr]).normalized()
+	if grip_hand and ha == R_HA:
+		# the blade follows the hand (keyed clips aim it), not the forearm
+		y = (_p[wr] - _p[ha]).normalized()
 	var x := y.cross(Vector3(0, 0, 1)).normalized()
 	if x.length() < 0.5:
 		x = Vector3(1, 0, 0)

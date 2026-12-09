@@ -6,7 +6,9 @@ const RigScript = preload("res://scripts/rig.gd")
 const Poses = preload("res://scripts/poses.gd")
 
 var cam: Camera3D
-var mode := "poses"  # or "clips": the motion capture clips, a row each
+var mode := "poses"  # or "clips": the motion capture clips, a row each; "ninja": the hero's keyed clips
+const NINJA_ROWS := ["n_idle", "n_run", "n_walk", "n_air", "n_flip", "n_land", "n_dash", "n_slash1", "n_slash2",
+	"n_slash3", "n_air_slash", "n_up_slash", "n_pogo", "n_palm", "n_hurt", "n_wall", "n_skid"]
 const CLIP_ROWS := ["guard_box", "ready", "walk", "spin_kick", "fall_face", "getup_face", "straight", "lunge_punch", "box_hook", "flip_back"]
 
 
@@ -39,7 +41,7 @@ func _rows() -> Array:
 
 func _clip_rows() -> Array:
 	var rows := []
-	for nm in CLIP_ROWS:
+	for nm in (NINJA_ROWS if mode == "ninja" else CLIP_ROWS):
 		var r := []
 		var ln: float = RigScript.clip_len(nm)
 		for i in 7:
@@ -63,15 +65,19 @@ func _ready() -> void:
 	sun.rotation_degrees = Vector3(-40, 30, 0)
 	sun.light_energy = 1.2
 	add_child(sun)
-	var rows := _clip_rows() if mode == "clips" else _rows()
+	var rows := _clip_rows() if mode == "clips" or mode == "ninja" else _rows()
 	for ri in rows.size():
 		var row: Array = rows[ri]
 		for ci in row.size():
 			var rig = RigScript.new()
 			rig.cast_shadows = false
 			add_child(rig)
-			rig.setup({"style": "hero", "body": Color(0.06, 0.06, 0.08), "head": Color(0.93, 0.91, 0.86),
-				"accent": Color(0.8, 0.06, 0.09)})
+			if mode == "ninja":
+				rig.setup({"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": Color(0.03, 0.03, 0.038),
+					"eye": Color(0.95, 0.97, 1.0), "accent": Color(0.8, 0.06, 0.09), "weapon": "katana", "grip_hand": true})
+			else:
+				rig.setup({"style": "hero", "body": Color(0.06, 0.06, 0.08), "head": Color(0.93, 0.91, 0.86),
+					"accent": Color(0.8, 0.06, 0.09)})
 			rig.position = Vector3(ci * 2.3, -ri * 2.6, 0)
 			rig.face(1.0, true)
 			var spec: Dictionary = row[ci][1]

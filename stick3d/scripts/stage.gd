@@ -38,6 +38,7 @@ var boss_state := "wait"  # wait, intro, fight, dead, done
 var boss_gates: Array = []
 var respawn := Vector2.ZERO
 var time := 0.0
+var cam_zoom := 1.0  # < 1 frames tighter (capture close-ups)
 var deaths := 0
 var finished := false
 var auto_play := false  # capture mode: keeps the player from dying
@@ -272,7 +273,7 @@ func _place_camera(dt: float) -> void:
 	cam.position = Vector3(_cam_pos.x + off.x, _cam_pos.y + lift + off.y, CAM_DIST)
 	cam.rotation_degrees = Vector3(-CAM_PITCH, 0.0, off.x * 2.0)
 	if cinema != null:
-		cinema.apply_camera(cam, CAM_FOV)
+		cinema.apply_camera(cam, CAM_FOV * cam_zoom)
 
 
 func _clamp_cam(p: Vector2, half: Vector2, slack: float = 0.0) -> Vector2:

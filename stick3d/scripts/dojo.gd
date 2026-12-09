@@ -170,8 +170,8 @@ func _refresh_hero() -> void:
 		_hero.queue_free()
 	_hero = RigScript.new()
 	_vp.add_child(_hero)
-	_hero.setup({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": lk["mask"]["col"], "eye": lk["mask"]["eye"],
-		"accent": lk["scarf"], "scarf": true, "size": 1.0, "weapon": "katana"})
+	_hero.setup({"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": lk["mask"]["col"], "eye": lk["mask"]["eye"],
+		"accent": lk["scarf"], "scarf": true, "size": 1.0, "weapon": "katana", "grip_hand": true})
 	_hero.face(1.0, true)
 	_hero.rotation.y = old_rot
 	_hero.snap_pose(Poses.idle(_t))
@@ -194,15 +194,15 @@ func _process(dt: float) -> void:
 	if _hero != null:
 		_kata_t += dt
 		var kk := _kata_t - 4.0
-		var kata_len: float = RigScript.clip_len("front_kick") / 0.85
+		var kata_len: float = RigScript.clip_len("n_slash1") / 0.8
 		if _pop > 0.0:
-			_hero.set_pose(Poses.palm(), 14.0)
+			_hero.play("n_up_slash", 0.1)
 		elif kk > 0.0 and kk < kata_len:
-			_hero.play("front_kick", 0.3, 0.85)
+			_hero.play("n_slash1", 0.15, 0.8)
 		else:
 			if kk >= kata_len:
 				_kata_t = 0.0
-			_hero.play("stance", 0.4, 0.7)
+			_hero.play("n_idle", 0.3, 0.8)
 		_hero.wind = 0.6
 		_hero.tick(dt)
 		_hero.rotation.y = sin(_t * 0.4) * 0.6 - 0.3

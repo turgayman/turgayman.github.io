@@ -24,6 +24,7 @@ import sys
 import numpy as np
 
 import bvh
+import ninja_keys
 
 FPS = 60.0
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -269,6 +270,12 @@ def build_all(bdir):
         blob.append(R.reshape(-1))
         index["clips"][name] = info
         print("%-12s %4d frames  %s" % (name, len(R), {k: v for k, v in info.items() if k not in ("frames", "offset", "fps")}))
+    for name, (R, info) in ninja_keys.build_all().items():
+        info["offset"] = off
+        off += len(R)
+        blob.append(R.reshape(-1))
+        index["clips"][name] = info
+        print("%-12s %4d frames  %s" % (name, len(R), {k: v for k, v in info.items() if k not in ("frames", "offset", "fps")}))
     data = np.concatenate(blob).astype("<f4")
     data.tofile(os.path.join(OUT, "clips.bin"))
     with open(os.path.join(OUT, "clips.json"), "w") as f:
@@ -295,8 +302,9 @@ def sheet(bdir, out, names=None):
     from PIL import Image, ImageDraw
     names = names or list(CLIPS.keys())
     rows = []
+    keyed = ninja_keys.build_all() if any(n.startswith("n_") for n in names) else {}
     for n in names:
-        R, info = build(n, CLIPS[n], bdir)
+        R, info = keyed[n] if n in keyed else build(n, CLIPS[n], bdir)
         step = max(1, len(R) // 14)
         rows.append((n, info, R[::step][:16]))
     W, H = 100, 120
@@ -313,6 +321,11 @@ def sheet(bdir, out, names=None):
                 pa, pb = q[I[a]], q[I[b]]
                 col = (230, 60, 50) if (a.startswith("l_") or b.startswith("l_")) else (30, 30, 30)
                 d.line([(ox + pa[0] * s, oy - pa[1] * s), (ox + pb[0] * s, oy - pb[1] * s)], fill=col, width=2)
+            if n.startswith("n_"):
+                w, h = q[I["r_wrist"]], q[I["r_hand"]]
+                dv = (h - w) / max(np.linalg.norm(h - w), 1e-6)
+                tip = h + dv * 0.95
+                d.line([(ox + h[0] * s, oy - h[1] * s), (ox + tip[0] * s, oy - tip[1] * s)], fill=(60, 110, 220), width=2)
             hd = (q[I["head"]] + q[I["head_top"]]) * 0.5
             d.ellipse([ox + hd[0] * s - 7, oy - hd[1] * s - 7, ox + hd[0] * s + 7, oy - hd[1] * s + 7], outline=(0, 0, 0), width=2)
     img.save(out)

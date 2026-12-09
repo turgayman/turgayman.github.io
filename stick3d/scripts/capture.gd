@@ -46,6 +46,12 @@ func _ready() -> void:
 		if a == "--only=clips":
 			_pose_sheet.call_deferred("clips")
 			return
+		if a == "--only=hero":
+			_hero_tour.call_deferred()
+			return
+		if a == "--only=ninja":
+			_pose_sheet.call_deferred("ninja")
+			return
 		if a == "--only=saws":
 			_saw_tour.call_deferred()
 			return
@@ -488,6 +494,78 @@ func _moves_tour() -> void:
 	get_tree().quit()
 
 
+## Close-ups of the hero's every move, the camera pulled in.
+func _hero_tour() -> void:
+	_cine_stage()
+	st.auto_play = true
+	st.cinema.enabled = false
+	st.cam_zoom = 0.62
+	await _wait(3.2)
+	_tp(2.0, 0.0)
+	await _wait(1.2)
+	await _hshot("h_idle_a")
+	await _wait(0.5)
+	await _hshot("h_idle_b")
+	_hold("right", true)
+	for i in 4:
+		await _wait(0.07 if i > 0 else 0.45)
+		await _hshot("h_run_%d" % i)
+	_hold("right", false)
+	_hold("left", true)
+	await _wait(0.08)
+	await _hshot("h_skid")
+	_hold("left", false)
+	await _wait(0.8)
+	_tp(3.0, 0.0)
+	await _wait(0.5)
+	await _tap("jump", 0.25)
+	await _wait(0.12)
+	await _hshot("h_jump_rise")
+	await _wait(0.25)
+	await _hshot("h_jump_top")
+	await _wait(0.2)
+	await _hshot("h_jump_fall")
+	await _wait(0.8)
+	_tp(3.0, 0.0)
+	await _wait(0.4)
+	await _tap("jump", 0.2)
+	await _wait(0.2)
+	await _tap("jump", 0.1)
+	for i in 4:
+		await _wait(0.09)
+		await _hshot("h_flip_%d" % i)
+	await _wait(0.9)
+	_tp(17.0, 0.0)
+	await _wait(0.8)
+	for nm in ["a", "b", "c"]:
+		await _tap("attack")
+		await _wait(0.07)
+		await _hshot("h_slash_%s_hit" % nm)
+		await _wait(0.12)
+		await _hshot("h_slash_%s_follow" % nm)
+		await _wait(0.06)
+	await _wait(0.8)
+	await _tap("dash")
+	await _wait(0.06)
+	await _hshot("h_dash")
+	await _wait(0.8)
+	await _tap("jump", 0.2)
+	await _wait(0.2)
+	await _tap("attack")
+	await _wait(0.07)
+	await _hshot("h_air_slash")
+	await _wait(1.0)
+	get_tree().quit()
+
+
+func _hshot(label: String) -> void:
+	var c: Vector2 = st.player.center()
+	var sp: Vector2 = st.cam.unproject_position(Vector3(c.x, c.y, 0))
+	await _shot(label)
+	print("HPOS %s %d %d  clip=%s t=%.2f state=%s floor=%s vy=%.1f" % [label, int(sp.x), int(sp.y), st.player.rig.clip,
+		st.player.rig.clip_t, st.player.state, str(st.player.on_floor), st.player.vel.y])
+
+
 func _lobby_shot() -> void:
 	var l = load("res://scripts/lobby.gd").new()
 	Game.main.set_screen_now(l)
@@ -548,16 +626,19 @@ func _pose_sheet(mode: String = "poses") -> void:
 	g.mode = mode
 	Game.main.set_screen_now(g)
 	await _wait(0.2)
-	if mode == "clips":
+	if mode == "clips" or mode == "ninja":
 		# close-ups, a row at a time, from the game camera's height and a little to the side
-		var rows: int = g.CLIP_ROWS.size()
-		for ri in rows:
+		var names: Array = g.NINJA_ROWS if mode == "ninja" else g.CLIP_ROWS
+		var only_row := OS.get_environment("ROWS")
+		for ri in names.size():
+			if only_row != "" and not (String(names[ri]) in only_row.split(",")):
+				continue
 			g.cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 			g.cam.fov = 30.0
 			g.cam.position = Vector3(6.9, -ri * 2.6 + 0.2, 13.0)
 			g.cam.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
 			await _wait(0.05)
-			await _shot("clip_" + String(g.CLIP_ROWS[ri]))
+			await _shot("clip_" + String(names[ri]))
 		get_tree().quit()
 		return
 	await _shot("poses_side")

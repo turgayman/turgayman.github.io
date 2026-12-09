@@ -370,6 +370,172 @@
    "reach": 0.72,
    "hips_y": 0.942,
    "offset": 1823
+  },
+  "n_idle": {
+   "frames": 96,
+   "fps": 60.0,
+   "loop": true,
+   "src": "keyed",
+   "hips_y": 0.64,
+   "offset": 1859
+  },
+  "n_guard": {
+   "frames": 29,
+   "fps": 60.0,
+   "loop": true,
+   "src": "keyed",
+   "hips_y": 0.64,
+   "offset": 1955
+  },
+  "n_run": {
+   "frames": 30,
+   "fps": 60.0,
+   "loop": true,
+   "src": "keyed",
+   "hips_y": 0.882,
+   "offset": 1984
+  },
+  "n_walk": {
+   "frames": 48,
+   "fps": 60.0,
+   "loop": true,
+   "src": "keyed",
+   "hips_y": 0.899,
+   "offset": 2014
+  },
+  "n_land": {
+   "frames": 20,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hips_y": 0.58,
+   "offset": 2062
+  },
+  "n_dash": {
+   "frames": 17,
+   "fps": 60.0,
+   "loop": true,
+   "src": "keyed",
+   "hips_y": 0.66,
+   "offset": 2082
+  },
+  "n_air": {
+   "frames": 61,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hips_y": 0.92,
+   "offset": 2099
+  },
+  "n_flip": {
+   "frames": 31,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hips_y": 0.95,
+   "offset": 2160
+  },
+  "n_flip_b": {
+   "frames": 31,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hips_y": 0.95,
+   "offset": 2191
+  },
+  "n_slash1": {
+   "frames": 38,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hit": 0.16,
+   "reach": 0.597,
+   "hips_y": 0.64,
+   "offset": 2222
+  },
+  "n_slash2": {
+   "frames": 38,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hit": 0.14,
+   "reach": 0.573,
+   "hips_y": 0.68,
+   "offset": 2260
+  },
+  "n_slash3": {
+   "frames": 52,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hit": 0.3,
+   "reach": 0.432,
+   "hips_y": 0.8,
+   "offset": 2298
+  },
+  "n_air_slash": {
+   "frames": 23,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hit": 0.08,
+   "reach": 0.588,
+   "hips_y": 0.94,
+   "offset": 2350
+  },
+  "n_up_slash": {
+   "frames": 31,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hit": 0.12,
+   "reach": 0.127,
+   "hips_y": 0.66,
+   "offset": 2373
+  },
+  "n_pogo": {
+   "frames": 25,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hit": 0.06,
+   "reach": 0.163,
+   "hips_y": 0.98,
+   "offset": 2404
+  },
+  "n_palm": {
+   "frames": 38,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hit": 0.2,
+   "reach": -0.008,
+   "hips_y": 0.64,
+   "offset": 2429
+  },
+  "n_hurt": {
+   "frames": 19,
+   "fps": 60.0,
+   "loop": false,
+   "src": "keyed",
+   "hips_y": 0.8,
+   "offset": 2467
+  },
+  "n_wall": {
+   "frames": 23,
+   "fps": 60.0,
+   "loop": true,
+   "src": "keyed",
+   "hips_y": 0.92,
+   "offset": 2486
+  },
+  "n_skid": {
+   "frames": 17,
+   "fps": 60.0,
+   "loop": true,
+   "src": "keyed",
+   "hips_y": 0.66,
+   "offset": 2509
   }
  }
 }

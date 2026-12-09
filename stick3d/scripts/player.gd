@@ -34,10 +34,11 @@ const FLIPS := ["front", "front", "twist"]
 
 ## Attacks played from motion capture: clip, wind-up taken from before the impact (s),
 ## follow-through kept after it (s).
-const STRIKE_CLIPS := {"jab": ["slash_a", 0.17, 0.3], "cross": ["slash_b", 0.15, 0.3],
-	"kick": ["round_kick", 0.32, 0.5], "air": ["air_kick", 0.12, 0.35]}
-const FLIP_CLIPS := {"front": "flip_front", "twist": "flip_back"}
-const IDLE_CLIP := "guard_blade"
+const STRIKE_CLIPS := {"jab": ["n_slash1", 0.08, 0.42], "cross": ["n_slash2", 0.14, 0.42],
+	"kick": ["n_slash3", 0.3, 0.5], "air": ["n_air_slash", 0.08, 0.26], "up": ["n_up_slash", 0.12, 0.36],
+	"airup": ["n_up_slash", 0.12, 0.3], "pogo": ["n_pogo", 0.06, 0.3], "palm": ["n_palm", 0.2, 0.42]}
+const FLIP_CLIPS := {"front": "n_flip", "twist": "n_flip_b", "tornado": "n_flip"}
+const IDLE_CLIP := "n_idle"
 
 const ATTACKS := {
 	"jab": {"start": 0.05, "active": 0.07, "recover": 0.17, "box": Rect2(0.1, 0.7, 1.4, 0.85), "dmg": 1,
@@ -110,8 +111,8 @@ func _ready() -> void:
 	var mk: Dictionary = Meta.mask()
 	if look.is_empty():
 		look = {"head": mk["col"], "eye": mk["eye"], "scarf": Meta.scarf_color()}
-	_init_rig({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": look["head"], "eye": look["eye"],
-		"accent": look["scarf"], "scarf": true, "weapon": "katana"})
+	_init_rig({"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": look["head"], "eye": look["eye"],
+		"accent": look["scarf"], "scarf": true, "weapon": "katana", "grip_hand": true})
 	last_safe = pos
 
 
@@ -590,76 +591,43 @@ func _animate(dt: float) -> void:
 	var p: Dictionary = {}
 	var rate := 18.0
 	if state == "hurt":
-		p = Poses.hurt()
-		rate = 30.0
+		rig.drive("n_hurt", minf(state_t, 0.3), 0.05)
 	elif state == "heal":
 		p = Poses.heal(_heal_t)
 		rate = 12.0
 	elif state == "dash":
-		p = Poses.dash()
-		rate = 45.0
+		rig.play("n_dash", 0.04)
 	elif attacking() and STRIKE_CLIPS.has(atk_name):
 		var sc: Array = STRIKE_CLIPS[atk_name]
 		drive_strike(String(sc[0]), float(sc[1]), float(sc[2]))
 	elif attacking():
-		var ph := atk_phase()
-		p = _attack_pose(atk_name, ph)
-		var st_t: float = atk.get("start", 0.1)
-		var ac_t: float = atk.get("active", 0.1)
-		var rc_t: float = atk.get("recover", 0.2)
-		if ph == "start":
-			rate = 42.0
-		elif ph == "active":
-			# snap through the strike and a touch past it, stretched
-			var k := clampf((atk_t - st_t) / ac_t, 0.0, 1.0)
-			p = p.duplicate()
-			var over := sin(k * PI)
-			p["lean"] += 6.0 * over
-			p["twist"] += 10.0 * over * (1.0 if float(p.get("twist", 0.0)) >= 0.0 else -1.0)
-			p["sq"] = 0.07 * over
-			rate = 75.0
-		else:
-			# follow-through: hold the line for a beat, then settle back into the guard
-			var k2 := clampf((atk_t - st_t - ac_t) / rc_t, 0.0, 1.0)
-			var back := Poses._ease(clampf((k2 - 0.25) / 0.75, 0.0, 1.0))
-			var guard: Dictionary = Poses.idle(anim_t) if on_floor else Poses.air(vel.y, 0.0, _air_t)
-			p = Poses.mix(p, guard, back * 0.85)
-			rate = 30.0
+		p = _attack_pose(atk_name, atk_phase())
+		rate = 40.0
 	elif not on_floor:
 		if sliding:
-			p = Poses.wall()
-			rate = 25.0
+			rig.play("n_wall", 0.08)
 		elif _flip_t > 0.0 and FLIP_CLIPS.has(_flip_kind):
 			var fk := 1.0 - _flip_t / _flip_len
 			rig.drive(String(FLIP_CLIPS[_flip_kind]), fk * RigScript.clip_len(String(FLIP_CLIPS[_flip_kind])), 0.06)
-		elif _flip_t > 0.0:
-			p = Poses.flip(_flip_kind, 1.0 - _flip_t / _flip_len)
-			rate = 60.0
 		else:
-			var lead := clampf((absf(vel.x) - 3.5) / (RUN - 3.5), 0.0, 1.0)
-			_air_run = lerpf(_air_run, lead, 1.0 - exp(-dt * 6.0))
-			p = Poses.air(vel.y, _air_run, _air_t)
-			rate = 16.0
+			# rising -> top -> falling, by vertical speed
+			var k := clampf(0.5 - vel.y / 22.0, 0.0, 1.0)
+			rig.drive("n_air", k * RigScript.clip_len("n_air"), 0.12)
 	else:
 		var spd := absf(vel.x)
-		if _land_t > 0.0 and _land_hero:
-			p = Poses.hero_land(minf(1.0, _land_t / 0.12))
-			rate = 34.0
-			vel.x = move_toward(vel.x, 0.0, 60.0 * dt)
-		elif _land_t > 0.0:
-			p = Poses.land(_land_k * (_land_t / 0.16))
-			rate = 30.0
+		if _land_t > 0.0:
+			var ln := 0.32 if _land_hero else 0.16
+			if _land_hero:
+				vel.x = move_toward(vel.x, 0.0, 60.0 * dt)
+			rig.drive("n_land", (1.0 - _land_t / ln) * RigScript.clip_len("n_land"), 0.04)
 		elif spd > 0.6:
-			var amt := clampf(spd / RUN, 0.0, 1.0)
 			_run_ph += dt * (6.0 + spd * 1.05)
 			if signf(vel.x) != facing and spd > 3.0:
-				p = Poses.skid()
-				rate = 22.0
+				rig.play("n_skid", 0.08)
 			elif spd < 2.6:
-				rig.play("walk", 0.18, clampf(spd / 1.6, 0.6, 1.6))
+				rig.play("n_walk", 0.16, clampf(spd / 1.8, 0.6, 1.5))
 			else:
-				rig.play("run_blade", 0.12, clampf(spd / 6.2, 0.75, 1.45))
-				rig.lean_add = 9.0 * amt
+				rig.play("n_run", 0.1, clampf(spd / 7.0, 0.75, 1.35))
 			# footstep dust
 			var side := 1 if sin(_run_ph) > 0.0 else -1
 			if side != _step_side:
@@ -668,7 +636,7 @@ func _animate(dt: float) -> void:
 					stage.fx.dust(Vector3(pos.x - facing * 0.2, pos.y, 0), 1, 0.6)
 					Sfx.play("step", -16.0, 1.0, 0.15)
 		else:
-			rig.play(IDLE_CLIP, 0.22)
+			rig.play(IDLE_CLIP, 0.18)
 	if not p.is_empty():
 		rig.set_pose(p, rate)
 	# invulnerability blink

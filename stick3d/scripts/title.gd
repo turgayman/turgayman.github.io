@@ -81,8 +81,8 @@ func _ready() -> void:
 	hero = RigScript.new()
 	add_child(hero)
 	var mk: Dictionary = Meta.mask()
-	hero.setup({"style": "hero", "body": Color(0.045, 0.045, 0.06), "head": mk["col"], "eye": mk["eye"],
-		"accent": Meta.scarf_color(), "scarf": true, "weapon": "katana"})
+	hero.setup({"style": "hero", "body": Color(0.022, 0.022, 0.028), "head": mk["col"], "eye": mk["eye"],
+		"accent": Meta.scarf_color(), "scarf": true, "weapon": "katana", "grip_hand": true})
 	hero.position = Vector3(HERO_X, 0.0, 0.0)
 	hero.face(1.0, true)
 	hero.snap_pose(Poses.idle(0.0))
@@ -125,15 +125,15 @@ func _process(dt: float) -> void:
 	# the hero breathes in the wind, and now and then runs a slow kata
 	_kata_t += dt
 	var kk := _kata_t - 6.0
-	var kata_len: float = RigScript.clip_len("round_kick") / 0.8
+	var kata_len: float = RigScript.clip_len("n_slash3") / 0.7
 	if _start_t >= 0.0:
-		hero.set_pose(Poses.jab_wind(), 10.0)
+		hero.play("n_dash", 0.2)
 	elif kk > 0.0 and kk < kata_len:
-		hero.play("round_kick", 0.3, 0.8)
+		hero.play("n_slash3", 0.15, 0.7)
 	else:
 		if kk >= kata_len:
 			_kata_t = 0.0
-		hero.play("guard_blade", 0.4, 0.7)
+		hero.play("n_idle", 0.3, 0.8)
 	hero.tick(dt)
 	# a slow push in, then idle drift
 	var push := 1.0 - exp(-_t * 0.35)
