@@ -7,7 +7,7 @@ const RigScript = preload("res://scripts/rig.gd")
 const Poses = preload("res://scripts/poses.gd")
 const ResultsScript = preload("res://scripts/results.gd")
 
-const TABS := ["EĞİTİM", "ATKI", "MASKE"]
+const TABS := ["EĞİTİM", "NEON", "GÖZ"]
 
 var tab := 0
 var sel := 0
@@ -417,6 +417,8 @@ func _draw_ui() -> void:
 				_c.draw_circle(sw, 17, Color(0, 0, 0, 0.5))
 				_c.draw_circle(sw, 15, col)
 				var ec: Color = it["eye"]
+				if ec.a < 0.5:
+					ec = Meta.scarf_color()
 				_c.draw_line(sw + Vector2(-9, -3), sw + Vector2(-3, 1), ec, 3.0, true)
 				_c.draw_line(sw + Vector2(9, -3), sw + Vector2(3, 1), ec, 3.0, true)
 			_txt(Vector2(r2.position.x + 84, cy + 9), String(it["name"]), 24, Color(0.96, 0.93, 0.86), Game.font_title)

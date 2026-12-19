@@ -162,6 +162,19 @@ class LanternVisual extends Node3D:
 		rotation.z = sin(_t * 1.7) * 0.08
 
 
+
+## Each kind's neon colour: the ink-black foes are told apart by the light on their edges.
+const NEON := {"bandit": Color(1.0, 0.58, 0.1), "archer": Color(0.85, 1.0, 0.2), "guard": Color(1.0, 0.16, 0.14),
+	"spear": Color(1.0, 0.4, 0.08), "monk": Color(1.0, 0.76, 0.2), "tao": Color(1.0, 0.45, 0.05),
+	"lotus": Color(1.0, 0.2, 0.5), "shade": Color(0.7, 0.3, 1.0), "frost": Color(0.45, 0.85, 1.0),
+	"storm": Color(0.2, 1.0, 0.85), "emperor": Color(0.95, 0.2, 1.0)}
+
+
+func _init_rig(opts: Dictionary) -> void:
+	if NEON.has(kind) and not opts.has("neon"):
+		opts["neon"] = NEON[kind]
+	super(opts)
+
 func setup_kind(k: String, at: Vector2, opts: Dictionary = {}) -> void:
 	kind = k
 	pos = at

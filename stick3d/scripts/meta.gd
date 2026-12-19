@@ -19,19 +19,20 @@ const UPGRADES := [
 
 ## Scarf and mask colours. "stars" is the number of stars needed before it can be bought.
 const SCARVES := [
-	{"id": "red", "name": "Kan Kırmızısı", "col": Color(0.8, 0.06, 0.09), "price": 0, "stars": 0},
-	{"id": "white", "name": "Kar Beyazı", "col": Color(0.92, 0.92, 0.95), "price": 200, "stars": 0},
+	{"id": "red", "name": "Neon Mavi", "col": Color(0.15, 0.85, 1.0), "price": 0, "stars": 0},
+	{"id": "white", "name": "Ay Beyazı", "col": Color(0.9, 0.94, 1.0), "price": 200, "stars": 0},
 	{"id": "gold", "name": "İmparator Altını", "col": Color(1.0, 0.72, 0.15), "price": 400, "stars": 3},
-	{"id": "jade", "name": "Yeşim", "col": Color(0.15, 0.75, 0.5), "price": 400, "stars": 3},
-	{"id": "violet", "name": "Gece Moru", "col": Color(0.55, 0.2, 0.9), "price": 600, "stars": 5},
-	{"id": "sky", "name": "Gök Mavisi", "col": Color(0.25, 0.6, 1.0), "price": 600, "stars": 5},
+	{"id": "jade", "name": "Yeşim", "col": Color(0.2, 1.0, 0.55), "price": 400, "stars": 3},
+	{"id": "violet", "name": "Gece Moru", "col": Color(0.72, 0.3, 1.0), "price": 600, "stars": 5},
+	{"id": "sky", "name": "Kan Kırmızısı", "col": Color(1.0, 0.16, 0.22), "price": 600, "stars": 5},
 ]
+## Eye glows. An eye colour with zero alpha follows the neon colour.
 const MASKS := [
-	{"id": "shadow", "name": "Gölge Başlık", "col": Color(0.03, 0.03, 0.038), "eye": Color(0.95, 0.97, 1.0), "price": 0, "stars": 0},
-	{"id": "bone", "name": "Kemik Maske", "col": Color(0.93, 0.91, 0.86), "eye": Color(0.05, 0.05, 0.05), "price": 0, "stars": 0},
-	{"id": "oni", "name": "Kızıl Oni", "col": Color(0.75, 0.1, 0.08), "eye": Color(1.0, 0.85, 0.3), "price": 350, "stars": 2},
-	{"id": "ink", "name": "Mürekkep", "col": Color(0.06, 0.06, 0.07), "eye": Color(0.9, 0.15, 0.1), "price": 500, "stars": 4},
-	{"id": "jade", "name": "Yeşim Ruhu", "col": Color(0.45, 0.85, 0.65), "eye": Color(0.02, 0.15, 0.1), "price": 700, "stars": 6},
+	{"id": "shadow", "name": "Neon Gözler", "col": Color(0.03, 0.03, 0.038), "eye": Color(0, 0, 0, 0), "price": 0, "stars": 0},
+	{"id": "bone", "name": "Ay Gözleri", "col": Color(0.03, 0.03, 0.038), "eye": Color(0.95, 0.97, 1.0), "price": 0, "stars": 0},
+	{"id": "oni", "name": "Oni Gözleri", "col": Color(0.03, 0.03, 0.038), "eye": Color(1.0, 0.8, 0.2), "price": 350, "stars": 2},
+	{"id": "ink", "name": "Kan Gözleri", "col": Color(0.03, 0.03, 0.038), "eye": Color(1.0, 0.15, 0.12), "price": 500, "stars": 4},
+	{"id": "jade", "name": "Yeşim Gözleri", "col": Color(0.03, 0.03, 0.038), "eye": Color(0.3, 1.0, 0.6), "price": 700, "stars": 6},
 ]
 
 const DAILY := [60, 90, 130, 170, 220, 280, 600]

@@ -162,80 +162,78 @@ def band(name, r, z, h, material, seg=12, sx=1.0, sy=1.0):
 
 
 def ninja_parts():
+    """The hero, drawn for the neon silhouette look: smooth and chunky, a big round head with a
+    headband knotted at the back, angry slanted eyes, a pear-shaped body and open mitten hands.
+    Every surface is one dark fill; the game lights the edges. "belt" takes the rank colour."""
     parts = []
-    # upper arm (shoulder -Z to elbow +Z), L 0.29: a loose sleeve gathered at the elbow
+    # upper arm (shoulder -Z to elbow +Z), L 0.29
     L = 0.29
-    sl = lathe("p", [(0.040, -L / 2), (0.047, -L * 0.3), (0.050, 0.0), (0.045, L * 0.3), (0.034, L * 0.45), (0.032, L / 2)],
-               "body", seg=12)
-    cuff = band("c", 0.036, L * 0.42, 0.03, "body")
-    parts.append(join("upper_arm", [sl, cuff]))
-    # forearm (elbow to wrist), L 0.25: armguard (tekko) wraps in the accent colour near the wrist
+    parts.append(join("upper_arm", [lathe("p", [(0.044, -L / 2 - 0.01), (0.05, -L * 0.3), (0.047, 0.0), (0.04, L * 0.35),
+                                                (0.036, L / 2 + 0.01)], "body", seg=16)]))
+    # forearm (elbow to wrist), L 0.25
     L = 0.25
-    fa = lathe("p", [(0.031, -L / 2), (0.033, -L * 0.25), (0.029, L * 0.2), (0.024, L / 2)], "body", seg=12)
-    wraps = [band("w%d" % i, 0.031 - i * 0.002, L * (0.02 + i * 0.12), 0.026, "accent" if i == 2 else "body") for i in range(4)]
-    plate = box("pl", (0.012, 0.04, 0.12), "metal", loc=(0.027, 0, L * 0.12), bevel=0.004)
-    parts.append(join("forearm", [fa, plate] + wraps))
-    # thigh (hip to knee), L 0.44: baggy trousers that billow at the knee
+    parts.append(join("forearm", [lathe("p", [(0.037, -L / 2 - 0.01), (0.039, -L * 0.25), (0.034, L * 0.2), (0.028, L / 2 + 0.01)],
+                                        "body", seg=16)]))
+    # thigh (hip to knee), L 0.44: full at the top, easing in toward the knee
     L = 0.44
-    th = lathe("p", [(0.052, -L / 2), (0.058, -L * 0.25), (0.064, L * 0.15), (0.06, L * 0.38), (0.042, L / 2)], "body", seg=14)
-    parts.append(join("thigh", [th]))
-    # shin (knee to ankle), L 0.44: tight wraps (kyahan) in crossing bands
+    parts.append(join("thigh", [lathe("p", [(0.07, -L / 2 - 0.02), (0.078, -L * 0.3), (0.072, 0.0), (0.06, L * 0.32),
+                                            (0.05, L / 2 + 0.01)], "body", seg=18)]))
+    # shin (knee to ankle), L 0.44
     L = 0.44
-    sh = lathe("p", [(0.04, -L / 2), (0.036, -L * 0.3), (0.034, 0.0), (0.028, L * 0.35), (0.024, L / 2)], "body", seg=12)
-    wr = [band("w%d" % i, 0.036 - i * 0.0018, -L * 0.28 + i * 0.07, 0.022, "body") for i in range(6)]
-    tie = band("t", 0.03, L * 0.38, 0.018, "accent")
-    parts.append(join("shin", [sh, tie] + wr))
-    # foot (ankle to toe), L 0.14: a split-toe tabi, sole flat on the -X side of the bone
+    parts.append(join("shin", [lathe("p", [(0.05, -L / 2 - 0.01), (0.052, -L * 0.3), (0.045, 0.0), (0.034, L * 0.35),
+                                           (0.028, L / 2 + 0.01)], "body", seg=16)]))
+    # foot (ankle to toe), L 0.14: a small rounded shoe
     L = 0.14
-    ft = lathe("p", [(0.024, -L / 2), (0.03, -L * 0.15), (0.028, L * 0.3), (0.016, L / 2)], "body", seg=10, sx=0.85, sy=1.1)
-    toe = sphere("toe", 0.012, "body", loc=(0.0, 0.012, L * 0.5), scale=(0.9, 0.9, 1.3), seg=8, rings=5)
-    parts.append(join("foot", [ft, toe]))
-    # abdomen (hips to spine), L 0.20: the obi sash with a knot on the front
+    ft = lathe("p", [(0.03, -L / 2 - 0.01), (0.034, -L * 0.2), (0.032, L * 0.25), (0.022, L * 0.48), (0.008, L / 2 + 0.01)],
+               "body", seg=14, sx=0.8, sy=1.1)
+    parts.append(join("foot", [ft]))
+    # abdomen (hips to spine), L 0.20: the widest part of the pear, with a slim belt
     L = 0.20
-    ab = lathe("p", [(0.07, -L / 2), (0.075, -L * 0.2), (0.072, L * 0.2), (0.074, L / 2)], "body", seg=16, sy=0.85)
-    obi = lathe("o", [(0.078, -L * 0.18), (0.082, -L * 0.1), (0.082, L * 0.12), (0.078, L * 0.2)], "belt", seg=16, sy=0.86)
-    knot = box("k", (0.03, 0.05, 0.035), "belt", loc=(0.075, 0.025, 0.0), rot=(0.4, 0, 0), bevel=0.006)
-    tail1 = box("t1", (0.012, 0.03, 0.11), "belt", loc=(0.076, 0.035, -0.07), rot=(0.25, 0, 0), bevel=0.004)
-    tail2 = box("t2", (0.012, 0.03, 0.09), "belt", loc=(0.076, 0.012, -0.065), rot=(-0.15, 0, 0), bevel=0.004)
-    parts.append(join("abdomen", [ab, obi, knot, tail1, tail2]))
-    # chest (spine to chest), L 0.22: the jacket, wider at the shoulders, crossed lapels in front
+    ab = lathe("p", [(0.098, -L / 2 - 0.02), (0.108, -L * 0.25), (0.104, L * 0.1), (0.092, L / 2 + 0.01)], "body", seg=20, sy=0.86)
+    belt = lathe("o", [(0.106, -L * 0.2), (0.111, -L * 0.13), (0.111, -L * 0.02), (0.106, L * 0.05)], "belt", seg=20, sy=0.87)
+    parts.append(join("abdomen", [ab, belt]))
+    # chest (spine to chest), L 0.22: narrower than the hips, rounding into the shoulders
     L = 0.22
-    ch = lathe("p", [(0.076, -L / 2), (0.082, -L * 0.15), (0.094, L * 0.25), (0.098, L * 0.45), (0.07, L / 2 + 0.01)],
-               "body", seg=16, sy=0.8)
-    lap1 = box("l1", (0.01, 0.026, 0.2), "body", loc=(0.088, 0.02, 0.01), rot=(0.55, 0, 0), bevel=0.004)
-    lap2 = box("l2", (0.01, 0.026, 0.2), "body", loc=(0.09, -0.02, 0.01), rot=(-0.55, 0, 0), bevel=0.004)
-    mesh_shirt = box("m", (0.008, 0.05, 0.05), "accent", loc=(0.084, 0, 0.085), bevel=0.003)
-    parts.append(join("chest", [ch, lap1, lap2, mesh_shirt]))
+    parts.append(join("chest", [lathe("p", [(0.092, -L / 2 - 0.01), (0.09, -L * 0.1), (0.088, L * 0.25), (0.08, L * 0.42),
+                                            (0.052, L / 2 + 0.02)], "body", seg=20, sy=0.82)]))
     # shoulder (chest to shoulder), L 0.17
     L = 0.17
-    sd = lathe("p", [(0.05, -L / 2), (0.054, 0.0), (0.046, L / 2)], "body", seg=12)
-    parts.append(join("shoulder", [sd]))
+    parts.append(join("shoulder", [lathe("p", [(0.05, -L / 2), (0.054, 0.0), (0.05, L / 2 + 0.01)], "body", seg=14)]))
     # hip (hips to hip joint), L 0.11
     L = 0.11
-    hp = lathe("p", [(0.062, -L / 2), (0.064, 0.0), (0.054, L / 2)], "body", seg=12)
-    parts.append(join("hip", [hp]))
-    # neck (chest to head), L 0.15: a raised collar
+    parts.append(join("hip", [lathe("p", [(0.08, -L / 2), (0.08, 0.0), (0.072, L / 2 + 0.01)], "body", seg=16)]))
+    # neck (chest to head), L 0.15
     L = 0.15
-    nk = lathe("p", [(0.05, -L / 2), (0.046, -L * 0.2), (0.034, L * 0.2), (0.03, L / 2)], "body", seg=12)
-    parts.append(join("neck", [nk]))
-    # head: a hood (r 0.178) with an opening for the eyes, a brow band and its knot at the back.
-    # Faces +X. The eye slit is its own small mesh so it can glow.
-    r = 0.178
+    parts.append(join("neck", [lathe("p", [(0.045, -L / 2), (0.036, -L * 0.1), (0.032, L / 2)], "body", seg=14)]))
+    # head: a big egg, a little fuller at the crown, facing +X
+    r = 0.19
     prof = []
-    for k in range(11):
-        t = -math.pi / 2 + math.pi * k / 10
-        prof.append((max(0.001, math.cos(t) * r), math.sin(t) * r * 1.06))
-    hood = lathe("h", prof, "head", seg=18, sx=0.97)
-    # a short peak at the back of the hood and folds that fall onto the neck
-    peak = sphere("pk", 0.07, "head", loc=(-0.13, 0.0, 0.11), scale=(1.4, 0.9, 0.8), seg=10, rings=6)
-    fold = sphere("fd", 0.09, "head", loc=(-0.07, 0.0, -0.14), scale=(1.4, 1.3, 0.7), seg=10, rings=6)
-    mask = lathe("mk", [(r * 1.0, -0.07), (r * 1.03, -0.045), (r * 1.03, -0.005), (r * 1.0, 0.008)], "head", seg=18, sx=0.97)
-    brow = lathe("bw", [(r * 1.0, 0.045), (r * 1.06, 0.06), (r * 1.06, 0.09), (r * 1.0, 0.105)], "accent", seg=18, sx=0.97)
-    knot = sphere("kn", 0.032, "accent", loc=(-r * 1.02, 0.0, 0.075), scale=(0.8, 1.6, 1.0), seg=10, rings=6)
-    head = join("head", [hood, peak, fold, mask, brow, knot])
-    slit = box("eyes", (0.03, 0.15, 0.024), "eye", loc=(r * 0.97, 0.0, 0.026), bevel=0.006)
-    slit = join("eyes", [slit])
-    parts += [head, slit]
+    for k in range(13):
+        t = -math.pi / 2 + math.pi * k / 12
+        rr = math.cos(t) * r * (0.93 if t < 0 else 1.0)
+        prof.append((max(0.001, rr), math.sin(t) * r * 1.05))
+    head = lathe("h", prof, "head", seg=24)
+    # the headband: round the brow just above the eyes, a little lower at the back, a knot and two short ends
+    band_ = lathe("bw", [(r * 0.985, 0.05), (r * 1.035, 0.062), (r * 1.035, 0.1), (r * 0.985, 0.112)], "head", seg=24)
+    band_.rotation_euler = (0, math.radians(-9), 0)
+    knot = sphere("kn", 0.036, "head", loc=(-r * 1.02, 0.0, 0.06), scale=(0.8, 1.2, 1.0), seg=12, rings=7)
+    end1 = box("e1", (0.014, 0.05, 0.11), "head", loc=(-r * 1.12, 0.03, 0.1), rot=(0.4, -0.9, 0), bevel=0.008)
+    end2 = box("e2", (0.014, 0.05, 0.1), "head", loc=(-r * 1.14, -0.02, 0.05), rot=(-0.3, -1.25, 0), bevel=0.008)
+    parts.append(join("head", [head, band_, knot, end1, end2]))
+    # eyes: two slanted, angry slits that glow
+    eyes = []
+    for s_ in (1, -1):
+        e = sphere("ey", 0.058, "eye", loc=(r * 0.95, s_ * 0.066, 0.008), scale=(0.34, 1.0, 0.46), seg=12, rings=6)
+        e.rotation_euler = (s_ * -0.45, 0, 0)
+        eyes.append(e)
+    parts.append(join("eyes", eyes))
+    # an open mitten hand: palm at the origin, fingers toward -Z, the thumb forward (+X), flat across Y
+    hand = lathe("hp", [(0.001, 0.035), (0.026, 0.028), (0.034, 0.0), (0.033, -0.035), (0.024, -0.07), (0.001, -0.082)],
+                 "body", seg=14, sx=1.0, sy=0.55)
+    thumb = lathe("th", [(0.001, -0.01), (0.013, 0.0), (0.014, 0.028), (0.001, 0.045)], "body", seg=10)
+    thumb.rotation_euler = (0, math.radians(-145), 0)
+    thumb.location = (0.028, 0.0, 0.0)
+    parts.append(join("hand", [hand, thumb]))
     for i, p in enumerate(parts):
         p.location = (0, 0, 0)
     export("ninja_parts.glb", parts)

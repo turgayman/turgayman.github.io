@@ -3,6 +3,9 @@ extends Node3D
 ## Each row is a sequence of poses; shot once from the side and once from three quarters.
 
 const RigScript = preload("res://scripts/rig.gd")
+const EnemyScript = preload("res://scripts/enemy.gd")
+const KINDS := {"haydut": "bandit", "okçu": "archer", "muhafız": "guard", "mızrakçı": "spear", "keşiş": "monk", "tao": "tao",
+	"lotus": "lotus", "gölge": "shade", "buz": "frost", "fırtına": "storm", "imparator": "emperor"}
 const Poses = preload("res://scripts/poses.gd")
 
 var cam: Camera3D
@@ -54,10 +57,15 @@ func _clip_rows() -> Array:
 func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.62, 0.68, 0.72)
+	env.background_color = Color(0.07, 0.075, 0.09)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.7, 0.72, 0.78)
+	env.ambient_light_color = Color(0.3, 0.32, 0.36)
 	env.ambient_light_energy = 0.6
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.85
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -143,7 +151,13 @@ func _roster() -> void:
 			var rig = RigScript.new()
 			rig.cast_shadows = false
 			add_child(rig)
-			var opts: Dictionary = row[ci][1]
+			var opts: Dictionary = (row[ci][1] as Dictionary).duplicate()
+			var kind := String(KINDS.get(String(row[ci][0]), ""))
+			if kind != "":
+				opts["neon"] = EnemyScript.NEON[kind]
+			else:
+				opts["neon"] = Meta.scarf_color()
+				opts.erase("eye")
 			rig.setup(opts)
 			rig.position = Vector3(ci * 2.3, -ri * 4.0, 0)
 			rig.face(1.0, true)
@@ -158,7 +172,7 @@ func _roster() -> void:
 			lb.text = String(row[ci][0])
 			lb.font_size = 40
 			lb.pixel_size = 0.006
-			lb.modulate = Color(0.1, 0.1, 0.15)
+			lb.modulate = Color(0.75, 0.78, 0.85)
 			lb.position = rig.position + Vector3(0, -0.35, 0.6)
 			add_child(lb)
 	cam = Camera3D.new()

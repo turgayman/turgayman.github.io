@@ -80,6 +80,21 @@ const PART_OF := {"0-1": "abdomen", "1-2": "chest", "2-4": "neck", "2-6": "shoul
 	"0-14": "hip", "0-18": "hip", "14-15": "thigh", "18-19": "thigh", "15-16": "shin", "19-20": "shin",
 	"16-17": "foot", "20-21": "foot"}
 static var _models := {}  # path -> {mesh name: Mesh}
+## How much fuller each modelled part is drawn than the bone's own thickness: the neon look wants
+## smooth, chunky limbs rather than sticks.
+const PART_BULK := {"upper_arm": 1.35, "forearm": 1.35, "thigh": 1.3, "shin": 1.35, "foot": 1.2, "abdomen": 1.08,
+	"chest": 1.08, "shoulder": 1.3, "hip": 1.15, "neck": 1.1}
+
+# ---- the neon silhouette look: every surface ink black, its edges and contour lit in one colour
+const NEON_FILL := preload("res://assets/shaders/neon_fill.gdshader")
+const NEON_LINE := preload("res://assets/shaders/neon_line.gdshader")
+const NEON_RIBBON := preload("res://assets/shaders/neon_ribbon.gdshader")
+var neon := Color(0.15, 0.85, 1.0)
+var _neon_mats: Array[ShaderMaterial] = []
+var _neon_of := {}  # source material -> its neon stand-in
+var _line_mat: ShaderMaterial
+var _ribbon_mat: ShaderMaterial
+var _eye_own := false
 
 
 ## The meshes of a glTF file by object name (loaded once).
@@ -265,6 +280,8 @@ func setup(opts: Dictionary) -> void:
 	accent = opts.get("accent", accent)
 	eye_color = opts.get("eye", eye_color)
 	style = String(opts.get("style", "hero"))
+	neon = opts.get("neon", accent if style == "hero" else eye_color)
+	_eye_own = Color(opts.get("eye", Color(0, 0, 0, 0))).a > 0.5
 	_mat_body = _mat(body_color, 0.5, 0.0)
 	_mat_body.rim_enabled = true
 	_mat_body.rim = 1.0
@@ -315,6 +332,67 @@ func setup(opts: Dictionary) -> void:
 		_build_scarf()
 	if opts.has("belt"):
 		set_belt(opts["belt"])
+	_neonify()
+
+
+## Swaps every material on the fighter for the neon look (eyes stay solid glowing light).
+func _neonify() -> void:
+	_line_mat = ShaderMaterial.new()
+	_line_mat.shader = NEON_LINE
+	_line_mat.set_shader_parameter("neon", neon)
+	_line_mat.set_shader_parameter("width", 0.014 * size)
+	_ribbon_mat = ShaderMaterial.new()
+	_ribbon_mat.shader = NEON_RIBBON
+	_ribbon_mat.set_shader_parameter("neon", neon)
+	_neon_mats.append(_ribbon_mat)
+	# eyes glow in the fighter's colour, unless a hero picked an eye colour of their own
+	if not (style == "hero" and _eye_own):
+		eye_color = neon.lerp(Color.WHITE, 0.25)
+	_mat_eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_eye.albedo_color = eye_color
+	_mat_eye.emission = eye_color
+	_mat_eye.emission_energy_multiplier = 2.4
+	_neon_walk(self)
+
+
+func _neon_walk(n: Node) -> void:
+	for c in n.get_children():
+		if c is MeshInstance3D and not ((c as MeshInstance3D).mesh is ImmediateMesh):
+			var mi := c as MeshInstance3D
+			if mi.material_override != null:
+				if mi.material_override != _mat_eye:
+					mi.material_override = _neon_for(mi.material_override)
+			else:
+				for i in mi.mesh.get_surface_count():
+					var m := mi.get_active_material(i)
+					if m != null and m != _mat_eye:
+						mi.set_surface_override_material(i, _neon_for(m))
+		_neon_walk(c)
+
+
+func _neon_for(m: Material) -> Material:
+	if m is ShaderMaterial:
+		return m
+	if _neon_of.has(m):
+		return _neon_of[m]
+	var col := neon
+	var energy := 2.6
+	var lo := 0.72
+	var sm := m as StandardMaterial3D
+	if m == _belt_mat:
+		col = sm.albedo_color  # the rank belt glows in the rank's colour
+	elif sm != null and sm.metallic > 0.8 and sm.albedo_color.get_luminance() > 0.6:
+		lo = 0.25  # a blade: lit almost all over, a streak of the fighter's light
+		energy = 3.2
+	var nm := ShaderMaterial.new()
+	nm.shader = NEON_FILL
+	nm.set_shader_parameter("neon", col)
+	nm.set_shader_parameter("energy", energy)
+	nm.set_shader_parameter("rim_lo", lo)
+	nm.next_pass = _line_mat
+	_neon_mats.append(nm)
+	_neon_of[m] = nm
+	return nm
 
 
 var _belt: Node3D
@@ -324,6 +402,8 @@ var _belt: Node3D
 func set_belt(c: Color) -> void:
 	if _parts_on:
 		_belt_mat.albedo_color = c  # the modelled obi takes the rank colour
+		if _neon_of.has(_belt_mat):
+			(_neon_of[_belt_mat] as ShaderMaterial).set_shader_parameter("neon", c)
 		return
 	if _belt != null:
 		_belt.queue_free()
@@ -412,7 +492,7 @@ func _build() -> void:
 			_skin(pmi)
 			_shadow(pmi)
 			_pivot.add_child(pmi)
-			_limbs.append([pmi, a, b, _rest(a, b), thick])
+			_limbs.append([pmi, a, b, _rest(a, b), thick * float(PART_BULK.get(part, 1.0))])
 			continue
 		var r0: float = float(l[2]) * thick
 		var r1: float = float(l[3]) * thick
@@ -442,14 +522,23 @@ func _build() -> void:
 		if style == "hero" and not (int(k[0]) in [HIPS, SPINE, CHEST]):
 			r *= 0.8
 		if _parts_on:
-			r *= 0.85  # the joints hide inside the clothes
+			r *= 1.25  # round joints between the fuller parts
 		if boss and (int(k[0]) == CHEST or int(k[0]) == SPINE):
 			r *= 1.35
 		_knobs.append([_sphere(_pivot, r, _mat_body), int(k[0])])
 	# fists
 	for side in [[L_WR, L_HA], [R_WR, R_HA]]:
+		if pm.has("hand"):
+			# an open modelled hand
+			var hmi := MeshInstance3D.new()
+			hmi.mesh = pm["hand"]
+			_skin(hmi)
+			_shadow(hmi)
+			_pivot.add_child(hmi)
+			_fists.append([hmi, side[0], side[1], thick * 1.2])
+			continue
 		var fist := _sphere(_pivot, 0.05 * thick, _mat_body, Vector3.ZERO, Vector3(1.0, 1.15, 0.9))
-		_fists.append([fist, side[0], side[1]])
+		_fists.append([fist, side[0], side[1], 0.0])
 	# frames that follow the body (head, neck, chest, pelvis, hands, feet)
 	_pelvis = Node3D.new()
 	_pivot.add_child(_pelvis)
@@ -781,15 +870,17 @@ func tick(dt: float) -> void:
 	# hit flash
 	if _flash > 0.0:
 		_flash -= dt
-		var e := _flash_col if _flash > 0.0 else Color.BLACK
-		for m in _all_mats:
-			m.emission = e
-			m.emission_energy_multiplier = 1.6 if _flash > 0.0 else 0.0
-		if _flash <= 0.0:
+		var on := _flash > 0.0
+		for m in _neon_mats:
+			m.set_shader_parameter("flash_col", _flash_col)
+			m.set_shader_parameter("flash", 1.6 if on else 0.0)
+		if not on:
 			_mat_eye.emission = eye_color
-	_mat_eye.emission_energy_multiplier = 0.4 + _glow * 5.0 if style != "hero" else 0.0
+	_mat_eye.emission_energy_multiplier = 2.4 + _glow * 4.0
 	if _glow > 0.0 and style != "hero":
 		_mat_eye.emission = Color(1.0, 0.25, 0.1)
+	elif _flash <= 0.0:
+		_mat_eye.emission = eye_color
 	if _scarf_on:
 		_tick_scarf(dt)
 
@@ -879,7 +970,12 @@ func _place() -> void:
 		var fx := fy.cross(Vector3(0, 0, 1)).normalized()
 		if fx.length() < 0.5:
 			fx = Vector3(1, 0, 0)
-		fm.transform = Transform3D(Basis(fx, fy * 1.15, fx.cross(fy) * 0.9), w0.lerp(w1, 0.55))
+		var hk: float = f[3]
+		if hk > 0.0:
+			# a modelled hand: palm just past the wrist, fingers toward the hand joint
+			fm.transform = Transform3D(Basis(fx, fy, fx.cross(fy)) * Basis.from_scale(Vector3.ONE * hk), w0.lerp(w1, 0.3))
+		else:
+			fm.transform = Transform3D(Basis(fx, fy * 1.15, fx.cross(fy) * 0.9), w0.lerp(w1, 0.55))
 	_set_hand(_ends["hand_f"], R_EL, R_WR, R_HA)
 	_set_hand(_ends["hand_b"], L_EL, L_WR, L_HA)
 	(_ends["foot_f"] as Node3D).position = _p[R_TO]
@@ -967,7 +1063,7 @@ func _tick_scarf(dt: float) -> void:
 		p2.z = clampf(p2.z, global_position.z - 0.35, global_position.z + 0.25)
 		_sp[i] = p2
 	_scarf_mesh.clear_surfaces()
-	_scarf_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _mat_acc)
+	_scarf_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _ribbon_mat if _ribbon_mat != null else _mat_acc)
 	for i in SCARF_N:
 		var p3 := _sp[i]
 		var dir := Vector3.RIGHT
@@ -980,9 +1076,12 @@ func _tick_scarf(dt: float) -> void:
 			side = Vector3.UP
 		var wdt := (0.045 if style == "hero" else 0.075) * size * (1.0 - float(i) / float(SCARF_N) * 0.45)
 		var nrm := Vector3(0, 0, 1)
+		var u := float(i) / float(SCARF_N - 1)
 		_scarf_mesh.surface_set_normal(nrm)
+		_scarf_mesh.surface_set_uv(Vector2(u, 0.0))
 		_scarf_mesh.surface_add_vertex(p3 + side * wdt)
 		_scarf_mesh.surface_set_normal(nrm)
+		_scarf_mesh.surface_set_uv(Vector2(u, 1.0))
 		_scarf_mesh.surface_add_vertex(p3 - side * wdt)
 	_scarf_mesh.surface_end()
 
