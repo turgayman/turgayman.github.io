@@ -72,7 +72,7 @@ const STAGES := [
 	{
 		"name": "KIZIL AKÇAAĞAÇ TAPINAĞI",
 		"num": "II",
-		"subtitle": "Gün batıyor. Yapraklar kan kırmızı. Tapınağın kılıç ustası bekliyor.",
+		"subtitle": "Ay doğdu. Yapraklar karanlıkta kan kırmızı. Tapınağın kılıç ustası bekliyor.",
 		"spawn": [1.5, 0.0],
 		"par": 240.0,
 		"cam_min_x": -4.0,

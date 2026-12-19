@@ -328,7 +328,7 @@ func _process(dt: float) -> void:
 	else:
 		_red_k = maxf(0.0, _red_k - dt * 0.3)
 	if scenery.moon != null:
-		var base: Color = data["theme"]["moon_light"]
+		var base: Color = scenery.theme["moon_light"]
 		scenery.moon.light_color = base.lerp(Color(1.0, 0.45, 0.35), _red_k * 0.7)
 	if _eclipse_to != _eclipse_k:
 		_eclipse_k = move_toward(_eclipse_k, _eclipse_to, dt * 0.6)

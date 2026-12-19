@@ -43,7 +43,7 @@ const M_BRIDGE := "res://assets/models/bridge.glb"
 
 func build(stage_data: Dictionary, w) -> void:
 	data = stage_data
-	theme = stage_data["theme"]
+	theme = night(stage_data["theme"])
 	world = w
 	rng.seed = hash(String(stage_data["name"]))
 	_x0 = float(stage_data["cam_min_x"]) - 70.0
@@ -63,6 +63,52 @@ func build(stage_data: Dictionary, w) -> void:
 	_back_floor()
 	_rays()
 	_lanterns()
+
+
+# ---------------------------------------------------------------- night
+
+const NIGHT := Color(0.012, 0.02, 0.05)
+
+
+## Every chapter is played at night, so the fighters' neon edges carry the picture: each theme's
+## hues are kept as a tint but pulled down into dark blue, the moon goes pale and the stars come out.
+static func night(src: Dictionary) -> Dictionary:
+	var t := src.duplicate()
+	# a theme that is already night (a dark sky) is changed less
+	var day := clampf((src.get("sky_mid", Color.BLACK) as Color).get_luminance() * 3.5, 0.25, 1.0)
+	var dark := func(k: String, keep: float, toward: float) -> void:
+		if t.has(k) and t[k] is Color:
+			var c: Color = t[k]
+			var k2 := day * clampf(c.get_luminance() * 3.0, 0.3, 1.0)
+			t[k] = c.lerp((c * keep).lerp(NIGHT, toward), k2)
+	for k in ["sky_top"]:
+		dark.call(k, 0.5, 0.6)
+	dark.call("sky_mid", 0.4, 0.55)
+	dark.call("sky_low", 0.38, 0.4)
+	for k in ["far", "bamboo_far", "leaf_far"]:
+		dark.call(k, 0.42, 0.4)
+	for k in ["mid", "near", "rock", "moss", "grass", "bamboo"]:
+		dark.call(k, 0.55, 0.3)
+	for k in ["leaf", "leaf2"]:
+		dark.call(k, 0.5, 0.25)
+	dark.call("fog", 0.32, 0.45)
+	dark.call("mist", 0.34, 0.4)
+	dark.call("ray", 0.4, 0.3)
+	dark.call("ambient", 0.7, 0.35)
+	if t.has("grade_lo"):
+		t["grade_lo"] = (t["grade_lo"] as Color).lerp(Color(0.0, 0.01, 0.025), 0.6)
+	if t.has("grade_mid"):
+		t["grade_mid"] = (t["grade_mid"] as Color).lerp(Color(0.58, 0.6, 0.66), 0.6)
+	# a pale moon, cool moonlight and the rim light from behind kept for the silhouettes
+	t["moon"] = (t.get("moon", Color.WHITE) as Color).lerp(Color(0.9, 0.94, 1.0), 0.75)
+	t["moon_light"] = (t.get("moon_light", Color.WHITE) as Color).lerp(Color(0.55, 0.68, 1.0), 0.65)
+	t["rim"] = (t.get("rim", Color.WHITE) as Color).lerp(Color(0.5, 0.65, 1.0), 0.4)
+	t["moon_energy"] = float(t.get("moon_energy", 1.2)) * lerpf(1.0, 0.55, day)
+	t["rim_energy"] = float(t.get("rim_energy", 1.0)) * lerpf(1.0, 0.75, day)
+	t["ambient_energy"] = float(t.get("ambient_energy", 0.6)) * lerpf(1.0, 0.7, day)
+	if not t.has("eclipse"):
+		t["stars"] = 1.0
+	return t
 
 
 # ---------------------------------------------------------------- helpers
